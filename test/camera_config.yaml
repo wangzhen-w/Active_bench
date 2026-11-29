@@ -1,0 +1,15 @@
+overview:
+  position: [1.16, -2.13, 1.46]
+  look_at: [0.0, 0.0, 0.47]
+  focal_length: 20
+  horizontal_aperture: 20.179123
+  vertical_aperture: 12.611952
+  clipping_range: [0.01, 100]
+
+room:
+  position: [1.24, -2.58, 1.38]
+  look_at: [0.0, 0.35090909, 0.87785124]
+  focal_length: 20
+  horizontal_aperture: 25.85768
+  vertical_aperture: 16.161049
+  clipping_range: [0.01, 100]

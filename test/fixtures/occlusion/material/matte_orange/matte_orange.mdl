@@ -1,0 +1,9 @@
+mdl 1.4;
+
+import ::OmniPBR::OmniPBR;
+
+export material matte_orange(*) = ::OmniPBR::OmniPBR(
+    diffuse_color_constant: color(0.98, 0.24, 0.045),
+    metallic_constant: 0.0,
+    reflection_roughness_constant: 0.55
+);

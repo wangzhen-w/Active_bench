@@ -1,0 +1,10 @@
+# Local asset libraries
+/asset/
+/assets/
+
+# Python environment and caches
+.venv/
+__pycache__/
+*.pyc
+*.pyo
+.pytest_cache/

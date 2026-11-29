@@ -1,0 +1,23 @@
+room:
+  default: wide_window_room
+
+table:
+  default: rectangular_worktable
+
+floor:
+  default: wood_strip_flooring
+  exclude: [clear_glass, thin_window_glass, planter_box, potted_plant, shrub_foliage]
+
+wall:
+  default: plaster
+  exclude: [clear_glass, thin_window_glass, planter_box, potted_plant, shrub_foliage]
+
+tabletop:
+  default: white_oak
+  exclude: [clear_glass, thin_window_glass, planter_box, potted_plant, shrub_foliage]
+
+sky:
+  default: sunny
+
+lamps:
+  default: linear_strip_uplights_neutral

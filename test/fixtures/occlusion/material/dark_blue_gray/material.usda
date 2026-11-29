@@ -1,0 +1,28 @@
+#usda 1.0
+(
+    defaultPrim = "Material"
+)
+
+def Material "Material"
+{
+    token outputs:mdl:surface.connect = </Material/MDL.outputs:out>
+    token outputs:surface.connect = </Material/Surface.outputs:surface>
+
+    def Shader "Surface"
+    {
+        uniform token info:id = "UsdPreviewSurface"
+        color3f inputs:diffuseColor = (0.1, 0.17, 0.21)
+        float inputs:metallic = 0
+        float inputs:roughness = 0.55
+        token outputs:surface
+    }
+
+    def Shader "MDL"
+    {
+        uniform token info:implementationSource = "sourceAsset"
+        uniform asset info:mdl:sourceAsset = @./dark_blue_gray.mdl@
+        uniform token info:mdl:sourceAsset:subIdentifier = "dark_blue_gray"
+        token outputs:out
+    }
+}
+

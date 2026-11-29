@@ -1,0 +1,9 @@
+mdl 1.4;
+
+import ::OmniPBR::OmniPBR;
+
+export material dark_blue_gray(*) = ::OmniPBR::OmniPBR(
+    diffuse_color_constant: color(0.1, 0.17, 0.21),
+    metallic_constant: 0.0,
+    reflection_roughness_constant: 0.55
+);
