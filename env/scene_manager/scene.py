@@ -162,8 +162,8 @@ def _apply_material_choices(stage, references, materials):
 
 def compose_scene(stage, scene=None, *, room=None, mode=None, seed=None,
                   table=None, finish=None, sky=None, lamps=None, floor=None, wall=None,
-                  limits=None, random_layer=None, scene_config=DEFAULT_SCENE_CONFIG):
-    """Compose the room and optional layout into a USD stage."""
+                  limits=None, random_layer=None, scene_config=DEFAULT_SCENE_CONFIG, layers=()):
+    """Compose the room and layout, with optional weaker USD layers."""
     from pxr import Usd, UsdGeom
 
     preset = load_scene_preset(scene_config)
@@ -173,15 +173,15 @@ def compose_scene(stage, scene=None, *, room=None, mode=None, seed=None,
     sky_file, fixture = _light_presets(preset.lighting[room], selected)
     source = Usd.Stage.OpenMasked(str(preset.assets["room"][room]), Usd.StagePopulationMask([ROOM_STRUCTURE]))
     mount = mounting_transform(source.GetPrimAtPath(ROOM_STRUCTURE), fixture)
-    layers = []
+    scene_layers = []
     override = None
     if mode == "random" and random_layer is not None:
         override = Path(random_layer).resolve(strict=True)
-        layers.append(override)
+        scene_layers.append(override)
     if scene is not None:
         scene = Path(scene).resolve(strict=True)
-        layers.append(scene)
-    _load_room(stage, room, layers, fixture, separate_fixture=mount is not None)
+        scene_layers.append(scene)
+    _load_room(stage, room, [*scene_layers, *layers], fixture, separate_fixture=mount is not None)
     world = stage.GetDefaultPrim()
     with Usd.EditContext(stage, stage.GetRootLayer()):
         for axis in ROOM_VARIANTS:
@@ -204,6 +204,7 @@ def compose_scene(stage, scene=None, *, room=None, mode=None, seed=None,
     rectangles, disks = _ceiling_lights(stage)
     settings = {"mode": mode, "room": room, **selected,
                 "hdri": Path(hdr.resolvedPath).name, "dome_intensity": dome.GetAttribute("inputs:intensity").Get(),
+                "dome_exposure": dome.GetAttribute("inputs:exposure").Get(),
                 "rect_lights": rectangles,
                 "materials": {"table": selected["finish"], "floor": selected.get("floor", "original"),
                               "wall": selected.get("wall", "original")}}

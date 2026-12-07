@@ -2,7 +2,7 @@ room:
   default: wide_window_room
 
 table:
-  default: rectangular_worktable
+  default: rectangular_table
 
 floor:
   default: wood_strip_flooring
@@ -13,7 +13,7 @@ wall:
   exclude: [clear_glass, thin_window_glass, planter_box, potted_plant, shrub_foliage]
 
 tabletop:
-  default: white_oak
+  default: mahogany
   exclude: [clear_glass, thin_window_glass, planter_box, potted_plant, shrub_foliage]
 
 sky:

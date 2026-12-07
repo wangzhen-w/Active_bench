@@ -1,0 +1,30 @@
+model_templates: camera_parameters.yaml
+capture_fps: 25
+exposure:
+  auto_exposure: false
+  iso: 100
+  f_number: 5.0
+  shutter_seconds: 0.02
+
+# Omit a wrist channel or set it to null to leave the wrist without a camera.
+# Set resolution or fov to null to use the selected model's value from camera_parameters.yaml.
+cameras:
+  cam_head:
+    enabled: true
+    type: gemini_345lg
+    outputs: [rgb]  # Use [rgb, depth] for RGBD.
+    # The optical frame follows the Piper camera arm's wrist mount.
+    resolution: null
+    fov: null
+  cam_left_wrist:
+    enabled: true
+    type: d405
+    outputs: [rgb]  # Use [rgb, depth] for RGBD.
+    resolution: [640, 480]
+    fov: [72.9346, 58.0]
+  cam_right_wrist:
+    enabled: true
+    type: d405
+    outputs: [rgb]  # Use [rgb, depth] for RGBD.
+    resolution: [640, 480]
+    fov: [72.9346, 58.0]

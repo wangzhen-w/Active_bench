@@ -1,6 +1,12 @@
 # Local asset libraries
-/asset/
-/assets/
+/assets/*
+!/assets/AGENTS.md
+!/assets/camera/
+/assets/camera/*
+!/assets/camera/bracket_sources.yaml
+
+# Local tests and generated outputs
+/test/
 
 # Python environment and caches
 .venv/

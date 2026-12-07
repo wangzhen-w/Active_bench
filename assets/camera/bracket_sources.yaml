@@ -1,0 +1,80 @@
+d405:
+  x5:
+    source: https://raw.githubusercontent.com/ARXroboticsX/ARX_Model/a45e8dbb4b1844ae7aef62d16182e5f1724da6d3/standard/d405%E7%9B%B8%E6%9C%BA%E8%BF%9E%E6%8E%A5.STL
+    description: Official mount with the upright shortened by 17.3 mm, retaining the 30-degree downward tilt.
+  piper:
+    source: https://raw.githubusercontent.com/agilexrobotics/mobile_aloha_sim/f799ae0192c0c2bbd502ec4d9bbec8c2633acd1a/aloha_new_description/meshes/dark_dae/d435_camera_stand.dae
+    description: Official mount with the camera plate and hole spacing adjusted for D405.
+  franka_panda:
+    source: https://download.franka.de/panda_camera_mount.zip
+    description: Official mount.
+
+d435:
+  x5:
+    source: custom
+    description: Custom RoboDojo mount adjusted to a 30-degree downward tilt, with both mounting hole patterns corrected.
+  piper:
+    with_gripper:
+      source: https://raw.githubusercontent.com/agilexrobotics/mobile_aloha_sim/f799ae0192c0c2bbd502ec4d9bbec8c2633acd1a/aloha_new_description/meshes/dark_dae/d435_camera_stand.dae
+      description: Official mount.
+    bare_wrist:
+      source: custom
+      description: Custom flange mount for the bare wrist.
+  franka_panda:
+    source: https://download.franka.de/panda_camera_mount.zip
+    description: Official mount.
+
+d455:
+  x5:
+    source: https://raw.githubusercontent.com/ARXroboticsX/ARX_Model/a45e8dbb4b1844ae7aef62d16182e5f1724da6d3/standard/d405%E7%9B%B8%E6%9C%BA%E8%BF%9E%E6%8E%A5.STL
+    description: Official mount with a widened camera plate and adjusted hole spacing for D455.
+  piper:
+    source: https://raw.githubusercontent.com/agilexrobotics/mobile_aloha_sim/f799ae0192c0c2bbd502ec4d9bbec8c2633acd1a/aloha_new_description/meshes/dark_dae/d435_camera_stand.dae
+    description: Official mount with a widened camera plate and adjusted hole spacing for D455.
+  franka_panda:
+    source: https://download.franka.de/panda_camera_mount.zip
+    description: Official mount.
+
+gemini_345lg:
+  x5:
+    source: https://raw.githubusercontent.com/ARXroboticsX/ARX_Model/a45e8dbb4b1844ae7aef62d16182e5f1724da6d3/standard/d405%E7%9B%B8%E6%9C%BA%E8%BF%9E%E6%8E%A5.STL
+    description: Official mount with an added rear camera plate and support lips for Gemini 345Lg.
+  piper:
+    source: https://raw.githubusercontent.com/agilexrobotics/mobile_aloha_sim/f799ae0192c0c2bbd502ec4d9bbec8c2633acd1a/aloha_new_description/meshes/dark_dae/d435_camera_stand.dae
+    description: Official mount with an added rear camera plate and support lips for Gemini 345Lg.
+  franka_panda:
+    source: https://download.franka.de/panda_camera_mount.zip
+    description: Official mount with an added rear camera plate and support lips for Gemini 345Lg.
+
+logitech_c920:
+  x5:
+    source: https://raw.githubusercontent.com/ARXroboticsX/ARX_Model/a45e8dbb4b1844ae7aef62d16182e5f1724da6d3/standard/d405%E7%9B%B8%E6%9C%BA%E8%BF%9E%E6%8E%A5.STL
+    description: Official mount with the camera support reshaped for the C920 tripod socket.
+  piper:
+    source: https://raw.githubusercontent.com/agilexrobotics/mobile_aloha_sim/f799ae0192c0c2bbd502ec4d9bbec8c2633acd1a/aloha_new_description/meshes/dark_dae/d435_camera_stand.dae
+    description: Official mount with the camera support reshaped for the C920 tripod socket.
+  franka_panda:
+    source: https://download.franka.de/panda_camera_mount.zip
+    description: Official mount with a tripod socket spacer.
+
+zed_2:
+  x5:
+    source: https://raw.githubusercontent.com/ARXroboticsX/ARX_Model/a45e8dbb4b1844ae7aef62d16182e5f1724da6d3/standard/d405%E7%9B%B8%E6%9C%BA%E8%BF%9E%E6%8E%A5.STL
+    description: Official mount with the camera support reshaped for the ZED 2 tripod socket.
+  piper:
+    source: https://raw.githubusercontent.com/agilexrobotics/mobile_aloha_sim/f799ae0192c0c2bbd502ec4d9bbec8c2633acd1a/aloha_new_description/meshes/dark_dae/d435_camera_stand.dae
+    description: Official mount with the camera support reshaped for the ZED 2 tripod socket.
+  franka_panda:
+    source: https://download.franka.de/panda_camera_mount.zip
+    description: Official mount.
+
+zed_mini:
+  x5:
+    source: https://raw.githubusercontent.com/ARXroboticsX/ARX_Model/a45e8dbb4b1844ae7aef62d16182e5f1724da6d3/standard/d405%E7%9B%B8%E6%9C%BA%E8%BF%9E%E6%8E%A5.STL
+    description: Official mount with a widened camera plate and adjusted hole spacing for ZED Mini.
+  piper:
+    source: https://raw.githubusercontent.com/agilexrobotics/mobile_aloha_sim/f799ae0192c0c2bbd502ec4d9bbec8c2633acd1a/aloha_new_description/meshes/dark_dae/d435_camera_stand.dae
+    description: Official mount with a widened camera plate and adjusted hole spacing for ZED Mini.
+  franka_panda:
+    source: https://download.franka.de/panda_camera_mount.zip
+    description: Official mount with a widened camera plate and adjusted hole spacing for ZED Mini.

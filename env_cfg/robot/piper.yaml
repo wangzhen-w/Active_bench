@@ -1,0 +1,28 @@
+# /World axes: +X toward the window, +Y left, +Z up.
+# Units: position in metres, yaw in degrees, joint_positions in radians ordered by joint number.
+robots:
+  left_arm:
+    type: piper
+    position: [-0.45, 0.3, 0.765]
+    yaw: 0
+    joint_positions: [0, 0, 0, 0, 0, 0]
+    gripper: true
+    pedestal: false
+    camera_mounts: {wrist: cam_left_wrist}
+  right_arm:
+    type: piper
+    position: [-0.45, -0.3, 0.765]
+    yaw: 0
+    joint_positions: [0, 0, 0, 0, 0, 0]
+    gripper: true
+    pedestal: false
+    camera_mounts: {wrist: cam_right_wrist}
+  camera_arm:
+    type: piper
+    position: [-0.45, 0, 1.015]
+    yaw: 0
+    # Initial camera view: 60 degrees below horizontal.
+    joint_positions: [0, 0.58977, -0.70508, 0, 0.82311, 0]
+    gripper: false
+    pedestal: true
+    camera_mounts: {wrist: cam_head}

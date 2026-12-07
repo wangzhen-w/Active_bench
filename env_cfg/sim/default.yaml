@@ -1,0 +1,3 @@
+# Isaac Kit 主循环的参考频率。启用限速时，125 对应每 8 毫秒一次，实际速度取决于负载。
+# Isaac Sim 5.1 的原生 RGB 相机要求这个值是 capture_fps 的整数倍。
+app_updates_per_second: 125
