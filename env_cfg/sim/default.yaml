@@ -1,3 +1,9 @@
-# Isaac Kit 主循环的参考频率。启用限速时，125 对应每 8 毫秒一次，实际速度取决于负载。
-# Isaac Sim 5.1 的原生 RGB 相机要求这个值是 capture_fps 的整数倍。
-app_updates_per_second: 125
+# Isaac Lab timing names; dt is in seconds.
+dt: 0.004
+decimation: 1  # Physics steps per control step.
+render_interval: 10  # Physics steps per render (25 Hz).
+gravity: [0.0, 0.0, -9.81]
+
+# Kit /app/runLoops/main settings; frequency is in wall-clock Hz.
+rateLimitEnabled: false
+rateLimitFrequency: 25

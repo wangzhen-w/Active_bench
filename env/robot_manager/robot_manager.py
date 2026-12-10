@@ -2,11 +2,10 @@
 
 import math
 import re
+from contextlib import contextmanager
 from pathlib import Path
 
 import yaml
-
-from env.mounts import edit_mounts
 
 ROOT = Path(__file__).resolve().parents[2]
 ROBOT_ASSETS = ROOT / "assets" / "robot"
@@ -17,6 +16,24 @@ ARM_JOINTS = {
     "piper": tuple(f"joint{i}" for i in range(1, 7)),
     "franka_panda": tuple(f"panda_joint{i}" for i in range(1, 8)),
 }
+
+
+@contextmanager
+def _edit_robots(world):
+    """Replace this loader's robot composition in the stage's root layer."""
+    from pxr import Usd
+
+    stage = world.GetStage()
+    layer = stage.GetRootLayer()
+    with Usd.EditContext(stage, layer):
+        spec = layer.GetPrimAtPath(world.GetPath())
+        if spec and "robots" in spec.variantSets:
+            del spec.variantSets["robots"]
+        robots = world.GetVariantSets().AddVariantSet("robots")
+        robots.AddVariant("mounted")
+        robots.SetVariantSelection("mounted")
+        with robots.GetVariantEditContext():
+            yield
 
 
 def _identifier(value):
@@ -47,8 +64,8 @@ def _fix_base(stage, robot):
 
 
 def _set_joint_positions(robot, positions):
-    """Set initial revolute poses and drive targets together, using the loaded joint frames."""
-    from pxr import Gf, Sdf, Usd, UsdGeom, UsdPhysics
+    """Set initial geometry, physical joint states, and position-drive targets."""
+    from pxr import Gf, PhysxSchema, Sdf, Usd, UsdGeom, UsdPhysics
 
     stage = robot.GetStage()
     joints = {p.GetName(): UsdPhysics.Joint(p) for p in Usd.PrimRange(robot) if p.IsA(UsdPhysics.Joint)}
@@ -94,6 +111,9 @@ def _set_joint_positions(robot, positions):
                 poses[path] * parent_pose.GetInverse())
             UsdGeom.Xformable(prim).CreateXformOpOrderAttr().Set(["xformOp:transform:initialPose"])
         target.Set(degrees)
+        state = PhysxSchema.JointStateAPI.Apply(joint.GetPrim(), "angular")
+        state.CreatePositionAttr(degrees)
+        state.CreateVelocityAttr(0.0)
 
 
 def _surface_triangles(prim):
@@ -277,7 +297,7 @@ class RobotManager:
         stage = world.GetStage()
         if not self.instances and "robots" not in world.GetVariantSets().GetNames():
             return
-        with edit_mounts(world, "robots"):
+        with _edit_robots(world):
             for name, (asset, position, yaw, mounts, gripper, pedestal, joints) in self.instances.items():
                 path = world.GetPath().AppendChild(name)
                 existing = stage.GetPrimAtPath(path)

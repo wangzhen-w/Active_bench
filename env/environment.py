@@ -6,10 +6,9 @@ from pathlib import Path
 import yaml
 
 from env.camera_manager import CameraManager
-from env.mounts import clear_legacy_rig
-from env.robot_manager import DEFAULT_ROBOT_CONFIG, RobotManager
-from env.robot_manager.camera_assembly import assemble_camera_housings
-from env.scene_manager.scene import compose_scene
+from env.robot_manager import DEFAULT_ROBOT_CONFIG, RobotManager, assemble_camera_housings
+from env.scene_manager import compose_scene
+from env.simulation_manager import SimulationRuntime, SimulationSettings
 
 CONFIG = Path(__file__).resolve().parents[1] / "env_cfg"
 AUTO_EXPOSURE = "rtx:post:histogram:enabled"
@@ -43,12 +42,9 @@ class Environment:
     def __init__(self, *, sim_config=CONFIG / "sim" / "default.yaml", robot_config=DEFAULT_ROBOT_CONFIG, cameras=None):
         with Path(sim_config).open() as stream:
             config = yaml.safe_load(stream)
+        self.simulation_settings = SimulationSettings.from_config(config)
         self.robot_manager = RobotManager(robot_config)
         self.camera_manager = CameraManager() if cameras is None else cameras
-        # Also accept older simulation profiles that supplied the camera rate and raw RTX values.
-        self.render_loop_hz = config.get("app_updates_per_second", config.get("render_loop_hz"))
-        if type(self.render_loop_hz) is not int or self.render_loop_hz < 1:
-            raise ValueError("app_updates_per_second must be a positive integer.")
         self.observation_hz = config.get("observation_hz", self.camera_manager.capture_fps)
         if type(self.observation_hz) is not int or self.observation_hz < 1:
             raise ValueError("observation_hz must be a positive integer.")
@@ -75,16 +71,13 @@ class Environment:
         world = stage.GetPrimAtPath(root)
         if not world or not world.IsDefined():
             raise ValueError(f"Camera environment root {root} is missing.")
-        clear_legacy_rig(world)
         self.camera_manager.create_fixed_mounts(world)
         assemble_camera_housings(world, self.camera_manager.models, brackets=self.camera_manager.brackets)
         self.camera_manager.mount(stage, root)
 
     def configure_runtime(self):
-        """Set the app loop on startup. Reapply the post-processing values when a stage opens."""
-        import carb
-
-        carb.settings.get_settings().set_int("/app/runLoops/main/rateLimitFrequency", self.render_loop_hz)
+        """Apply startup settings; the physics runtime reapplies the limiter after initialization."""
+        self.simulation_settings.apply_rate_limit()
         self.apply_render_settings()
 
     def apply_render_settings(self, *, auto_exposure=None):
@@ -98,3 +91,24 @@ class Environment:
 
     def create_sensor(self, name, root="/World"):
         return self.camera_manager.create_sensor(name, root, frequency_hz=self.observation_hz)
+
+    def create_simulation(self, *, device="cpu"):
+        """Create the physics runtime after composing/opening this environment's stage."""
+        simulation = SimulationRuntime.create(self.simulation_settings, device=device)
+        # Environment settings take precedence over Isaac Lab's rendering preset.
+        self.apply_render_settings()
+        return simulation
+
+    def create_motion(self, world, name, *, simulation=None, step=None, **motion_options):
+        """Create the shared motion interface for an assembled robot instance."""
+        from env.motion_manager import RobotMotion
+
+        if name not in self.robot_manager.instances:
+            raise ValueError(f'Unknown robot instance {name!r}.')
+        robot = world.GetChild(name)
+        if not robot or not robot.IsActive():
+            raise ValueError(f'{world.GetPath()}/{name}: compose the robot before creating motion.')
+        motion = RobotMotion(robot, **motion_options)
+        if simulation is not None:
+            motion.initialize(simulation, step=step)
+        return motion

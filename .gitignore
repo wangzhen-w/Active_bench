@@ -6,7 +6,17 @@
 !/assets/camera/bracket_sources.yaml
 
 # Local tests and generated outputs
-/test/
+/test/*
+!/test/probe_curobo.py
+!/test/probe_robot_motion.py
+!/test/probe_isaac_lab.py
+!/test/isaac_test_runtime.py
+!/test/curobo_test_config.py
+!/test/test_tool_frames.py
+!/test/test_camera_payload.py
+!/test/test_camera_configuration.py
+!/test/test_simulation_timing.py
+!/test/test_motion_execution.py
 
 # Python environment and caches
 .venv/

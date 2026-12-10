@@ -1,6 +1,6 @@
-"""Mechanical assembly of robots and their mounted hardware."""
+"""Load robot assets and assemble their attached hardware."""
 
 from .robot_manager import DEFAULT_ROBOT_CONFIG, RobotManager
-from .tool_frames import robot_frame, tcp_to_planning_pose
+from .camera_assembly import assemble_camera_housings
 
-__all__ = ["DEFAULT_ROBOT_CONFIG", "RobotManager", "robot_frame", "tcp_to_planning_pose"]
+__all__ = ["DEFAULT_ROBOT_CONFIG", "RobotManager", "assemble_camera_housings"]

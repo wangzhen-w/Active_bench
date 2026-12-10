@@ -1,4 +1,4 @@
-"""RGB and image-plane depth captured from the same camera and pixel grid."""
+"""Native Isaac RGB and image-plane depth sensor on a shared pixel grid."""
 
 import math
 
@@ -6,8 +6,6 @@ from isaacsim.sensors.camera import Camera
 
 
 class RGBDCamera(Camera):
-    """Read color with get_rgb() and depth in metres with get_depth()."""
-
     output_annotators = ("rgb", "distance_to_image_plane")
 
     def initialize(self, physics_sim_view=None, attach_rgb_annotator=True):
@@ -16,7 +14,7 @@ class RGBDCamera(Camera):
             self.add_distance_to_image_plane_to_frame()
 
     def detach_output_annotators(self):
-        """Release color and depth before shared render products are destroyed."""
+        """Release configured outputs before shared render products are destroyed."""
         for name in self.output_annotators:
             if name in self.get_current_frame():
                 self.detach_annotator(name)
