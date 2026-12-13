@@ -1,3 +1,6 @@
+# See CameraModel in env/camera/config.py. Resolution is [width, height] in pixels,
+# fov is [horizontal, vertical] in degrees, clipping_range is [near, far] in metres.
+# Optional horizontal_aperture defaults to the USD camera's filmback width.
 gemini_345lg:
   resolution: [640, 480]
   fov: [96.0, 71.0]

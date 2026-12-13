@@ -1,3 +1,4 @@
+# See env/camera/config.py for fields and defaults.
 model_templates: camera_parameters.yaml
 capture_fps: 25
 exposure:
@@ -6,16 +7,21 @@ exposure:
   f_number: 5.0
   shutter_seconds: 0.02
 
-# Omit a wrist channel or set it to null to leave the wrist without a camera.
-# Set resolution or fov to null to use the selected model's value from camera_parameters.yaml.
+# These channels control virtual cameras. Disabling one leaves the robot hardware in place.
+# type selects an optical template. The robot profile selects the physical model and bracket.
+# Custom profiles inherit omitted fields from the same channel here.
+# Set any optical override to null to use the value in camera_parameters.yaml.
 cameras:
   cam_head:
     enabled: true
     type: gemini_345lg
     outputs: [rgb]  # Use [rgb, depth] for RGBD.
-    # The optical frame follows the Piper camera arm's wrist mount.
+    # The default robot profile supplies this optical frame at the Piper wrist.
+    # pose: {position: [0, 0, 2], rotation: [0, 0, 0]}  # Fallback for an unmounted channel.
     resolution: null
     fov: null
+    # clipping_range: [0.005, 10.0]  # Near and far in metres.
+    # horizontal_aperture: 20.955  # USD filmback width.
   cam_left_wrist:
     enabled: true
     type: d405

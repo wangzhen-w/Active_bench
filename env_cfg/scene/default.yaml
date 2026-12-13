@@ -1,5 +1,8 @@
+# See env/scene/config.py. All components accept the same selection fields.
 room:
   default: wide_window_room
+  include: ["*"]  # Asset names or glob patterns.
+  exclude: []
 
 table:
   default: rectangular_table

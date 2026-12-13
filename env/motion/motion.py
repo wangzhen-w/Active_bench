@@ -92,7 +92,7 @@ class RobotMotion:
 
     def bind(self, articulation, simulation, *, step=None):
         """Bind an already initialized articulation and its shared simulation clock."""
-        self.control_dt = _positive(simulation.settings.control_dt, 'control_dt')
+        self.control_dt = _positive(simulation.control_dt, 'control_dt')
         if self._planner is not None and not math.isclose(self._planner.control_dt, self.control_dt):
             raise ValueError('Bind the simulation before constructing a planner with a different control_dt.')
         self.arm_indices = np.asarray([articulation.joint_names.index(n) for n in self.model.arm_names])

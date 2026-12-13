@@ -1,33 +1,39 @@
-# Project direction
+# Project guidelines
 
-Build a lightweight, modular robotics benchmark that is easy to understand, extend, and reproduce. Prefer clear responsibilities and established implementations over custom infrastructure.
+This benchmark evaluates how well vision-language-action (VLA) models choose camera viewpoints during robotic tasks. Keep the design lightweight and modular. Researchers should be able to understand what the model observes and controls, extend the benchmark, and reproduce a run.
 
-Support only the current benchmark version. When an interface or format changes, update its callers and tests together and remove obsolete compatibility code. Retain integration code required by the project's pinned dependencies.
+## Architecture and readability
 
-# Architecture
+- Give each module a clear responsibility. Use descriptive names and keep related code together so readers can follow a feature from configuration to implementation.
+- Let the caller coordinate independent components. For example, the robot module mounts camera hardware, the camera module captures images, and the environment connects the two.
+- Extract shared logic when components need the same behavior and are likely to evolve together. A few repeated lines are fine if they make each component easier to read.
+- Use configuration classes to describe fields, types, and defaults. Keep runtime behavior in the component that uses those settings.
+- Keep implementations direct. Avoid speculative abstractions, unnecessary defensive checks, and silent fallbacks. Error messages should explain what failed and where.
 
-Organize modules around cohesive responsibilities. Names and file boundaries should make each feature's implementation easy to find; avoid unnecessary layers and excessive fragmentation.
+## Interfaces and dependencies
 
-Keep independent components independent and coordinate them through higher-level composition. Introduce shared abstractions for stable, meaningful common behavior, not merely to eliminate a few repeated lines.
+Support only the current benchmark version. Update callers and tests whenever you change an interface or file format. Remove obsolete compatibility code and retain any adapters required by pinned dependencies.
 
-Keep implementations direct. Avoid speculative defensive branches, silent fallbacks, and abstractions for requirements the benchmark does not have. Report failures clearly.
+Use Isaac Lab on Isaac Sim for simulation and cuRobo for kinematics and motion planning. Check the supported APIs in the pinned versions before writing custom algorithms. Prefer mature, maintained libraries for common tasks.
 
-# Dependencies and correctness
+Pin third-party source revisions and record exact Python package versions in `requirements.lock`.
 
-Use mature, supported libraries for general capabilities. Use Isaac Lab on Isaac Sim for simulation environments and cuRobo for kinematics and motion planning; keep benchmark code focused on integrating these capabilities. Check their supported APIs before adding custom algorithms.
+## Runtime and experiments
 
-Pin third-party source revisions and Python dependencies. Validate affected integrations end to end, including actual simulation when robot behavior changes. Use physically meaningful tolerances and judge results by intended behavior, not numerical noise or an isolated test threshold.
+Keep temporary task policies, experiments, and machine-specific tuning separate from reusable code and benchmark defaults. Callers must opt in to temporary settings.
 
-# Runtime and experiments
+Keep test code and test configuration under `test/`. Runtime code must never depend on tests. Do not add task-specific behavior to the runtime just to make a test pass.
 
-Separate reusable runtime functionality and lasting configuration from temporary task policies, experiments, and machine-specific tuning. Development constraints must not silently become benchmark defaults.
+## Validation
 
-Keep test code and test configuration under `test/`, with temporary settings enabled explicitly by the caller. Runtime code must not depend on test code. Do not add task-specific runtime behavior just to make a temporary test pass.
+Test affected integrations end to end. When a change affects robot behavior, run the scenario in the simulator.
 
-# Repository hygiene
+Choose tolerances that reflect the physical scale of the task and allow for numerical noise. Check the actual outcome even when individual measurements pass. For example, a grasp test should verify that the gripper holds the object under load.
 
-Preserve source assets needed to rebuild or edit runtime models. Keep persistent configuration, source assets, and disposable generated caches distinct.
+## Repository conventions
 
-Keep `code_gen/` empty. Store configured robot assets under `assets/robot/<model>/` and keep temporary asset-editing scripts out of runtime directories.
-
-Do not create a README unless requested. Put temporary scenes and logs in temporary directories; save reports, images, and videos to result directories only when requested.
+- Preserve the source files needed to edit or rebuild runtime models. Keep source assets, persistent configuration, and disposable caches separate.
+- Store configured robots under `assets/robot/<model>/`. Follow the [asset guidelines](assets/AGENTS.md) when working in `assets/`.
+- Leave `code_gen/` empty. Store temporary asset-editing scripts outside runtime directories.
+- Use temporary directories for scratch scenes and logs. Save reports, images, and videos to result directories only when requested.
+- Create a README only when requested.

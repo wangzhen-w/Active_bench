@@ -1,17 +1,12 @@
-"""Native Isaac RGB and image-plane depth sensor on a shared pixel grid."""
+"""Isaac Sim RGB and RGBD sensors with the same calibrated pinhole projection."""
 
 import math
 
 from isaacsim.sensors.camera import Camera
 
 
-class RGBDCamera(Camera):
-    output_annotators = ("rgb", "distance_to_image_plane")
-
-    def initialize(self, physics_sim_view=None, attach_rgb_annotator=True):
-        super().initialize(physics_sim_view=physics_sim_view, attach_rgb_annotator=attach_rgb_annotator)
-        if "distance_to_image_plane" not in self.get_current_frame():
-            self.add_distance_to_image_plane_to_frame()
+class _PinholeCamera(Camera):
+    output_annotators: tuple[str, ...]
 
     def detach_output_annotators(self):
         """Release configured outputs before shared render products are destroyed."""
@@ -41,3 +36,16 @@ class RGBDCamera(Camera):
             [[fx * sx, 0, cx * sx], [0, fy * sy, cy * sy], [0, 0, 1]], dtype="float32",
             device=self._device if device is None else device,
         )
+
+
+class RGBCamera(_PinholeCamera):
+    output_annotators = ("rgb",)
+
+
+class RGBDCamera(_PinholeCamera):
+    output_annotators = ("rgb", "distance_to_image_plane")
+
+    def initialize(self, physics_sim_view=None, attach_rgb_annotator=True):
+        super().initialize(physics_sim_view=physics_sim_view, attach_rgb_annotator=attach_rgb_annotator)
+        if "distance_to_image_plane" not in self.get_current_frame():
+            self.add_distance_to_image_plane_to_frame()

@@ -1,55 +1,84 @@
-# object
+# Asset guidelines
 
-Object models used in the benchmark, along with their materials and textures.
+The runtime loads robots through `robot.usda`. For camera housings and mounting brackets, edit the `.usda` files and load the corresponding `.usdc` files at runtime.
 
-1. **Dimensions and structure** — Verify that the loaded object's dimensions, orientation, wall thickness, and structural features match the real object.
-2. **Collision geometry** — Check that colliders follow visible surfaces and preserve openings, cavities, and thin walls.
-3. **Mass distribution** — Check that each part's mass, the overall center of mass, and the moment of inertia are consistent with the object's size, shape, and material density.
-4. **Contact friction** — Check that each pair of contact surfaces has realistic static and sliding friction and, where relevant, rolling resistance.
-5. **Impact and energy loss** — Check that restitution, damping, and contact stiffness produce realistic rebound, deceleration, and settling.
-6. **Surface appearance** — Verify that colors, textures, gloss, and transparency match the real material under scene lighting.
-7. **Moving and deformable parts** — Check that joints move along the intended axes and within their limits, and that flexible parts bend or stretch realistically.
+## Objects
 
-# robot
+Store object models, materials, and textures in `object/`. Compare the loaded model with the real object.
 
-`meshes/` contains the manufacturer's STL or DAE mesh files, and `urdf/` contains the manufacturer's description of the robot's links and joints. The arm's `.usdc` file stores the converted base model; `robot.usda` references it, adds the benchmark's asset configuration, and serves as the entry point for loading the robot.
+| Property | What to verify |
+| --- | --- |
+| Dimensions and structure | Overall size, orientation, wall thickness, and structural details match the real object. |
+| Collision geometry | Colliders follow visible surfaces and preserve openings, cavities, and thin walls. |
+| Mass and inertia | Each part's mass reflects its volume and material density. The object's center of mass and inertia match its mass distribution. |
+| Friction | Each pair of contacting surfaces has realistic static and sliding friction, as well as rolling resistance where relevant. |
+| Impact and settling | Restitution, damping, and contact stiffness produce realistic rebound, deceleration, and settling. |
+| Appearance | Color, texture, gloss, and transparency match the real material under scene lighting. |
+| Moving and flexible parts | Joints move along the intended axes and stay within their limits. Flexible parts bend or stretch realistically. |
 
-After URDF conversion, verify that joint limits, actuation, and coupled motion match the intended mechanism, including gripper synchronization under load. Use rigid coupling for ideal mechanical linkages unless compliance is supported by physical evidence. Keep these physical settings in the robot USD assets so they take effect without environment-specific corrections.
+## Robots
 
-Keep self-collision enabled, excluding only mechanically justified link pairs. Verify the actual initial joint state and exercise contacts as well as free motion.
+Keep each robot's source files and runtime model together in `robot/<model>/`.
 
-Choose joint gains for each robot and its control mode, using manufacturer or real-hardware references where applicable. Check units and required compensation; when values need estimation, validate holding, motion, and grasping with mounted payloads. Keep gains and their provenance in `robot.usda`, distinguishing sourced values from simulation tuning.
+| File or directory | Purpose |
+| --- | --- |
+| `meshes/` | Original STL or DAE meshes from the manufacturer. |
+| `urdf/` | The manufacturer's description of the robot's links and joints. |
+| Arm `.usdc` file | Base model converted from URDF. |
+| `robot.usda` | Runtime entry point. It references the base model and defines the benchmark's robot configuration. |
 
-# camera
+### Mechanism and contacts
 
-Keep matching `<camera>.usda` and `<camera>.usdc` files at the top level of each `assets/camera/<camera>/` directory. Use `.usda` for inspection and editing, and `.usdc` for runtime loading. Regenerate the binary after editing the text version so both represent the same model. Use manufacturer geometry when available.
+After URDF conversion, verify joint limits, actuation, and coupled motion. Check that the gripper fingers stay synchronized under load. Use rigid coupling for ideal mechanical linkages unless physical evidence supports compliance.
 
-`source/` retains original meshes, CAD, available URDF/Xacro files, licenses, and source links. Keep these files and check every assembly part and referenced mesh when exporting USD. Record model-specific provenance in `source/README.md`.
+Keep self-collision enabled. Exclude a pair of links only when there is a mechanical reason to do so. Check the actual joint state at startup, then test the robot in free motion and in contact with other objects.
 
-Include and check the physical parameters relevant to the camera's role, especially mass, center of mass, and inertia. Contact properties such as friction only need attention when relevant to the intended simulation.
+Store these settings in the robot USD so the mechanism behaves consistently across environments without local corrections.
 
-Include collision geometry for camera housings so mounted hardware can contact the robot and surrounding objects. Preserve significant recesses and document geometric approximations.
+### Joint gains
 
-Prefer manufacturer specifications and other reliable sources, and check that the values are plausible for the actual camera. When reliable data is unavailable, make reasonable estimates from geometry and known physical information. Record the sources and assumptions, clearly distinguishing estimates from verified data.
+Choose gains for each robot and control mode. Use manufacturer data or hardware measurements where available. Check units and account for any required compensation.
 
-Store physical parameters and their provenance in the runtime USD without modifying retained source files. Verify that mounted cameras contribute correctly to the robot's combined mass, center of mass, and inertia.
+Validate estimated gains by testing how the robot holds position, moves, and grasps with the payloads mounted. Record the gains and their sources in `robot.usda`. Clearly label any values tuned in simulation.
 
-Keep matching mount `.usda` and `.usdc` files at the top level of `bracket/`, with the same editing and runtime roles as camera models. `bracket/<robot>.usdc` models the mount for that robot and camera; when a removable gripper is installed, `bracket/<robot>_gripper.usdc` takes precedence if present. Store original and modified mount sources in separate `bracket/` subfolders for each bare-wrist or gripper variant, preserving upstream filenames and directory structure. Keep original files unchanged and retain modified geometry separately in the same source folder.
+## Cameras
 
-Prefer a manufacturer mount that fits the installed hardware. Adapt custom mounts from an existing bracket, preserving its broad supports and adjusting the camera mounting holes and clearances. In [bracket_sources.yaml](camera/bracket_sources.yaml), retain the official download URL in `source` for mounts derived from official geometry, including changes to hole spacing or shape. Use `custom` for mounts without an official source, and briefly describe modifications in `description`.
+Store each camera model in `camera/<camera>/`. Use geometry supplied by the manufacturer when available.
 
-# room
+### Files and export
 
-Room models, including walls, floors, windows, and other structural elements.
+Keep `<camera>.usda` and `<camera>.usdc` at the top level of the camera directory. Inspect and edit the text file (`.usda`), then regenerate the runtime binary (`.usdc`). Verify that both files represent the same model.
 
-# table
+Keep the original meshes, CAD files, licenses, and any available URDF and Xacro files in `source/`. Document the model's origin and source links in `source/README.md`. Check every assembly part and referenced mesh when exporting to USD.
 
-Table and workbench models that provide surfaces for placing objects and performing robot tasks.
+### Physical properties
 
-# material
+- Use manufacturer specifications or other reliable references for mass, center of mass, inertia, and any other properties that affect the simulation. Check that the values are plausible for the camera model.
+- Estimate missing values from the geometry and known physical properties. Label estimates clearly. Record the values, sources, and assumptions in the runtime USD and leave the original files unchanged.
+- Add colliders to the housing so it can contact the robot and nearby objects. Preserve significant recesses and document any geometric approximations. Set contact properties such as friction when they affect the simulation.
+- With the camera mounted, verify its contribution to the robot's total mass, center of mass, and inertia.
 
-Material definitions and associated textures shared across models.
+### Mounting brackets
 
-# lighting
+Prefer a bracket from the manufacturer when it fits the installed hardware. For a custom mount, adapt an existing bracket. Retain its broad supports and adjust the mounting holes and clearances to fit the camera.
 
-Scene lighting assets, including light fixture models, lighting presets, and HDRI environment maps.
+Keep matching `.usda` and `.usdc` files directly under `bracket/`. Edit and export them just as you would the camera housing.
+
+The default bracket for each robot is `bracket/<robot>.usdc`. If a removable gripper is installed, `bracket/<robot>_gripper.usdc` takes precedence when available.
+
+Give each bare-wrist or gripper variant its own source directory under `bracket/`. Preserve the original filenames, directory structure, and file contents. Save modified geometry as separate files in the same variant directory.
+
+Record each bracket in [camera/bracket_sources.yaml](camera/bracket_sources.yaml).
+
+- For brackets derived from official geometry, keep the official download URL in `source`, even if you change the shape or hole spacing.
+- For brackets with no official source, set `source` to `custom`.
+- Briefly describe any modifications in `description`.
+
+## Scene assets
+
+| Directory | Contents |
+| --- | --- |
+| `room/` | Room structures, including walls, floors, and windows. |
+| `table/` | Tables and workbenches where robots interact with objects. |
+| `material/` | Material definitions and textures shared across models. |
+| `lighting/` | Light fixtures, lighting presets, and HDRI environment maps. |

@@ -1,9 +1,12 @@
-# Isaac Lab timing names; dt is in seconds.
+# See env/simulation/config.py for fields and defaults. dt is in seconds.
 dt: 0.004
 decimation: 1  # Physics steps per control step.
 render_interval: 10  # Physics steps per render (25 Hz).
 gravity: [0.0, 0.0, -9.81]
 
-# Kit /app/runLoops/main settings; frequency is in wall-clock Hz.
+# Kit /app/runLoops/main frequency is in wall-clock Hz.
 rateLimitEnabled: false
 rateLimitFrequency: 25
+
+# observation_hz: 25  # Omit to follow the virtual camera profile's capture_fps.
+render_settings: {}  # Kit settings here take precedence over camera exposure.

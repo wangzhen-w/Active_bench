@@ -1,16 +1,13 @@
-"""Instantiate robot assets and expose their attachment frames to the environment."""
+"""Assemble robot instances, their supports and mounted hardware on a USD stage."""
 
 import math
-import re
 from contextlib import contextmanager
-from pathlib import Path
 
-import yaml
+from env import ASSETS
 
-ROOT = Path(__file__).resolve().parents[2]
-ROBOT_ASSETS = ROOT / "assets" / "robot"
-DEFAULT_ROBOT_CONFIG = ROOT / "env_cfg" / "robot" / "default.yaml"
-ROBOT_FIELDS = {"type", "position", "yaw", "joint_positions", "gripper", "pedestal", "camera_mounts"}
+from .camera_assembly import assemble_camera_housings
+from .config import DEFAULT_ROBOT_CONFIG, load_config
+
 ARM_JOINTS = {
     "x5": tuple(f"joint{i}" for i in range(1, 7)),
     "piper": tuple(f"joint{i}" for i in range(1, 7)),
@@ -34,14 +31,6 @@ def _edit_robots(world):
         robots.SetVariantSelection("mounted")
         with robots.GetVariantEditContext():
             yield
-
-
-def _identifier(value):
-    return isinstance(value, str) and re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", value) is not None
-
-
-def _finite(value):
-    return type(value) in (int, float) and math.isfinite(value)
 
 
 def _fix_base(stage, robot):
@@ -238,67 +227,33 @@ def _create_pedestal(world, robot):
     robot.CreateRelationship("activeBench:pedestal").SetTargets([block.GetPath()])
 
 
-class RobotManager:
+class RobotAssembly:
+    """A robot profile owns physical cameras even when their image channels are disabled."""
+
     def __init__(self, config=DEFAULT_ROBOT_CONFIG):
-        self.instances = {}
-        if config is None:
-            return
-        with Path(config).open() as stream:
-            profile = yaml.safe_load(stream)
-        if not isinstance(profile, dict) or not isinstance(profile.get("robots"), dict):
-            raise ValueError(f"{config}: robots must map instance names to robot settings.")
-        if set(profile) != {"robots"}:
-            raise ValueError(f"{config}: only the top-level field 'robots' is supported.")
-        channels = set()
-        for name, spec in profile["robots"].items():
-            if not _identifier(name) or not isinstance(spec, dict) or not _identifier(spec.get("type")):
-                raise ValueError(f"{config}: expected a robot instance name and type, got {name!r}: {spec!r}.")
-            unknown = set(spec) - ROBOT_FIELDS
-            if unknown:
-                raise ValueError(f"{name}: unknown robot fields {sorted(map(str, unknown))}; "
-                                 f"supported fields: {', '.join(sorted(ROBOT_FIELDS))}.")
-            model = spec["type"]
-            asset = ROBOT_ASSETS / model / "robot.usda"
-            if not asset.is_file():
-                raise ValueError(f"{name}: unknown robot {model!r}, missing {asset}.")
-            position = spec.get("position", [0, 0, 0])
-            yaw = spec.get("yaw", 0)
-            if not isinstance(position, list) or len(position) != 3 or not all(map(_finite, position)) or not _finite(yaw):
-                raise ValueError(f"{name}: expected three finite position coordinates and a finite yaw.")
-            mounts = spec.get("camera_mounts", {})
-            if not isinstance(mounts, dict) or not all(_identifier(slot) and _identifier(channel)
-                                                       for slot, channel in mounts.items()):
-                raise ValueError(f"{name}: camera_mounts must map slot names to camera channels.")
-            for channel in mounts.values():
-                if channel in channels:
-                    raise ValueError(f"{name}: camera channel {channel!r} is already assigned to a mount.")
-                channels.add(channel)
-            gripper, pedestal = spec.get("gripper", True), spec.get("pedestal", False)
-            if not isinstance(gripper, bool):
-                raise ValueError(f"{name}.gripper must be true or false.")
-            if not isinstance(pedestal, bool):
-                raise ValueError(f"{name}.pedestal must be true or false.")
-            joints = {}
-            if "joint_positions" in spec:
-                values = spec["joint_positions"]
-                names = ARM_JOINTS.get(model)
-                if names is None:
-                    raise ValueError(f"{name}: no arm joint order is defined for {model!r}.")
-                if not isinstance(values, list) or len(values) != len(names) or not all(map(_finite, values)):
-                    raise ValueError(f"{name}.joint_positions must be an array of {len(names)} finite angles "
-                                     f"in radians, ordered as {', '.join(names)}.")
-                joints = dict(zip(names, values))
-            self.instances[name] = (asset, position, yaw, mounts, gripper, pedestal, joints)
+        self.instances = load_config(config).robots if config is not None else {}
+        self.camera_models = {}
+        self.camera_brackets = set()
+        for robot in self.instances.values():
+            for mount in robot.camera_mounts.values():
+                if mount.channel in self.camera_models:
+                    raise ValueError(f"Camera channel {mount.channel!r} is already assigned to a mount.")
+                self.camera_models[mount.channel] = mount.model
+                if mount.bracket:
+                    self.camera_brackets.add(mount.channel)
 
     def create(self, world):
-        """Replace the robots from the previous composition and publish the selected mount targets."""
+        """Install the robots and camera hardware before binding any virtual cameras."""
         from pxr import UsdGeom
 
         stage = world.GetStage()
         if not self.instances and "robots" not in world.GetVariantSets().GetNames():
             return
         with _edit_robots(world):
-            for name, (asset, position, yaw, mounts, gripper, pedestal, joints) in self.instances.items():
+            for name, spec in self.instances.items():
+                asset = ASSETS / "robot" / spec.type / "robot.usda"
+                if not asset.is_file():
+                    raise FileNotFoundError(f"{name}: missing robot asset {asset}.")
                 path = world.GetPath().AppendChild(name)
                 existing = stage.GetPrimAtPath(path)
                 if existing and existing.IsDefined():
@@ -308,21 +263,22 @@ class RobotManager:
                 prim = robot.GetPrim()
                 prim.GetReferences().AddReference(str(asset))
                 variant = prim.GetVariantSet("gripper")
-                selection = "enabled" if gripper else "disabled"
+                selection = "enabled" if spec.gripper else "disabled"
                 if selection in variant.GetVariantNames():
                     variant.SetVariantSelection(selection)
-                elif not gripper or variant.GetVariantNames():
+                elif not spec.gripper or variant.GetVariantNames():
                     raise ValueError(f"{name}: {asset.parent.name} does not support gripper: "
-                                     f"{str(gripper).lower()}; removing the gripper currently requires a Piper asset.")
+                                     f"{str(spec.gripper).lower()}; removing the gripper currently requires a Piper asset.")
                 robot.ClearXformOpOrder()
-                robot.AddTranslateOp(opSuffix="placement").Set(tuple(position))
-                robot.AddRotateZOp(opSuffix="placement").Set(yaw)
-                if joints:
+                robot.AddTranslateOp(opSuffix="placement").Set(spec.position)
+                robot.AddRotateZOp(opSuffix="placement").Set(spec.yaw)
+                if spec.joint_positions is not None:
+                    joints = dict(zip(ARM_JOINTS[spec.type], spec.joint_positions, strict=True))
                     _set_joint_positions(prim, joints)
                 _fix_base(stage, prim)
-                if pedestal:
+                if spec.pedestal:
                     _create_pedestal(world, prim)
-                for slot, channel in mounts.items():
+                for slot, mount in spec.camera_mounts.items():
                     rel = prim.GetRelationship(f"activeBench:mount:{slot}")
                     targets = rel.GetForwardedTargets() if rel else []
                     if len(targets) != 1 or not targets[0].HasPrefix(path):
@@ -330,7 +286,9 @@ class RobotManager:
                     frame = UsdGeom.Xformable(stage.GetPrimAtPath(targets[0]))
                     if not frame or not frame.GetPrim().IsDefined() or not frame.GetPrim().IsActive():
                         raise ValueError(f"{path}: missing attachment frame for {slot!r}.")
-                    binding = world.CreateRelationship(f"activeBench:cameraMount:{channel}")
+                    binding = world.CreateRelationship(f"activeBench:cameraMount:{mount.channel}")
                     if binding.GetTargets():
                         raise ValueError(f"{binding.GetPath()} already has a mount in the scene.")
                     binding.SetTargets(targets)
+
+        assemble_camera_housings(world, self.camera_models, brackets=self.camera_brackets)

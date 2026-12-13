@@ -1,101 +1,17 @@
-"""Manage camera mounts, assemble hardware, and update its supporting robot links."""
+"""Install camera housings and brackets and update the supporting robot links."""
 
-from contextlib import contextmanager
 from pathlib import Path
+from typing import TYPE_CHECKING, NamedTuple
 
 import numpy as np
 
-CAMERA_ASSETS = Path(__file__).resolve().parents[2] / "assets" / "camera"
+from env import ASSETS
+from env.camera_mounts import camera_mount_names, edit_mounts, mount_frame
 
+if TYPE_CHECKING:
+    from pxr import Gf
 
-def camera_mount_names(world):
-    prefix = "activeBench:cameraMount:"
-    return [rel.GetName()[len(prefix):] for rel in world.GetRelationships() if rel.GetName().startswith(prefix)]
-
-
-def mount_frame(world, name):
-    from pxr import UsdGeom
-
-    rel = world.GetRelationship(f"activeBench:cameraMount:{name}")
-    targets = rel.GetForwardedTargets() if rel else []
-    if not targets:
-        return None
-    if len(targets) != 1 or not targets[0].IsPrimPath() or not targets[0].HasPrefix(world.GetPath()):
-        raise ValueError(f"{rel.GetPath()} must target one optical frame in {world.GetPath()}.")
-    frame = world.GetStage().GetPrimAtPath(targets[0])
-    if not frame or not frame.IsDefined() or not frame.IsActive():
-        return None
-    if not frame.IsA(UsdGeom.Xformable):
-        raise ValueError(f"Camera mount {targets[0]} must be transformable.")
-    return frame
-
-
-def _override_layout(layer, rig, root, properties):
-    """Local properties in flattened layouts are stronger than the camera model variant."""
-    from pxr import Sdf, Vt
-
-    rig.AddVariant("original")
-    backup = layer.GetPrimAtPath(root).variantSets[rig.GetName()].variants["original"].primSpec
-    backup.customData["overriddenProperties"] = Vt.StringArray([str(path) for path in properties])
-    with Sdf.ChangeBlock():
-        for path, setting in properties.items():
-            if layer.GetPropertyAtPath(path):
-                original = path.ReplacePrefix(root, backup.path)
-                Sdf.CreatePrimInLayer(layer, original.GetPrimPath())
-                Sdf.CopySpec(layer, path, layer, original)
-            Sdf.CreatePrimInLayer(layer, path.GetPrimPath())
-            Sdf.CopySpec(layer, setting, layer, path)
-
-
-def _restore_layout(layer, root, backup):
-    from pxr import Sdf
-
-    with Sdf.ChangeBlock():
-        for path_string in backup.customData["overriddenProperties"]:
-            path = Sdf.Path(path_string)
-            original = path.ReplacePrefix(root, backup.path)
-            if layer.GetPropertyAtPath(original):
-                Sdf.CopySpec(layer, original, layer, path)
-            elif current := layer.GetPropertyAtPath(path):
-                owner = current.owner
-                owner.RemoveProperty(current)
-                layer.ScheduleRemoveIfInert(owner)
-
-
-def _clear_variant(layer, root, name):
-    spec = layer.GetPrimAtPath(root)
-    if spec and name in spec.variantSets:
-        variants = spec.variantSets[name].variants
-        if "original" in variants:
-            _restore_layout(layer, root, variants["original"].primSpec)
-        del spec.variantSets[name]
-
-
-@contextmanager
-def edit_mounts(world, name):
-    """Replace camera assembly edits and retain stronger layout properties for restoration."""
-    from pxr import Usd
-
-    stage = world.GetStage()
-    layer = stage.GetRootLayer()
-    root = world.GetPath()
-    with Usd.EditContext(stage, layer):
-        _clear_variant(layer, root, name)
-        rig = world.GetVariantSets().AddVariantSet(name)
-        rig.AddVariant("mounted")
-        rig.SetVariantSelection("mounted")
-        with rig.GetVariantEditContext():
-            edited = []
-            yield edited
-            shadowed = {}
-            for prim in edited:
-                source = layer.GetPrimAtPath(stage.GetEditTarget().MapToSpecPath(prim.GetPath()))
-                for setting in source.attributes.values():
-                    attr = prim.GetAttribute(setting.name)
-                    if attr.GetPropertyStack()[0] != setting:
-                        shadowed[attr.GetPath()] = setting.path
-        if shadowed:
-            _override_layout(layer, rig, root, shadowed)
+CAMERA_ASSETS = ASSETS / "camera"
 
 
 def mass_properties(prim):
@@ -253,6 +169,15 @@ def _mount_housing(frame, model, asset, alignment):
     return edited, installed_body
 
 
+class BracketSpec(NamedTuple):
+    asset: Path
+    optical_pose: "Gf.Matrix4d"
+    body_alignment: "Gf.Matrix4d"
+    mass_properties: tuple[float, np.ndarray, np.ndarray]
+    tool_offset: tuple[float, float, float]
+    part_name: str
+
+
 def _bracket_spec(frame, model):
     """Resolve the camera/robot pair before changing the composed stage."""
     from pxr import Usd
@@ -275,7 +200,7 @@ def _bracket_spec(frame, model):
         raise ValueError(f"{asset}: the bracket must define its optical pose and body alignment.")
     offset = root.GetAttribute("activeBench:toolOffset").Get() or (0, 0, 0)
     part_name = f"{model}_{asset.stem}" if asset == gripper_mount else model
-    return asset, pose, alignment, mass_properties(root), offset, part_name
+    return BracketSpec(asset, pose, alignment, mass_properties(root), tuple(offset), part_name)
 
 
 def _mount_pair_bracket(frame, installed, edited, spec):
@@ -284,25 +209,24 @@ def _mount_pair_bracket(frame, installed, edited, spec):
     stage = frame.GetStage()
     path = frame.GetPath().AppendChild("Bracket")
     bracket = stage.GetPrimAtPath(path)
-    part_name = None
     if spec:
-        asset, pose, _, _, _, part_name = spec
-        frame.CreateAttribute("xformOp:transform", Sdf.ValueTypeNames.Matrix4d, custom=False).Set(pose)
+        frame.CreateAttribute("xformOp:transform", Sdf.ValueTypeNames.Matrix4d, custom=False).Set(spec.optical_pose)
         UsdGeom.Xformable(frame).CreateXformOpOrderAttr().Set(["xformOp:transform"])
         edited.append(frame)
         if installed:
             bracket = UsdGeom.Xform.Define(stage, path).GetPrim()
-            bracket.CreateAttribute("xformOp:transform", Sdf.ValueTypeNames.Matrix4d, custom=False).Set(pose.GetInverse())
+            transform = bracket.CreateAttribute("xformOp:transform", Sdf.ValueTypeNames.Matrix4d, custom=False)
+            transform.Set(spec.optical_pose.GetInverse())
             UsdGeom.Xformable(bracket).CreateXformOpOrderAttr().Set(["xformOp:transform"])
-            part = UsdGeom.Xform.Define(stage, path.AppendChild(part_name)).GetPrim()
-            part.GetReferences().SetReferences([Sdf.Reference(str(asset))])
+            part = UsdGeom.Xform.Define(stage, path.AppendChild(spec.part_name)).GetPrim()
+            part.GetReferences().SetReferences([Sdf.Reference(str(spec.asset))])
     if not bracket:
         return
     UsdGeom.Imageable(bracket).CreateVisibilityAttr().Set("inherited" if installed else "invisible")
     edited.append(bracket)
     # Distinct model children also replace geometry retained in flattened stages.
     for child in bracket.GetChildren():
-        visible = installed and child.GetName() == part_name
+        visible = installed and child.GetName() == spec.part_name
         if child.IsA(UsdGeom.Imageable):
             UsdGeom.Imageable(child).CreateVisibilityAttr().Set("inherited" if visible else "invisible")
             edited.append(child)
@@ -323,8 +247,8 @@ def assemble_camera_housings(world, models, *, brackets=None):
         frame = mount_frame(world, name)
         if frame and frame.HasAttribute("activeBench:robotModel"):
             asset = _housing_asset(model)
-            install_bracket = model is not None and (brackets is None or name in brackets)
             spec = _bracket_spec(frame, model)
+            install_bracket = spec is not None and (brackets is None or name in brackets)
             if model and model not in camera_properties:
                 camera_properties[model] = _housing_mass_properties(model)
             housings.append((frame, model, asset, install_bracket, spec))
@@ -336,17 +260,17 @@ def assemble_camera_housings(world, models, *, brackets=None):
                 _mount_pair_bracket(frame, install_bracket, edited, spec)
                 link = frame.GetParent()
                 payloads.setdefault(link, [])
-                if spec and install_bracket:
-                    payloads[link].append(spec[3])
-                offset_tool(frame, spec[4] if spec and install_bracket else (0, 0, 0), edited)
-                housing_edits, body = _mount_housing(frame, model, asset, spec[2] if spec else None)
+                if install_bracket:
+                    payloads[link].append(spec.mass_properties)
+                offset_tool(frame, spec.tool_offset if install_bracket else (0, 0, 0), edited)
+                housing_edits, body = _mount_housing(frame, model, asset, spec.body_alignment if spec else None)
                 edited.extend(housing_edits)
                 if body:
                     # Flattened local opinions shadow the pending variant's new
                     # pose until edit_mounts exits. Use the transforms being
                     # installed, retaining any intermediate housing-group pose.
                     group_pose = UsdGeom.Xformable(body.GetParent()).GetLocalTransformation()
-                    transform = spec[2] * group_pose * spec[1]
+                    transform = spec.body_alignment * group_pose * spec.optical_pose
                     set_mass_properties(body, *camera_properties[model])
                     payloads[link].append(transform_mass_properties(camera_properties[model], transform))
             for link, parts in payloads.items():

@@ -1,16 +1,13 @@
 """Assemble a benchmark environment and configure the Isaac runtime for its observations."""
 
 from contextlib import contextmanager
-from pathlib import Path
 
-import yaml
+from env.camera import VirtualCameras
+from env.robot import DEFAULT_ROBOT_CONFIG, RobotAssembly
+from env.scene import compose_scene
+from env.simulation import SimulationRuntime, apply_rate_limit
+from env.simulation.config import DEFAULT_SIM_CONFIG, load_config as load_simulation_config
 
-from env.camera_manager import CameraManager
-from env.robot_manager import DEFAULT_ROBOT_CONFIG, RobotManager, assemble_camera_housings
-from env.scene_manager import compose_scene
-from env.simulation_manager import SimulationRuntime, SimulationSettings
-
-CONFIG = Path(__file__).resolve().parents[1] / "env_cfg"
 AUTO_EXPOSURE = "rtx:post:histogram:enabled"
 
 
@@ -39,45 +36,34 @@ def _assembly_transaction(stage):
 
 
 class Environment:
-    def __init__(self, *, sim_config=CONFIG / "sim" / "default.yaml", robot_config=DEFAULT_ROBOT_CONFIG, cameras=None):
-        with Path(sim_config).open() as stream:
-            config = yaml.safe_load(stream)
-        self.simulation_settings = SimulationSettings.from_config(config)
-        self.robot_manager = RobotManager(robot_config)
-        self.camera_manager = CameraManager() if cameras is None else cameras
-        self.observation_hz = config.get("observation_hz", self.camera_manager.capture_fps)
-        if type(self.observation_hz) is not int or self.observation_hz < 1:
-            raise ValueError("observation_hz must be a positive integer.")
-        self.render_settings = {**_rtx_camera_settings(self.camera_manager), **config.get("render_settings", {})}
+    def __init__(self, *, sim_config=DEFAULT_SIM_CONFIG, robot_config=DEFAULT_ROBOT_CONFIG, cameras=None):
+        self.simulation_settings = load_simulation_config(sim_config)
+        self.robots = RobotAssembly(robot_config)
+        self.cameras = VirtualCameras() if cameras is None else cameras
+        observation_hz = self.simulation_settings.observation_hz
+        self.observation_hz = self.cameras.capture_fps if observation_hz is None else observation_hz
+        self.render_settings = {**_rtx_camera_settings(self.cameras), **self.simulation_settings.render_settings}
 
     def compose(self, stage, scene=None, *, layers=(), **scene_options):
         from pxr import Usd
 
         with _assembly_transaction(stage):
             compose_scene(stage, scene, layers=layers, **scene_options)
-            self.robot_manager.create(stage.GetDefaultPrim())
-            self._mount_cameras(stage, "/World")
+            self.robots.create(stage.GetDefaultPrim())
+            self.cameras.mount(stage)
             with Usd.EditContext(stage, stage.GetRootLayer()):
                 settings = stage.GetMetadataByDictKey("customLayerData", "renderSettings") or {}
                 stage.SetMetadataByDictKey("customLayerData", "renderSettings", {**settings, **self.render_settings})
         return stage
 
     def mount_cameras(self, stage, root="/World"):
-        """Install hardware on the loaded robot, then bind the enabled optical sensors."""
+        """Reconfigure virtual cameras on an assembled stage, leaving hardware intact."""
         with _assembly_transaction(stage):
-            self._mount_cameras(stage, root)
-
-    def _mount_cameras(self, stage, root):
-        world = stage.GetPrimAtPath(root)
-        if not world or not world.IsDefined():
-            raise ValueError(f"Camera environment root {root} is missing.")
-        self.camera_manager.create_fixed_mounts(world)
-        assemble_camera_housings(world, self.camera_manager.models, brackets=self.camera_manager.brackets)
-        self.camera_manager.mount(stage, root)
+            self.cameras.mount(stage, root)
 
     def configure_runtime(self):
         """Apply startup settings; the physics runtime reapplies the limiter after initialization."""
-        self.simulation_settings.apply_rate_limit()
+        apply_rate_limit(self.simulation_settings)
         self.apply_render_settings()
 
     def apply_render_settings(self, *, auto_exposure=None):
@@ -90,7 +76,7 @@ class Environment:
             settings.set("/" + key.replace(":", "/"), value)
 
     def create_sensor(self, name, root="/World"):
-        return self.camera_manager.create_sensor(name, root, frequency_hz=self.observation_hz)
+        return self.cameras.create_sensor(name, root, frequency_hz=self.observation_hz)
 
     def create_simulation(self, *, device="cpu"):
         """Create the physics runtime after composing/opening this environment's stage."""
@@ -101,9 +87,9 @@ class Environment:
 
     def create_motion(self, world, name, *, simulation=None, step=None, **motion_options):
         """Create the shared motion interface for an assembled robot instance."""
-        from env.motion_manager import RobotMotion
+        from env.motion import RobotMotion
 
-        if name not in self.robot_manager.instances:
+        if name not in self.robots.instances:
             raise ValueError(f'Unknown robot instance {name!r}.')
         robot = world.GetChild(name)
         if not robot or not robot.IsActive():

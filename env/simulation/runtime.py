@@ -4,7 +4,6 @@ This module owns the simulation lifecycle. It does not load robot assets or
 choose motion paths; the environment supplies the stage and motion supplies targets.
 """
 
-from dataclasses import dataclass
 import math
 
 
@@ -41,61 +40,13 @@ SOLVER_POSITION_ITERATION_COUNT = 32
 SOLVER_VELOCITY_ITERATION_COUNT = 4
 
 
-@dataclass(frozen=True)
-class SimulationSettings:
-    dt: float = 0.004
-    decimation: int = 1
-    render_interval: int = 10
-    gravity: tuple[float, float, float] = (0.0, 0.0, -9.81)
-    rate_limit_enabled: bool = False
-    rate_limit_frequency: int = 25
+def apply_rate_limit(settings):
+    """Apply Kit's wall-clock limiter at startup and after simulation initialization."""
+    import carb
 
-    @classmethod
-    def from_config(cls, config):
-        unknown = set(config) - {"dt", "decimation", "render_interval", "gravity",
-                                 "rateLimitEnabled", "rateLimitFrequency", "observation_hz", "render_settings"}
-        if unknown:
-            raise ValueError(f"Unknown simulation settings: {', '.join(sorted(unknown))}.")
-        settings = cls(
-            dt=config.get("dt", cls.dt),
-            decimation=config.get("decimation", cls.decimation),
-            render_interval=config.get("render_interval", cls.render_interval),
-            gravity=tuple(config.get("gravity", cls.gravity)),
-            rate_limit_enabled=config.get("rateLimitEnabled", cls.rate_limit_enabled),
-            rate_limit_frequency=config.get("rateLimitFrequency", cls.rate_limit_frequency),
-        )
-        if type(settings.dt) not in (int, float) or not math.isfinite(settings.dt) or settings.dt <= 0:
-            raise ValueError("dt must be a finite positive number of seconds.")
-        for field in ("decimation", "render_interval"):
-            if type(getattr(settings, field)) is not int or getattr(settings, field) < 1:
-                raise ValueError(f"{field} must be a positive integer.")
-        if (len(settings.gravity) != 3 or not all(type(v) in (int, float) and math.isfinite(v) for v in settings.gravity)):
-            raise ValueError("gravity must contain three finite acceleration components in m/s^2.")
-        if type(settings.rate_limit_enabled) is not bool:
-            raise ValueError("rateLimitEnabled must be true or false.")
-        if type(settings.rate_limit_frequency) is not int or settings.rate_limit_frequency < 1:
-            raise ValueError("rateLimitFrequency must be a positive integer in Hz.")
-        return settings
-
-    def apply_rate_limit(self):
-        """Apply Kit's wall-clock limiter independently of the simulation step size."""
-        import carb
-
-        settings = carb.settings.get_settings()
-        settings.set_int("/app/runLoops/main/rateLimitFrequency", self.rate_limit_frequency)
-        settings.set_bool("/app/runLoops/main/rateLimitEnabled", self.rate_limit_enabled)
-
-    @property
-    def control_dt(self):
-        return self.dt * self.decimation
-
-    @property
-    def rendering_dt(self):
-        return self.dt * self.render_interval
-
-    @property
-    def render_fps(self):
-        return 1.0 / self.rendering_dt
+    kit = carb.settings.get_settings()
+    kit.set_int("/app/runLoops/main/rateLimitFrequency", settings.rate_limit_frequency)
+    kit.set_bool("/app/runLoops/main/rateLimitEnabled", settings.rate_limit_enabled)
 
 
 def configure_robot_dynamics(robot):
@@ -169,6 +120,9 @@ class SimulationRuntime:
 
     def __init__(self, settings, context, scene):
         self.settings = settings
+        self.control_dt = settings.dt * settings.decimation
+        self.rendering_dt = settings.dt * settings.render_interval
+        self.render_fps = 1.0 / self.rendering_dt
         self.context = context
         self.scene = scene
         self.physics_steps = 0
@@ -209,7 +163,7 @@ class SimulationRuntime:
         PhysxSchema.PhysxSceneAPI(stage.GetPrimAtPath(path)).CreateEnableExternalForcesEveryIterationAttr(True)
         scene = InteractiveScene(_scene_config(stage))
         # SimulationContext derives a rate limit from rendering_dt during setup.
-        settings.apply_rate_limit()
+        apply_rate_limit(settings)
         return cls(settings, context, scene)
 
     def initialize(self):
@@ -234,7 +188,7 @@ class SimulationRuntime:
         ]
         self.reset()
         # Physics/timeline initialization can overwrite Kit's main-loop settings.
-        self.settings.apply_rate_limit()
+        apply_rate_limit(self.settings)
 
     def reset(self, state=None):
         """Restore a scene snapshot, or the authored episode start, through Isaac Lab."""
