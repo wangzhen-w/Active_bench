@@ -1,4 +1,4 @@
-"""Create virtual cameras at the optical frames provided by robots or the scene."""
+"""Place virtual cameras on robot mounts or at fixed scene poses."""
 
 import math
 from dataclasses import asdict
@@ -6,6 +6,28 @@ from dataclasses import asdict
 from env.camera_mounts import camera_mount_names, edit_mounts, mount_frame
 
 from .config import DEFAULT_CAMERA_CONFIG, load_config
+
+
+def _housing_front_center(housings, frame):
+    """Return the housing's front center in the mount's optical frame."""
+    from pxr import Gf, Usd, UsdGeom
+
+    purposes = [UsdGeom.Tokens.default_, UsdGeom.Tokens.render]
+    cache = UsdGeom.BBoxCache(Usd.TimeCode.Default(), purposes)
+    bounds = Gf.Range3d()
+    # Align each mesh to the optical frame before combining the bounds.
+    for prim in Usd.PrimRange(housings):
+        mesh = UsdGeom.Mesh(prim)
+        if not mesh or mesh.ComputePurpose() not in purposes:
+            continue
+        if mesh.ComputeVisibility() == UsdGeom.Tokens.invisible:
+            continue
+        bounds.UnionWith(cache.ComputeRelativeBound(prim, frame).ComputeAlignedRange())
+    if bounds.IsEmpty():
+        raise ValueError(f"No visible camera housing at {housings.GetPath()}.")
+    center = bounds.GetMidpoint()
+    center[2] = bounds.GetMin()[2]  # USD cameras look along local -Z.
+    return center
 
 
 def _set_rtx_pinhole(prim, width, height, fx, fy):
@@ -32,6 +54,9 @@ class VirtualCameras:
 
     def __init__(self, config=DEFAULT_CAMERA_CONFIG):
         profile = load_config(config)
+        if profile.optical_origin not in ("front_center", "rgb_optical_center"):
+            raise ValueError("optical_origin must be 'front_center' or 'rgb_optical_center'.")
+        self.optical_origin = profile.optical_origin
         self.capture_fps = profile.capture_fps
         self.exposure = asdict(profile.exposure)
         self.models = {}
@@ -82,7 +107,7 @@ class VirtualCameras:
 
     def mount(self, stage, root="/World"):
         """Bind virtual cameras to the assembled layout or their configured fixed poses."""
-        from pxr import UsdGeom
+        from pxr import Gf, UsdGeom
 
         world = stage.GetPrimAtPath(root)
         if not world or not world.IsDefined():
@@ -101,6 +126,15 @@ class VirtualCameras:
                     continue
                 camera = UsdGeom.Camera.Define(stage, frame.GetPath().AppendChild(name))
                 prim = camera.GetPrim()
+                housings = frame.GetChild("CameraHousings")
+                if housings:
+                    offset = Gf.Vec3d(0)
+                    if self.optical_origin == "front_center":
+                        offset = _housing_front_center(housings, frame)
+                    translate = UsdGeom.XformOp(prim.GetAttribute("xformOp:translate"))
+                    if not translate:
+                        translate = camera.AddTranslateOp()
+                    translate.Set(offset)
                 self.apply_image_settings(camera)
                 edited.append(prim)
 

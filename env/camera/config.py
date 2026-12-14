@@ -55,6 +55,7 @@ class CameraConfig:
     model_templates: Path = Path("camera_parameters.yaml")  # Relative to the declaring YAML.
     capture_fps: int = 25
     exposure: ExposureConfig = field(default_factory=ExposureConfig)
+    optical_origin: str = "front_center"  # Mounted cameras use front_center or rgb_optical_center.
 
 
 def load_config(path: str | Path = DEFAULT_CAMERA_CONFIG) -> CameraConfig:

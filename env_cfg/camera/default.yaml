@@ -1,4 +1,5 @@
 model_templates: camera_parameters.yaml
+optical_origin: front_center  # front_center or rgb_optical_center
 capture_fps: 25
 exposure:
   auto_exposure: false
