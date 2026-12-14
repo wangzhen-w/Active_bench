@@ -1,12 +1,9 @@
-# See env/simulation/config.py for fields and defaults. dt is in seconds.
-dt: 0.004
+dt: 0.004  # Seconds per physics step.
 decimation: 1  # Physics steps per control step.
-render_interval: 10  # Physics steps per render (25 Hz).
+render_interval: 10  # Physics steps per frame.
 gravity: [0.0, 0.0, -9.81]
 
-# Kit /app/runLoops/main frequency is in wall-clock Hz.
 rateLimitEnabled: false
-rateLimitFrequency: 25
+rateLimitFrequency: 25  # Wall-clock Hz.
 
-# observation_hz: 25  # Omit to follow the virtual camera profile's capture_fps.
-render_settings: {}  # Kit settings here take precedence over camera exposure.
+render_settings: {}  # Matching keys override camera exposure.

@@ -60,7 +60,13 @@ Keep the original meshes, CAD files, licenses, and any available URDF and Xacro 
 
 ### Mounting brackets
 
-Prefer a bracket from the manufacturer when it fits the installed hardware. For a custom mount, adapt an existing bracket. Retain its broad supports and adjust the mounting holes and clearances to fit the camera.
+Prefer a manufacturer bracket when it fits the wrist and camera and meets the alignment requirements. Preserve the wrist interface when adapting a bracket.
+
+- Center the housing and support on the gripper midplane. Check symmetry in a straight rear view. Keep the mounting holes and optical center at their actual positions on the housing, even when they are offset from its center.
+- Keep the upright short and join it directly to the camera plate. Add ribs only where they connect two supported surfaces.
+- Check the seating surfaces, screw pattern, tool access and clearance throughout gripper travel. Include the installed fasteners in the assembly and its mass properties. Document any simplified hardware in the USD.
+
+Check bending and vibration separately from rigid-body motion. State the assumed loads, material and constraints when reporting estimates.
 
 Keep matching `.usda` and `.usdc` files directly under `bracket/`. Edit and export them just as you would the camera housing.
 
@@ -68,11 +74,12 @@ The default bracket for each robot is `bracket/<robot>.usdc`. If a removable gri
 
 Give each bare-wrist or gripper variant its own source directory under `bracket/`. Preserve the original filenames, directory structure, and file contents. Save modified geometry as separate files in the same variant directory.
 
-Record each bracket in [camera/bracket_sources.yaml](camera/bracket_sources.yaml).
+Record the installed bracket in [camera/bracket_sources.yaml](camera/bracket_sources.yaml). Give each gripper and bare-wrist variant its own entry.
 
-- For brackets derived from official geometry, keep the official download URL in `source`, even if you change the shape or hole spacing.
-- For brackets with no official source, set `source` to `custom`.
-- Briefly describe any modifications in `description`.
+- Use a manufacturer download URL in `source` only when the installed bracket retains the original geometry. Coordinate transforms, unit conversion and separate fasteners do not change that geometry.
+- For a modified bracket, name the original design in `source`, for example `Adapted from the official ARX D405 bracket`. Keep the original model and its provenance in the variant's source directory.
+- For an original project design, use `source: custom`.
+- Describe the installed part and any design changes briefly in `description`.
 
 ## Scene assets
 

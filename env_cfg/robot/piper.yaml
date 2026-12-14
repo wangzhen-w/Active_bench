@@ -1,21 +1,16 @@
-# See env/robot/config.py for fields and defaults.
-# /World axes: +X toward the window, +Y left, +Z up.
-# Units: position in metres, yaw in degrees, joint_positions in radians ordered by joint number.
-# Each camera mount installs a physical model and exposes its optical frame as a channel.
-# Omit the mount to remove the hardware. Set bracket: false to omit only the bracket.
 robots:
   left_arm:
     type: piper
-    position: [-0.45, 0.3, 0.765]
-    yaw: 0
-    joint_positions: [0, 0, 0, 0, 0, 0]
+    position: [-0.45, 0.3, 0.765]  # Metres (+X toward the window, +Y left, +Z up)
+    yaw: 0  # Degrees about +Z
+    joint_positions: [0, 0, 0, 0, 0, 0]  # Radians in joint order
     gripper: true
     pedestal: false
-    camera_mounts:
+    camera_mounts:  # Omit to skip physical cameras.
       wrist:
         channel: cam_left_wrist
         model: d405
-        bracket: true
+        bracket: true  # Set to false to omit just the bracket.
   right_arm:
     type: piper
     position: [-0.45, -0.3, 0.765]
@@ -32,8 +27,7 @@ robots:
     type: piper
     position: [-0.45, 0, 1.015]
     yaw: 0
-    # Initial camera view: 60 degrees below horizontal.
-    joint_positions: [0, 0.58977, -0.70508, 0, 0.82311, 0]
+    joint_positions: [0, 0.58977, -0.70508, 0, 0.82311, 0]  # Camera points 60° down.
     gripper: false
     pedestal: true
     camera_mounts:
