@@ -1,0 +1,30 @@
+instruction: Open the socket case. Pick up the missing size from the three spares and put it upright in its labelled well, hex end up. Close the lid and let go. Keep the case and all other sockets in place.
+max_steps: 2000
+# Each group shares the same visible spare order and spans all three missing sizes.
+evaluation_seeds: [0, 18, 32, 5, 28, 1, 27, 4, 31, 2, 34, 10, 6, 11, 8, 7, 9, 54]
+objects:
+  Case: {asset: socket_case, position: [-0.175, 0, 0.76504]}
+  Lid: {asset: socket_case_lid, position: [-0.175, 0, 0.76504]}
+  # One of these three occupants is omitted before the scene is created.
+  Stored10: {asset: deep_socket_10, position: [-0.170, 0.058, 0.77508]}
+  Stored13: {asset: deep_socket_13, position: [-0.170, 0, 0.77508]}
+  Stored17: {asset: deep_socket_17, position: [-0.170, -0.058, 0.77508]}
+  Spare10: {asset: deep_socket_10, position: [-0.145, 0.168, 0.76504]}
+  Spare13: {asset: deep_socket_13, position: [-0.145, 0.231, 0.76504]}
+  Spare17: {asset: deep_socket_17, position: [-0.145, 0.294, 0.76504]}
+cue:
+  kind: hidden
+  description: Which size is missing inside the closed case, and which of the loose sockets is that size?
+success:
+  open_deg: 65
+  closed_deg: 1
+  lift_mm: 20
+  contact_n: 0.015
+  support_n: 0.12
+  height_mm: 0.6
+  tilt_deg: 4
+  station_motion_mm: 8
+  other_motion_mm: 6
+  linear_mm_s: 3
+  angular_rad_s: 0.08
+  stable_s: 0.5

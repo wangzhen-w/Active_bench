@@ -2,11 +2,11 @@
 
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 
 import yaml
 
-from env import CONFIG_DIR
+from env.paths import CONFIG_DIR
 
 DEFAULT_SIM_CONFIG = CONFIG_DIR / "sim" / "default.yaml"
 
@@ -20,6 +20,7 @@ class SimulationSettings:
     rate_limit_enabled: bool = False  # Kit YAML key rateLimitEnabled.
     rate_limit_frequency: int = 25  # Kit YAML key rateLimitFrequency, in wall-clock Hz.
     observation_hz: int | None = None  # Inherit capture_fps from the camera profile.
+    rendering_mode: Literal["performance", "balanced", "quality"] = "quality"
     render_settings: dict[str, Any] = field(default_factory=dict)  # Kit overrides.
 
 

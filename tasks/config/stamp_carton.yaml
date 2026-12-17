@@ -1,0 +1,23 @@
+instruction: Press the arrow stamp once inside the square on the carton, pointing toward the handhold. Hold it down briefly, then lift it clear. Keep the carton in place.
+max_steps: 1400
+# Four die orientations for every orientation of the carton.
+evaluation_seeds: [0, 1, 2, 5, 6, 7, 8, 9, 10, 12, 15, 17, 19, 21, 32, 39]
+objects:
+  Carton: {asset: carton_blank, position: [-0.163, 0.012, 0.76504]}
+  Pad: {asset: ink_pad, position: [-0.172, 0.219, 0.76504]}
+  Stamp: {asset: arrow_stamp, position: [-0.172, 0.219, 0.77508]}
+cue:
+  kind: hidden
+  description: Which way does the raised arrow on the underside of the stamp point after picking it up?
+success:
+  contact_n: 0.025
+  lift_mm: 20
+  press_n: 1.30
+  press_s: 0.10
+  # Clear both collision margins and reject isolated force dropouts.
+  separation_mm: 0.25
+  separation_s: 0.012
+  tilt_deg: 3
+  yaw_deg: 10
+  smear_mm: 2
+  carton_motion_mm: 10

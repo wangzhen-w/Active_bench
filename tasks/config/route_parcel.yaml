@@ -1,0 +1,20 @@
+instruction: Place the parcel upright in the sorting bin matching the letter on its address label. Release it and leave the sorter in place.
+max_steps: 1200
+# Three addresses for each of the six possible bin orders.
+evaluation_seeds: [0, 2, 4, 5, 6, 8, 9, 10, 12, 14, 15, 18, 25, 26, 27, 28, 39, 47]
+objects:
+  Sorter: {asset: parcel_sorter, position: [-0.184, 0.025, 0.76504]}
+  Parcel: {asset: addressed_parcel, position: [-0.175, 0.252, 0.76504]}
+cue:
+  kind: hidden
+  description: Which of the three bin letters is printed on the parcel's far face?
+success:
+  contact_n: 0.015
+  lift_mm: 25
+  support_n: 0.08
+  height_mm: 1.4
+  tilt_deg: 4
+  station_motion_mm: 8
+  linear_mm_s: 2
+  angular_rad_s: 0.08
+  stable_s: 0.5

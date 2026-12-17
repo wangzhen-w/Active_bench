@@ -5,7 +5,7 @@ from pathlib import Path
 
 import yaml
 
-from env import CONFIG_DIR
+from env.paths import CONFIG_DIR
 
 DEFAULT_SCENE_CONFIG = CONFIG_DIR / "scene" / "default.yaml"
 
@@ -18,16 +18,31 @@ class AssetSelection:
 
 
 @dataclass
+class SurfaceSelection(AssetSelection):
+    # Narrow the material pool for a room. First entry is its preferred finish.
+    by_room: dict[str, list[str]] = field(default_factory=dict)
+
+
+@dataclass
+class LampSelection(AssetSelection):
+    # These fixtures must be explicitly requested by a task or a scene override.
+    task_only: list[str] = field(default_factory=list)
+
+
+@dataclass
 class SceneConfig:
     room: AssetSelection
     table: AssetSelection
-    floor: AssetSelection
-    wall: AssetSelection
-    tabletop: AssetSelection  # Called "finish" in the layout.
+    floor: SurfaceSelection
+    wall: SurfaceSelection
+    tabletop: SurfaceSelection  # Called "finish" in the layout.
     sky: AssetSelection
-    lamps: AssetSelection
+    lamps: LampSelection
 
 
 def load_config(path: str | Path = DEFAULT_SCENE_CONFIG) -> SceneConfig:
     raw = yaml.safe_load(Path(path).read_text(encoding="utf-8"))
-    return SceneConfig(**{name: AssetSelection(**rule) for name, rule in raw.items()})
+    types = dict.fromkeys(("tabletop", "wall", "floor"), SurfaceSelection)
+    types["lamps"] = LampSelection
+    return SceneConfig(**{name: types.get(name, AssetSelection)(**rule)
+                          for name, rule in raw.items()})

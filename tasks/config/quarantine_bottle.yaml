@@ -1,0 +1,23 @@
+instruction: Put the bottle with a broken orange tamper band upright in the red reject bin and release it. Leave the other bottles and bin in place.
+max_steps: 1200
+# Three row positions crossed with the identity of the damaged bottle.
+evaluation_seeds: [0, 1, 2, 3, 4, 5, 7, 15, 23]
+objects:
+  BottleA: {asset: inspection_bottle, position: [-0.172, -0.092, 0.76504]}
+  BottleB: {asset: inspection_bottle, position: [-0.172, 0, 0.76504]}
+  BottleC: {asset: inspection_bottle, position: [-0.172, 0.092, 0.76504]}
+  RejectBin: {asset: reject_bin, position: [-0.212, 0.220, 0.76504]}
+cue:
+  kind: hidden
+  description: Which bottle has a missing section of the orange ring just under the cap, with the torn tab lower on the neck?
+success:
+  contact_n: 0.01
+  lift_mm: 25
+  support_n: 0.06
+  height_mm: 1.0
+  tilt_deg: 4
+  station_motion_mm: 8
+  other_motion_mm: 10
+  linear_mm_s: 2
+  angular_rad_s: 0.08
+  stable_s: 0.5

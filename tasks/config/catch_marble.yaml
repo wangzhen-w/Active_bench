@@ -1,0 +1,19 @@
+instruction: Pull the orange handle to release the marble. Slide the blue handle to catch it in the cup, then let go of both handles. Keep the machine in place and do not touch the marble.
+max_steps: 1125
+# Three hidden guide angles for each visible carriage position.
+evaluation_seeds: [0, 1, 5, 6, 7, 15]
+objects:
+  Run:    {asset: marble_run,    position: [-0.115, 0, 0.76504], yaw: 90}
+  Gate:   {asset: marble_gate,   position: [-0.115, 0.161, 0.87704], yaw: 90}
+  Cup:    {asset: marble_cup,    position: [-0.115, -0.174, 0.76504], yaw: 90}
+  Marble: {asset: acetal_marble, position: [-0.115, 0.17205, 0.87631665], yaw: 90}
+cue:
+  kind: hidden
+  description: Which outlet will the moving marble reach after it passes the slanted inspection window?
+success:
+  contact_n: 0.005
+  support_n: 0.015
+  board_motion_mm: 5
+  linear_mm_s: 3
+  angular_rad_s: 0.35
+  stable_s: 0.5

@@ -1,23 +1,44 @@
+# clean uses the named defaults. In random mode each axis has its own seeded stream.
 room:
-  default: wide_window_room
+  default: maker_workshop
+  include: [maker_workshop, pantry_studio, inspection_lab]
 
 table:
   default: rectangular_table
+  include: [rectangular_table, circular_table, semicircular_table, annular_table]
 
+# The first material of a room's palette is the default when that room is selected.
 floor:
-  default: wood_strip_flooring
-  exclude: [clear_glass, thin_window_glass, planter_box, potted_plant, shrub_foliage]
+  default: concrete
+  include: [concrete, terrazzo, wood_strip_flooring, wood_tiles_fineline]
+  by_room:
+    maker_workshop: [concrete, terrazzo]
+    pantry_studio: [wood_strip_flooring, wood_tiles_fineline]
+    inspection_lab: [terrazzo, concrete]
 
 wall:
-  default: plaster
-  exclude: [clear_glass, thin_window_glass, planter_box, potted_plant, shrub_foliage]
+  default: cool_paint
+  include: [cool_paint, plaster, warm_plaster, ivory_paint]
+  by_room:
+    maker_workshop: [cool_paint, plaster]
+    pantry_studio: [warm_plaster, ivory_paint]
+    inspection_lab: [ivory_paint, cool_paint]
 
 tabletop:
-  default: mahogany
-  exclude: [clear_glass, thin_window_glass, planter_box, potted_plant, shrub_foliage]
+  default: white_oak
+  include: [white_oak, walnut, ash, linen_laminate, basalt_laminate]
+  by_room:
+    maker_workshop: [white_oak, ash, basalt_laminate]
+    pantry_studio: [walnut, white_oak, linen_laminate]
+    inspection_lab: [linen_laminate, basalt_laminate]
 
 sky:
-  default: sunny
+  default: overcast
+  # Each room has its own three daylight maps. Night and studio are opt-in.
+  include: [overcast, cloudy, sunny]
 
 lamps:
-  default: linear_strip_uplights_neutral
+  default: bench_key
+  include: [bench_key, inspection_bars, softbox, card_spot]
+  # Keep the angled disc out of ordinary random draws. Tasks select it via cue.lamps.
+  task_only: [card_spot]

@@ -1,0 +1,21 @@
+instruction: Set the MIC and MUSIC faders to the two levels printed on the mixer's cue card. Align the black index lines with the scale marks, let go of both faders and leave the mixer in place.
+max_steps: 1500
+# Both faders start at 5. Each possible pair of levels appears once.
+evaluation_seeds: [0, 1, 2, 3, 4, 5, 6, 7, 9, 12, 14, 15, 21, 24, 47, 73]
+
+objects:
+  Mixer: {asset: mixer_console, position: [-0.120, 0, 0.76504]}
+
+cue:
+  kind: glare
+  lamps: [bench_key, inspection_bars]
+  description: Which levels are printed for MIC and MUSIC beneath the strip light's reflection on the glossy cue card?
+
+success:
+  contact_n: 0.02
+  base_motion_mm: 8
+  base_rotation_deg: 3
+  level_tolerance: 0.3
+  linear_mm_s: 2
+  angular_rad_s: 0.03
+  stable_s: 0.5

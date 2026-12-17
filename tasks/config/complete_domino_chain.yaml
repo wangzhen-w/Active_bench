@@ -1,0 +1,38 @@
+instruction: Place one domino face up in the gap and release it so the dots match at both ends. Leave the board and the other tiles in place.
+max_steps: 1000
+# Four visible arrangements, each paired with all eight ordered answers.
+evaluation_seeds: [
+  0, 441, 516, 806, 1309, 1826, 2187, 3377,
+  25, 382, 460, 1083, 3092, 3393, 7409, 12062,
+  37, 346, 1412, 1440, 1594, 4295, 4338, 8347,
+  816, 1223, 1569, 1642, 1994, 2600, 4568, 9260
+]
+
+objects:
+  Board: {asset: domino_board, position: [-0.135, 0, 0.76504]}
+  TileA: {asset: domino_tile, position: [-0.240, 0.200, 0.77304]}
+  TileB: {asset: domino_tile, position: [-0.168, 0.200, 0.77304]}
+  TileC: {asset: domino_tile, position: [-0.096, 0.200, 0.77304]}
+  TileD: {asset: domino_tile, position: [-0.024, 0.200, 0.77304]}
+
+cue:
+  kind: hidden
+  description: What numbers face the gap under the two covers?
+  paths:
+    - /World/Board/Visuals/NearPips
+    - /World/Board/Visuals/FarPips
+  require_all: true
+  min_pixels: 18
+
+success:
+  lift_mm: 20
+  contact_n: 0.02
+  support_n: 0.20
+  gap_mm: [86, 46]
+  height_mm: 0.6
+  rotation_deg: 4
+  board_motion_mm: 6
+  other_tile_motion_mm: 10
+  linear_mm_s: 2
+  angular_rad_s: 0.08
+  stable_s: 0.5

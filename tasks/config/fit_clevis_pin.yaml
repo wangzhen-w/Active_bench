@@ -1,0 +1,17 @@
+instruction: Slide the orange lug into alignment and push the captive pin fully through both cheeks. Release the controls and leave the fixture in place.
+max_steps: 1600
+evaluation_seeds: [0, 1, 2, 3, 5, 12]
+objects:
+  Clevis: {asset: clevis_fixture, position: [-0.189, 0.0025, 0.76504], yaw: 52}
+cue:
+  kind: viewpoint
+  description: Do the lug's offset bore and the fixed bushings line up when sighted along the pin axis?
+success:
+  contact_n: 0.03
+  base_motion_mm: 12
+  base_rotation_deg: 4
+  alignment_mm: 1.95
+  protrusion_mm: 4.5
+  linear_mm_s: 2
+  angular_rad_s: 0.04
+  stable_s: 0.55

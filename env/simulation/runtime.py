@@ -4,7 +4,9 @@ This module owns the simulation lifecycle. It does not load robot assets or
 choose motion paths; the environment supplies the stage and motion supplies targets.
 """
 
+from contextlib import contextmanager
 import math
+import traceback
 
 
 def create_application(settings=None):
@@ -36,6 +38,25 @@ def create_application(settings=None):
     return launcher.app
 
 
+@contextmanager
+def application(renderer_gpu=0):
+    """Own one standalone Kit process. Use only at the command-line entry point."""
+    # Finish the current RGB and instance renders before reading the live camera pose.
+    app = create_application({"experience": "isaacsim.exp.base.zero_delay.kit",
+                              "multi_gpu": False, "disable_viewport_updates": True,
+                              "kit_args": f"--/renderer/activeGpu={renderer_gpu}", "fast_shutdown": True})
+    try:
+        yield
+    except BaseException:
+        # Fast Kit shutdown exits during close(). Preserve Python errors in the shell.
+        import omni.kit.app
+        traceback.print_exc()
+        omni.kit.app.get_app().post_uncancellable_quit(1)
+        raise
+    finally:
+        app.close()
+
+
 SOLVER_POSITION_ITERATION_COUNT = 32
 SOLVER_VELOCITY_ITERATION_COUNT = 4
 
@@ -47,6 +68,26 @@ def apply_rate_limit(settings):
     kit = carb.settings.get_settings()
     kit.set_int("/app/runLoops/main/rateLimitFrequency", settings.rate_limit_frequency)
     kit.set_bool("/app/runLoops/main/rateLimitEnabled", settings.rate_limit_enabled)
+
+
+def apply_render_preset(settings):
+    """Camera-only runs have no SimulationContext to load Isaac Lab's RTX preset."""
+    import tomllib
+    from pathlib import Path
+
+    import carb
+    from flatdict import FlatDict
+    from isaaclab import ISAACLAB_EXT_DIR
+
+    kit = carb.settings.get_settings()
+    mode = kit.get("/isaaclab/rendering/rendering_mode") or settings.rendering_mode
+    if mode not in ("performance", "balanced", "quality"):
+        raise ValueError(f"Unknown Isaac Lab rendering mode {mode!r}.")
+    path = Path(ISAACLAB_EXT_DIR).parents[1] / "apps" / "rendering_modes" / f"{mode}.kit"
+    with path.open("rb") as stream:
+        preset = FlatDict(tomllib.load(stream), delimiter="/")
+    for key, value in preset.items():
+        kit.set("/" + key, value)
 
 
 def configure_robot_dynamics(robot):
@@ -134,7 +175,7 @@ class SimulationRuntime:
     def create(cls, settings, *, device="cpu"):
         import omni.usd
         from isaaclab.scene import InteractiveScene
-        from isaaclab.sim import PhysxCfg, SimulationCfg, SimulationContext
+        from isaaclab.sim import PhysxCfg, RenderCfg, SimulationCfg, SimulationContext
         from pxr import PhysxSchema, UsdGeom, UsdPhysics
 
         stage = omni.usd.get_context().get_stage()
@@ -158,6 +199,7 @@ class SimulationRuntime:
             physics_prim_path=path, dt=settings.dt, render_interval=settings.render_interval,
             gravity=settings.gravity, device=device,
             physx=PhysxCfg(solver_type=1, enable_ccd=True),
+            render=RenderCfg(rendering_mode=settings.rendering_mode),
         ))
         # Isaac Lab 2.3.0 does not expose this Isaac Sim 5.1 PhysX setting in its config.
         PhysxSchema.PhysxSceneAPI(stage.GetPrimAtPath(path)).CreateEnableExternalForcesEveryIterationAttr(True)

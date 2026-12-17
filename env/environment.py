@@ -2,10 +2,11 @@
 
 from contextlib import contextmanager
 
-from env.camera import VirtualCameras
-from env.robot import DEFAULT_ROBOT_CONFIG, RobotAssembly
-from env.scene import compose_scene
-from env.simulation import SimulationRuntime, apply_rate_limit
+from env.camera.camera import VirtualCameras
+from env.robot.config import DEFAULT_ROBOT_CONFIG
+from env.robot.robot import RobotAssembly
+from env.scene.composition import compose_scene
+from env.simulation.runtime import SimulationRuntime, apply_rate_limit, apply_render_preset
 from env.simulation.config import DEFAULT_SIM_CONFIG, load_config as load_simulation_config
 
 AUTO_EXPOSURE = "rtx:post:histogram:enabled"
@@ -64,6 +65,7 @@ class Environment:
     def configure_runtime(self):
         """Apply startup settings; the physics runtime reapplies the limiter after initialization."""
         apply_rate_limit(self.simulation_settings)
+        apply_render_preset(self.simulation_settings)
         self.apply_render_settings()
 
     def apply_render_settings(self, *, auto_exposure=None):
@@ -87,7 +89,7 @@ class Environment:
 
     def create_motion(self, world, name, *, simulation=None, step=None, **motion_options):
         """Create the shared motion interface for an assembled robot instance."""
-        from env.motion import RobotMotion
+        from env.motion.motion import RobotMotion
 
         if name not in self.robots.instances:
             raise ValueError(f'Unknown robot instance {name!r}.')

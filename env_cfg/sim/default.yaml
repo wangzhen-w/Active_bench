@@ -6,4 +6,5 @@ gravity: [0.0, 0.0, -9.81]
 rateLimitEnabled: false
 rateLimitFrequency: 25  # Wall-clock Hz.
 
-render_settings: {}  # Matching keys override camera exposure.
+rendering_mode: quality
+render_settings: {}  # Matching keys override the preset and camera exposure.

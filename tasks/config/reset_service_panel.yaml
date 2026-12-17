@@ -1,0 +1,22 @@
+instruction: Hold down the button for the channel shown on the service display for at least half a second, then release it. Do not press any other channel or move the console.
+max_steps: 850
+# Cross each displayed channel with both console orientations.
+evaluation_seeds: [0, 1, 3, 5, 8, 11]
+
+objects:
+  Console: {asset: service_console, position: [-0.159, 0.157, 0.76504], yaw: 0}
+
+cue:
+  kind: hidden
+  description: Which channel number appears inside the hood on the side of the console?
+
+success:
+  contact_n: 0.15
+  base_motion_mm: 8
+  base_rotation_deg: 3
+  actuation_mm: 2.6
+  return_mm: 0.25
+  hold_s: 0.5
+  linear_mm_s: 2
+  angular_rad_s: 0.03
+  stable_s: 0.35

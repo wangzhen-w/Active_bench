@@ -1,0 +1,144 @@
+"""A low tea chest, captured pull-out drawer, lacquered tins and serving saucer."""
+
+from .craft import (BEECH, ESTIMATES, STEEL, annular_contacts, disk, front_print, inlay, ink,
+                    lathe, print_variants, smooth_turns, wrap_grain)
+from .instrument_parts import Assembly, link, prism
+from .model import Model, box, plate, union
+
+FOLDER = "tea_chest"
+TIN = "https://www.ikea.com/gb/en/p/blomning-tin-with-lid-off-white-for-coffee-tea-80609027/"
+NOTES = [ESTIMATES, "Original tea service. Front is local -Y. The drawer has a pair of retained extension runners.",
+         "A prismatic bearing represents both rails, end stops and rolling drag. Tins move under contact alone."]
+
+
+def woodwork(name):
+    m = link(FOLDER, name, ("Brass", "Rubber", "Alloy"), brushed=True)
+    m.material("Beech", (.279, .112, .049), .41, 0, 710, (.53, .39))
+    m.material("Stained", (.103, .034, .019), .38, 0, 710, (.51, .37))
+    m.finish(["Beech", "Stained"], tile_mm=197., pattern="wood")
+    return m
+
+
+def _sprig(z):
+    """Three leaves and a fine circle. Every flavour uses the same lid artwork."""
+    leaf = disk(-6.5, 7, 0, 9, .3) ^ disk(6.5, 7, 0, 9, .3)
+    stem = box(0, -6, 0, .85, 8, .3)
+    leaves = union(leaf.rotate((0, 0, angle)).translate((0, -3, 0)) for angle in (-61, 0, 61))
+    border = disk(0, 0, 0, 14.3, .3) - disk(0, 0, 0, 13.55, 1)
+    return (stem+leaves+border).translate((0, 0, z))
+
+
+def cabinet():
+    m = woodwork("Frame")
+    for i, (x, y) in enumerate(((-130, -49), (130, -49), (-130, 120), (130, 120))):
+        prism(m, f"Pad{i}", (x, y, 1), (24, 20, 2), "Rubber", 5)
+    for name, center, size in (
+            ("Base", (0, 37, 8), (306, 198, 12)),
+            ("Cover", (0, 37, 122), (310, 202, 12)),
+            ("Spine", (0, 127, 65), (288, 10, 102)),
+            ("Left", (-147, 31, 65), (10, 182, 102)),
+            ("Right", (147, 31, 65), (10, 182, 102))):
+        board = plate(*center, *size, 3, .55)
+        if name == "Cover":
+            motif = _sprig(128).scale((1.65, 1.65, 1)).translate((0, 37, 0))
+            inlay(m, name, board, "Beech", "Intarsia", motif, "Stained")
+        else:
+            m.part(name, board, "Beech")
+        m.convex_collider(name, board, "Beech")
+    for i, sign in enumerate((-1, 1)):
+        prism(m, f"Channel{i}", (sign*109, 32, 15), (23, 170, 2), "Alloy", .8)
+    border = plate(0, 37, 128.04, 291, 183, .08, 6) - plate(0, 37, 128.04, 288, 180, 1, 5)
+    m.part("Trim", border, "Brass")
+    smooth_turns(m, "Base", "Cover", "Left", "Right")
+    m.export(NOTES, [BEECH])
+
+
+def drawer():
+    m = woodwork("Drawer")
+    prism(m, "Bottom", (0, 33, 21), (278, 166, 6), "Beech", 3, .4)
+    # Broad face conceals the recessed labels until the drawer is pulled out.
+    prism(m, "Front", (0, -54, 56), (280, 8, 76), "Stained", 2, .5)
+    prism(m, "Back", (0, 43, 35), (278, 8, 22), "Beech", 2, .5)
+    for i, x in enumerate((-132, -44, 44, 132)):
+        prism(m, f"Wall{i}", (x, -5.5, 32), (6, 89, 16), "Beech", 1.8)
+    for i, sign in enumerate((-1, 1)):
+        prism(m, f"Glide{i}", (sign*109, 33, 17), (17, 164, 2), "Alloy", .7)
+        stem = disk(0, 0, 0, 5, 20).rotate((90, 0, 0)).translate((sign*24, -68, 61))
+        m.part(f"Stem{i}", stem, "Brass")
+        m.convex_collider(f"Stem{i}", stem, "Brass")
+    pull = plate(0, -86, 61, 76, 16, 22, 5, .9)
+    m.part("Pull", pull - plate(0, -86, 61, 72, 12, 18, 3), "Brass")
+    m.convex_collider("Pull", pull, "Brass")
+    smooth_turns(m, "Front", "Stem0", "Stem1", "Pull")
+    for i, x in enumerate((-88, 0, 88)):
+        m.frame(f"Bay{i}", (x, 0, 24))
+    m.export(NOTES, [BEECH])
+
+
+def tin():
+    m = Model("tea_tin", "TeaTin")
+    m.material("Lacquer", (.292, .029, .017), .28, .08, 7850, (.44, .31))
+    m.material("Gilt", (.825, .48, .177), .27, .89, 7850, (.39, .26))
+    m.material("Tea", (.086, .042, .017), .7, 0, 245.)
+    ink(m)
+    m.finish(["Lacquer"], tile_mm=33., pattern="powder")
+    m.finish(["Gilt"], tile_mm=23., pattern="brushed")
+    shell = plate(0, 0, 37.5, 58, 48, 75, 6)
+    inside = plate(0, 0, 38.25, 57.4, 47.4, 75.9, 5.7)
+    m.part("Can", shell-inside, "Lacquer")
+    m.part("Contents", plate(0, 0, 31.3, 57.4, 47.4, 62, 5.7), "Tea")
+    # Roll-formed lid with a light bead round its rim.
+    skirt = plate(0, 0, 77, 59.2, 49.2, 10, 6.6) - plate(0, 0, 76.25, 58.4, 48.4, 10.7, 6.2)
+    m.part("Lid", skirt, "Gilt")
+    panel = plate(0, 0, 82.2, 53, 43, .4, 6)
+    inlay(m, "LidPanel", panel, "Lacquer", "Medallion", _sprig(82.4), "Gilt")
+    band = plate(0, 0, 5.5, 58.4, 48.4, 2.5, 6.2) - shell
+    m.part("Stripe", band, "Gilt")
+    card = plate(0, 0, 0, 46, 25, .12, 2).rotate((90, 0, 0)).translate((0, -24.06, 57))
+    rules = union(box(0, -24.06, z, 38, .12, .7) for z in (48, 66))
+    marks = {k: rules + front_print(k, 9, (0, -24, 57), .12) for k in ("ROSE", "MINT", "CHAI")}
+    print_variants(m, "Tea", card, marks, "Ivory", "Carbon")
+    m.convex_collider("Can", shell, "Lacquer")
+    m.convex_collider("Lid", plate(0, 0, 77.2, 59.2, 49.2, 10.4, 6.6), "Gilt")
+    smooth_turns(m, "Lid", "LidPanel", "Can", "Stripe")
+    m.export([ESTIMATES, "Small sealed tin with a 0.3 mm coated steel body and 0.4 mm lid.",
+              "Bonded bulk fill approximates packed loose tea. Minor label films and decorative trim have no contact.",
+              "All labels use the same volume of equal-density pigments. The mass is independent of text."],
+             [TIN, STEEL])
+
+
+def saucer():
+    m = Model("tea_saucer", "Saucer")
+    m.material("Clay", (.828, .774, .628), .23, 0., 2290, (.45, .31))
+    m.material("Trim", (.038, .060, .201), .25, 0., 2290, (.45, .31))
+    m.finish(["Clay", "Trim"], tile_mm=51., pattern="glaze")
+    body = lathe([(0, 2), (43, 2), (50, 3), (54, 7), (55, 13), (54, 15),
+                  (51, 15), (50, 11), (48, 8), (46, 7), (0, 7)])
+    strip = disk(0, 0, 15, 57, 3)
+    m.part("Body", body-strip, "Clay")
+    m.part("Edge", body ^ strip, "Trim")
+    foot = lathe([(29, 0), (33, 0), (34, 2), (28, 2)])
+    m.part("Foot", foot, "Clay")
+    m.convex_collider("Foot", foot, "Clay")
+    m.convex_collider("Deck", disk(0, 0, 4.5, 51, 5), "Clay")
+    annular_contacts(m, "Rim", 48, 54, 7, 15, "Trim", n=24)
+    smooth_turns(m, "Body", "Edge", "Foot", angle=36)
+    wrap_grain(m, "Edge", 54)
+    m.frame("Centre", (0, 0, 7))
+    m.export([ESTIMATES, "Glazed serving plate. Segmented rim, flat central seat and a shallow recessed foot."], [])
+
+
+def build():
+    cabinet()
+    drawer()
+    tin()
+    saucer()
+    assembly = Assembly(FOLDER, "Chest")
+    base = assembly.body("Frame")
+    tray = assembly.body("Drawer")
+    assembly.bearing("Glides", base, tray, "Y", (0, 0, 0), (-128, 0), damping=115., max_force=1.4)
+    assembly.save(NOTES, [BEECH])
+
+
+if __name__ == "__main__":
+    build()

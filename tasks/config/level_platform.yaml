@@ -1,0 +1,22 @@
+instruction: Lift the hinged worktop and place one spacer on the orange seat beneath it so the top stays level when released. Leave the base and the other spacers in place.
+max_steps: 2000
+evaluation_seeds: [0, 1, 2, 3, 4, 5, 6, 13, 14]
+objects:
+  Bench: {asset: tilting_bench, position: [-0.157, 0.032, 0.76504]}
+  Short: {asset: spacer_16, position: [-0.237, -0.162, 0.76504]}
+  Medium: {asset: spacer_26, position: [-0.157, -0.162, 0.76504]}
+  Tall: {asset: spacer_36, position: [-0.077, -0.162, 0.76504]}
+cue:
+  kind: viewpoint
+  description: Which spacer will just fill the clearance above the recessed seat when the worktop is horizontal?
+success:
+  contact_n: 0.025
+  load_n: 0.3
+  lift_mm: 10
+  level_deg: 0.75
+  height_mm: 0.8
+  station_motion_mm: 12
+  other_motion_mm: 10
+  linear_mm_s: 3
+  angular_rad_s: 0.06
+  stable_s: 0.5

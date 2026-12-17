@@ -1,0 +1,32 @@
+instruction: Pick up the orange USB flash drive, insert it into the USB-A port on the back of the computer, and release it.
+max_steps: 1500
+evaluation_seeds: [0, 1, 2, 3, 4, 9, 11, 12, 38]
+drive_y_offsets_mm: [-30, 0, 30]
+
+objects:
+  MiniPC:
+    asset: mini_pc
+    position: [-0.183, 0.130, 0.76504]
+  USBDrive:
+    asset: usb_drive
+    position: [-0.043, 0.365, 0.76986]
+
+cue:
+  kind: hidden
+  description: Which of the three rear bays has the USB-A receptacle?
+  paths:
+    - /World/MiniPC/Port/Visuals/Shield
+    - /World/MiniPC/Port/Visuals/Tongue
+    - /World/MiniPC/Port/Visuals/Contacts
+  min_pixels: 120
+
+success:
+  lift_mm: 20
+  contact_n: 0.01
+  depth_mm: [9.6, 10.5]
+  lateral_mm: 0.30
+  vertical_mm: 0.35
+  rotation_deg: 2.5
+  linear_mm_s: 2
+  angular_rad_s: 0.08
+  stable_s: 0.5

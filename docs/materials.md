@@ -1,0 +1,116 @@
+# 材质、物体描述与运行时参数
+
+## 从一个物体看加载过程
+
+以 [U 盘](../assets/object/usb_drive/object.usda)为例。[任务配置](../tasks/config/insert_usb.yaml)给出物体名、初始位置和评测指令，[place_object](../tasks/base.py) 引用该目录的 `object.usda`。USD 再组合几何、着色器、碰撞体和物理参数。机构的入口还装配各刚体和关节，见[茶箱](../assets/object/tea_chest/object.usda)。
+
+| 文件或字段 | 含义 | 对评测的作用 |
+| --- | --- | --- |
+| `object.usda` | 物体入口，含变体、质量、质心、惯量或机构装配 | 仿真直接读取 |
+| `geometry.usdc` | 几何、UV、碰撞形状、材质绑定、装配基准 | 供渲染、接触和任务判定使用 |
+| `material/material.usda` 与所引用的贴图 | 表面着色网络和接触材料 | 渲染器读取外观，物理引擎读取接触属性 |
+| `properties.yaml` 的 `description` | 一句不含回合答案的物体或部件描述 | 供检索、编写指令和检查资产使用，同时写入物体根节点的 `documentation` |
+| `materials`、`parts`、`bodies` | 材料密度和接触参数、各部件的体积与质量、刚体各变体的质量分布 | 导出记录，供测试核对 USD 和物理引擎中的数值 |
+| `links` | 装配件引用的子刚体名 | 子目录各有自己的属性记录 |
+| USD 文件头的 `doc` | 设计假设、简化、来源和参考链接 | 保留建模依据，便于审查和重建 |
+
+当前评测不读取 `properties.yaml`。手改其中的摩擦或质量不会改变仿真。要修改物体，编辑[对应生成器](../scripts/objects)并重新导出。过去的 `assumptions` 和 `references` 已移出属性表，设计依据保留在生成器和 USD 图层文档中。USD 的 `references` 负责组合几何及材质，需保留。
+
+[物体描述目录](../scripts/objects/descriptions.yaml)以资产相对路径为键。55 个任务物体共包含 77 个刚体条目与 9 个机构装配条目。描述固定外观和用途，例如密封样品杯中的三种配重用同一句描述。不要将本回合的目标位置、通道、文字或配重答案写入通用描述。
+
+[TaskEnv](../env/task_env.py) 给策略的 `instruction` 来自任务，另外提供相机观测及关节状态。[配置](../tasks/config)里的 `cue.description` 说明需要观察什么，供人查阅。它与物体的 `description` 都不会自动追加给策略。新增语言模板可以离线利用物体描述，仍要保证同一条指令下的不同布局需要模型自行观察。
+
+## 外观与接触各用哪些数据
+
+[material.usda](../assets/object/mini_pc/material/material.usda) 是一个可以直接阅读的 USD 图层，记录着色器、贴图相对路径、UV、色彩空间和参数连接。渲染时加载它引用的图片。当前任务物体合计有 424 张 PNG，包含 186 张底色、118 张法线、118 张粗糙度和两张用于[表面检测](../assets/object/inspection_tray/material)的磨损贴图。判断观感时要一起看纹理的物理尺度、轮廓和倒角、光源与观察方向。机箱拉丝、纸浆、木纹、软木、滤材、缎带、陶瓷釉面等使用[可重建纹理](../scripts/objects/surface.py)。同一表面的图样、微小起伏与光泽变化共用纹理坐标。`tile_mm` 控制重复一格的物理长度，种子固定，保持同一产品在不同回合的外观一致。
+
+- `basecolor_*.png` 使用 sRGB 存储颜色，避免将高光或场景阴影烘进底色。
+- `normal*.png` 是切线空间法线，按 `raw` 读取并由 [0, 1] 映射至 [−1, 1]。
+- `roughness*.png` 按 `raw` 读取，以各材质指定的粗糙度为中心变化。视觉粗糙度控制反射，接触摩擦另行指定。
+- 一组编号零件共用相同的纹理种子，避免让随机纹路暴露编号。磁盘文件名带零件名，例如 `normal_deep_socket_13.png`，以免同时载入多个副本时争用同名的 RTX 纹理缓存。
+- 简单色块、印字和标记可以使用常量材质或嵌色几何。插孔、凹槽和承重面由实际几何与碰撞形状表达。纹理不会产生碰撞起伏。
+
+图像连接和色彩空间遵循 [OpenUSD UsdPreviewSurface 规范](https://openusd.org/release/spec_usdpreviewsurface.html)。共享场景材质保留原有 MDL、预览网络和图片。每个带物理参数的材质还应用 [UsdPhysicsMaterialAPI](https://openusd.org/release/api/class_usd_physics_material_a_p_i.html)。碰撞体使用 [physics 用途的材质绑定](https://openusd.org/release/api/class_usd_shade_material_binding_a_p_i.html)，包括不可见的桌面、地面和窗玻璃碰撞体。
+
+## 怎样查看物体实际引用的图片
+
+按[场景复现步骤](scenes.md)导出物体目录并打包。在总览中选择一个任务，点击“本题物体与贴图”。也可以直接打开 `objects/index.html`。左侧图片是该任务的线索视角，可能只展示其中一部分物体。物体和部件下拉框可以切换到图外的零件。
+
+[目录生成器](../test/object_gallery.py)遍历任务实际引用的 55 种物体。77 个刚体文件夹共声明 412 个材质，186 个连接底色、法线和粗糙度，其余 226 个使用常量。部分材质共享图片。页面从 USD 着色器连接中读取原始文件名、色彩空间、缩放与偏置。点开贴图可以查看原图，下载链接会提供对应的 `material.usda` 和 `properties.yaml`。离线包保留相对路径。移动材质图层时应将同目录的 PNG 一并带上。
+
+- **反光窗**。选择“挑出满电电池装入旅行盒”对应的 `battery_charger`，查看 `Window` 和 `Segments`。两者的透明涂层粗糙度都为 0.06。连续的反光可以遮住两种底色之间的差异。
+- **擦痕**。对比 `inspection_tray` 的 `Polish` 和 `Wear`。两张底色图逐字节相同，法线和粗糙度图不同。图中的蓝紫色表示切线空间法线，灰度值要结合各自着色器的缩放和偏置解释。
+- **装配件**。在 `beam_balance` 中切换密封配重部件，查看不同质量和相同的外观描述。目录逐项展示刚体质量，互斥的装配变体不能直接相加。
+
+带接触参数的表面在导出时会逐项核对 USD 与属性记录。没有独立接触参数的材质在网页上用横线表示。只为质量计算设置的密度也会显示出来。图册的数据仅面向资产审查，评测接口不会读取这份目录。
+
+## 机械臂表面
+
+[X5 外观层](../assets/robot/x5/robot.usda)在 MDL 和 UsdPreviewSurface 中同步设定两种涂层。深灰外壳的线性 RGB 为 (0.045, 0.051, 0.060)，金属度 0.06，粗糙度 0.40。浅色外壳对应 (0.735, 0.748, 0.754)、0.03、0.36。较亮的深灰漫反射使背光处的夹爪和关节轮廓更容易分辨。这里仅覆盖外观参数，保留原模型的碰撞体、夹持接触、质量与驱动设置。这些数值用于模拟涂层，尚未做样片标定。
+
+## 场景材料如何选值
+
+[脚本中的完整清单](../scripts/scene_materials.py)对应 `assets/material` 的 51 种共享材质。以下数值面向干燥、清洁的室内接触，属于工程估计。密度按实体材料、涂层基材或多孔材料的等效体积密度取值。静态地板和桌面不会因密度改变而运动。任务物体仍使用各自的建模密度和导出的质量、惯量。
+
+| 共享材质 | 静摩擦 | 动摩擦 | 恢复系数 | 密度 kg/m³ |
+| --- | ---: | ---: | ---: | ---: |
+| `white_oak` 默认桌面 | 0.50 | 0.36 | 0.12 | 755 |
+| `walnut` | 0.47 | 0.33 | 0.11 | 640 |
+| `ash` | 0.49 | 0.34 | 0.12 | 680 |
+| `linen_laminate`、`basalt_laminate` | 0.44 | 0.32 | 0.09 | 1400 |
+| `mahogany` | 0.46 | 0.32 | 0.10 | 620 |
+| `concrete` 默认地面 | 0.72 | 0.55 | 0.08 | 2350 |
+| `terrazzo` | 0.50 | 0.37 | 0.12 | 2350 |
+| `wood_strip_flooring` | 0.49 | 0.35 | 0.09 | 680 |
+| `wood_tiles_fineline` | 0.48 | 0.34 | 0.09 | 700 |
+| `cork` | 0.61 | 0.47 | 0.12 | 250 |
+| `black_rubber` | 0.92 | 0.72 | 0.16 | 1120 |
+| `satin_steel` | 0.38 | 0.27 | 0.15 | 7900 |
+| `thin_window_glass` | 0.38 | 0.26 | 0.22 | 2500 |
+| `neutral_white_plastic` | 0.42 | 0.30 | 0.14 | 1050 |
+
+白蜡木使用缎面清漆外观，法线强度和粗糙度贴图贡献均调至 0.22，减轻桌面高光对小型读数的干扰。浅亚麻纹和深玄武岩纹均为同类高压装饰层压板，使用相同的接触参数。`basalt_laminate` 的名称指花色，密度取层压板的值。
+
+实际摩擦与配对材料、表面处理和工况有关。[材料对照表](https://www.physlink.com/reference/frictioncoefficients.cfm)可用于了解量级，无法据此唯一确定单个表面的系数。双方都采用默认组合模式时，PhysX 对两个系数取算术平均。有一方显式指定其他模式时按组合优先级计算。详见 [Isaac Sim 5.1 的接触规则](https://docs.isaacsim.omniverse.nvidia.com/5.1.0/physics/simulation_fundamentals.html)、[PhysX 默认值](https://nvidia-omniverse.github.io/PhysX/physx/5.4.1/_api_build/classPxMaterial.html)与[组合公式](https://nvidia-omniverse.github.io/PhysX/physx/5.4.1/_api_build/structPxCombineMode.html)。
+
+## 怎样检查同一材质的外观和参数
+
+[表面细节生成器](../scripts/surface_details.py)给 20 种纯色材料增加切线法线与粗糙度变化。钢和铝有同向的细磨痕，喷粉与搪瓷表面起伏尺度不同，织带则有经纬交错和线间遮蔽。保留色料参数，便于在房间中给同种涂层或织物配不同颜色。生成器从有长度单位的周期性高度场求梯度。纹理尺度按每米一个 UV 单元的家具约定给出，其他 UV 展开比例下纹理也会相应缩放。它描述表观起伏，不改变碰撞面。
+
+按[场景复现步骤](scenes.md)生成样片后，打开 `materials/index.html` 选择 A、B 两种材质。页面列出各表面的参数与默认组合时的接触系数。样片图直接来自 Isaac RTX。左边是直径 92 mm 的球体，便于观察反射轮廓。右边是 144 × 136 × 18 mm 的圆角平板，底部衬黑白条纹，可观察透光和折射。标尺总长 50 mm，纹理在平面上的一格为 400 mm。球和平板只是对比外观的试样，例如薄窗玻璃在球面上仍按自己的薄片着色模型渲染。
+
+[拍摄脚本](../test/render_material_samples.py)从已装配的 `UsdPhysics.MaterialAPI` 读取参数。[打包脚本](../test/build_studio.py)核对记录和材料清单。当前 51 种共享材质中有 47 种在 USD 中直接引用图片。玻璃与扩散板的 4 种材质使用专用着色参数。网页只列出 USD 直接引用的贴图。部分 MDL 还会加载额外贴图，例如拼花地板为不同铺法备有图案和拼缝法线。花箱、盆栽和灌木材质用的是原模型的专用 UV 图集。球面上局部透明和不同图案的拼接反映这些图集的布局。三者不在默认桌面、墙面和地板候选池内。这些外观参数和贴图不会改变刚体接触。
+
+## 仿真检查
+
+同一块骨牌动摩擦为 0.31，与白橡木、黑橡胶组合后分别为 0.335 和 0.515。[滑动夹具](../test/check_domino_physics.py)让它从 0.3 m/s 自由滑停，按 `v² / (2 μ g)` 预期走过 13.69 mm 和 8.91 mm。在 4 ms 步长下，默认矩形木桌上测得 13.67 mm，使用独立碰撞体的圆形橡胶桌上测得 8.89 mm。
+
+[起滑与回弹夹具](../test/check_surface_physics.py)固定同一矩形桌，比较五种随机桌面与四种对照表面。向静止骨牌施加水平力，在 120 ms 内逐渐增加到自重的 55%，再保持 136 ms，测量累计位移。另将直径 18 mm 的聚甲醛滚珠从离桌面 125 mm 处自由落下，比较首次碰撞前后的法向速度大小。滚珠自身的恢复系数为 0.25。
+
+| 桌面 | 骨牌水平位移 | 回弹速度比 | 按材料组合预期 |
+| --- | ---: | ---: | ---: |
+| 白橡木 | 25.70 mm | 0.185 | 0.185 |
+| 胡桃木 | 26.49 mm | 0.180 | 0.180 |
+| 白蜡木 | 26.81 mm | 0.185 | 0.185 |
+| 浅亚麻纹层压板 | 28.85 mm | 0.170 | 0.170 |
+| 深玄武岩纹层压板 | 28.85 mm | 0.170 | 0.170 |
+| 桃花心木 | 28.20 mm | 0.175 | 0.175 |
+| 黑橡胶 | < 0.01 mm | 0.205 | 0.205 |
+| 透明玻璃 | 34.29 mm | 0.235 | 0.235 |
+| 软木 | 17.04 mm | 0.185 | 0.185 |
+
+静摩擦组合值只宜用于估计起滑范围。以默认白橡木桌上的骨牌为例，组合值为 `(0.43 + 0.50) / 2 = 0.465`。载荷施加方式和接触求解都会影响实际起滑。上述试验检查仿真绑定与响应，实物摩擦、反弹、滚动损耗及柔顺接触仍需单独标定。
+
+## 修改和检查
+
+在仓库根目录运行。第一条更新共享材质中的物理属性，保留着色网络。第二条重建全部任务物体。若只更改一种资产，可以按[建模流程](task_workflow.md)单独重建对应物体。先关闭正在使用待改资产的场景。
+
+```bash
+bash scripts/usd_python.sh -m scripts.scene_materials
+bash scripts/usd_python.sh -m scripts.objects.build
+bash scripts/usd_python.sh -m unittest test.test_scene_materials test.test_objects
+GPU=6 bash test/headless.sh -m test.check_domino_physics
+GPU=6 bash test/headless.sh -m test.check_surface_physics
+```
+
+[场景组合](../env/scene/composition.py)在切换表面时同步可见材质与物理绑定。测试在临时配置中开放全部桌型并切换到黑橡胶桌面，不改动[默认场景](../env_cfg/scene/default.yaml)。桌面与房间重建方法见[场景与光照](scenes.md)。比较模型成绩时应固定同一版资产，尤其要留意水平推拉、插接和释放后的滑动。

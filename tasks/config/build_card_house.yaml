@@ -1,0 +1,28 @@
+instruction: Build the house shown on the glossy card. Stand the blue and yellow walls on the white outlines with the window and door facing you. Rest the red roof across both walls with the chimney on the side shown. Let go and leave the board in place.
+max_steps: 2400
+# All four drawings paired with every arrangement of the three loose pieces.
+evaluation_seeds: [0, 1, 2, 3, 4, 5, 6, 9, 10, 12, 16, 19, 21, 25, 29, 42]
+
+objects:
+  Board: {asset: house_board, position: [-0.170, 0, 0.76504]}
+  Blue: {asset: house_blue_wall, position: [-0.216, 0.158, 0.76504]}
+  Gold: {asset: house_gold_wall, position: [-0.216, -0.158, 0.76504]}
+  Roof: {asset: house_roof, position: [-0.137, 0.256, 0.76504]}
+
+cue:
+  kind: glare
+  lamps: [card_spot]
+  description: Which wall is on the left, and which way does the chimney point in the drawing under the glossy laminate?
+
+success:
+  contact_n: 0.012
+  support_n: 0.035
+  lift_mm: 14
+  station_motion_mm: 8
+  offset_mm: 4
+  height_mm: 1
+  yaw_deg: 8
+  tilt_deg: 3
+  linear_mm_s: 2.5
+  angular_rad_s: 0.09
+  stable_s: 0.5

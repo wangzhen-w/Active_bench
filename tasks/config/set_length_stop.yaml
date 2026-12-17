@@ -1,0 +1,25 @@
+instruction: Set the red cursor on the orange stop to 100 mm. Pick up the square aluminum tube and lay it between the white lines with one end flush against the stop. Let go and leave the gauge in place.
+max_steps: 1500
+# Every calibrated zero occurs with both starting positions.
+evaluation_seeds: [0, 3, 4, 5, 8, 9]
+
+objects:
+  Gauge: {asset: length_gauge, position: [-0.14, 0.060, 0.76504], yaw: -15}
+
+cue:
+  kind: viewpoint
+  description: Which graduation reads 100 mm on this rule, and is the offset cursor really aligned with it?
+
+success:
+  contact_n: 0.03
+  base_motion_mm: 8
+  base_rotation_deg: 3
+  reading_mm: 1.5
+  lift_mm: 18
+  support_n: 0.09
+  face_contact_n: 0.005
+  face_gap_mm: 1.2
+  height_mm: 0.5
+  linear_mm_s: 2
+  angular_rad_s: 0.03
+  stable_s: 0.5

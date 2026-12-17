@@ -4,7 +4,7 @@ from fnmatch import fnmatchcase
 from pathlib import Path
 from typing import NamedTuple
 
-from env import ASSETS
+from env.paths import ASSETS
 from env.seed import new_seed, sample_choice
 
 from .config import DEFAULT_SCENE_CONFIG, AssetSelection, load_config
@@ -15,12 +15,10 @@ LIGHT_AXES = ("sky", "lamps")
 MATERIAL_AXES = ("finish", "floor", "wall")
 AXES = (*ROOM_VARIANTS, *LIGHT_AXES, *MATERIAL_AXES)
 
-# Where each surface is bound in the room models. Open-ceiling walls share a slot with window frames.
-SURFACE_BINDINGS = {
-    "tabletop": [{"slot": "Table/Looks/table_finish"}],
-    "floor": [{"slot": "Room/Looks/studio_floor"}, {"slot": "Room/Looks/ParquetFloor"}],
-    "wall": [{"slot": "Room/Looks/studio_plaster"}, {"slot": "Room/ArchitecturalDetails/Looks/Plaster"},
-             {"slot": "Room/Looks/WhitePlastic", "mesh": "Towel_Room01_wall_*"}],
+SURFACE_SLOTS = {
+    "tabletop": "Table/Looks/table_finish",
+    "floor": "Room/Looks/studio_floor",
+    "wall": "Room/Looks/studio_plaster",
 }
 
 
@@ -60,23 +58,40 @@ def _surfaces(sections, config):
         key = "tabletop" if axis == "finish" else axis
         rule = sections[key]
         names = _matching_names(catalog, rule, key, config)
+        for room, palette in rule.by_room.items():
+            if not isinstance(palette, list) or not palette or not set(palette) <= set(names):
+                raise ValueError(f"{config}: invalid {key} palette for {room}: {palette}. Allowed: {names}")
         options[axis] = {
             **vars(rule),
-            "bindings": SURFACE_BINDINGS[key],
+            "slot": SURFACE_SLOTS[key],
             "choices": {name: MaterialSource(catalog[name]) for name in names},
         }
     return options
 
 
 def _lighting(sections, rooms, config):
-    profiles = {}
-    for axis, folder in (("sky", "environment_light"), ("lamps", "ceiling_lamp")):
-        catalog = {p.stem: p for p in (ASSETS / "lighting" / folder).glob("*.usda") if p.is_file()}
+    """The same weather selects a different outdoor view for each architecture."""
+    lighting = ASSETS / "lighting"
+    skies = lighting / "environment_light"
+
+    def catalog(folder):
+        return {p.stem: p for p in folder.glob("*.usda") if p.is_file()}
+
+    def selection(axis, files):
         rule = sections[axis]
-        names = _matching_names(catalog, rule, axis, config)
-        profiles[axis] = {"default": rule.default, "choices": {name: catalog[name] for name in names}}
-    return {room: {axis: {"default": profile["default"], "choices": profile["choices"].copy()}
-                   for axis, profile in profiles.items()} for room in rooms}
+        names = _matching_names(files, rule, axis, config)
+        return {"default": rule.default, "choices": {name: files[name] for name in names}}
+
+    shared = catalog(skies)
+    fixtures = catalog(lighting / "ceiling_lamp")
+    lamps = selection("lamps", fixtures)
+    restricted = sections["lamps"].task_only
+    if not isinstance(restricted, list) or not set(restricted) <= fixtures.keys() or lamps["default"] in restricted:
+        raise ValueError(f"{config}: invalid lamps.task_only {restricted!r}. "
+                         "Use installed fixture names and keep the default available.")
+    lamps["task_only"] = restricted
+    return {room: {"sky": selection("sky", shared | catalog(skies / room)),
+                   "lamps": lamps} for room in rooms}
 
 
 def load_scene_preset(config=DEFAULT_SCENE_CONFIG):
@@ -149,14 +164,17 @@ def _room_options(entry, limits, pins, mode, seed, preset):
                 raise ValueError(f"No lighting profile for {entry.parent.name}.")
             spec = preset.lighting[entry.parent.name][axis]
             available = sorted(spec["choices"])
+            if axis not in limits and axis not in pins:
+                available = [name for name in available if name not in spec.get("task_only", ())]
             default = spec["default"]
         else:
             spec = preset.surfaces[axis]
-            paths = (room_root.GetPath().AppendPath(binding["slot"]) for binding in spec["bindings"])
-            available = sorted(spec["choices"]) if any(UsdShade.Material.Get(room_stage, p) for p in paths) else []
-            default = spec["default"]
-        if not available and axis not in limits and axis not in pins:
-            continue
+            path = room_root.GetPath().AppendPath(spec["slot"])
+            if not UsdShade.Material.Get(room_stage, path):
+                raise ValueError(f"{entry} is missing the {axis} material at {path}.")
+            palette = spec["by_room"].get(entry.parent.name)
+            available = palette or sorted(spec["choices"])
+            default = palette[0] if palette else spec["default"]
         allowed = limits.get(axis, available)
         requested = pins.get(axis)
         options = [name for name in allowed if name in available]

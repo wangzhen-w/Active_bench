@@ -3,7 +3,7 @@
 import math
 from contextlib import contextmanager
 
-from env import ASSETS
+from env.paths import ASSETS
 
 from .camera_assembly import assemble_camera_housings
 from .config import DEFAULT_ROBOT_CONFIG, load_config
@@ -183,14 +183,24 @@ def _support_height(world, samples, base_z):
 
 
 def _create_pedestal(world, robot):
-    """Generate a static block from the base footprint, its elevation, and the loaded support surface."""
+    """Fit the riser and its single static collider between the support and the fixed base."""
     import numpy as np
-    from pxr import Usd, UsdGeom, UsdPhysics, UsdShade
+    from pxr import Gf, Usd, UsdGeom
 
     stage = world.GetStage()
     base_path, = robot.GetRelationship("activeBench:fixedBase").GetTargets()
     base = stage.GetPrimAtPath(base_path)
-    bounds = UsdGeom.BBoxCache(0, ["default", "render"]).ComputeRelativeBound(base, world).ComputeAlignedRange()
+    # Align visible shapes in the room frame before union, avoiding a second
+    # axis-alignment of the entire footprint when a scene instance is rotated.
+    purposes = ["default", "render"]
+    cache = UsdGeom.BBoxCache(0, purposes)
+    bounds = Gf.Range3d()
+    for prim in Usd.PrimRange(base, Usd.TraverseInstanceProxies()):
+        shape = UsdGeom.Gprim(prim)
+        if shape and shape.ComputePurpose() in purposes and shape.ComputeVisibility() != "invisible":
+            bounds.UnionWith(cache.ComputeRelativeBound(prim, world).ComputeAlignedRange())
+    if bounds.IsEmpty():
+        raise ValueError(f"{base_path}: no visible fixed-base geometry to support.")
     size, center = bounds.GetSize(), bounds.GetMidpoint()
     # At least 10 mm of mounting margin on each side, rounded up to whole centimetres.
     width = math.ceil((max(size[0], size[1]) + .02) * 100) / 100
@@ -202,29 +212,17 @@ def _create_pedestal(world, robot):
         return
     scope = world.GetPath().AppendChild("RobotPedestals")
     UsdGeom.Scope.Define(stage, scope)
-    block = UsdGeom.Cube.Define(stage, scope.AppendChild(robot.GetName()))
-    block.CreateSizeAttr(1)
-    block.AddTranslateOp().Set((center[0], center[1], bottom + height / 2))
-    block.AddScaleOp().Set((width, width, height))
-    UsdPhysics.CollisionAPI.Apply(block.GetPrim())
-    binding = UsdShade.MaterialBindingAPI.Apply(block.GetPrim())
-    for prim in Usd.PrimRange(base):
-        if (prim.IsA(UsdGeom.Gprim)
-                and UsdGeom.Imageable(prim).ComputeVisibility() != "invisible"
-                and UsdGeom.Imageable(prim).ComputePurpose() in ("default", "render")):
-            material = UsdShade.MaterialBindingAPI(prim).ComputeBoundMaterial()[0]
-            if material:
-                binding.Bind(material)
-                break
-    else:
-        block.CreateDisplayColorAttr([(.4, .4, .4)])
-    contact = UsdShade.Material.Define(stage, scope.AppendChild("Contact"))
-    physics = UsdPhysics.MaterialAPI.Apply(contact.GetPrim())
-    physics.CreateStaticFrictionAttr(.8)
-    physics.CreateDynamicFrictionAttr(.8)
-    physics.CreateRestitutionAttr(0)
-    binding.Bind(contact, materialPurpose="physics")
-    robot.CreateRelationship("activeBench:pedestal").SetTargets([block.GetPath()])
+    pedestal = UsdGeom.Xform.Define(stage, scope.AppendChild(robot.GetName()))
+    asset = ASSETS / "robot" / "pedestal" / "pedestal.usda"
+    pedestal.GetPrim().GetReferences().AddReference(str(asset))
+    collision = pedestal.GetPrim().GetChild("Collision")
+    if not UsdGeom.Cube(collision):
+        raise ValueError(f"{asset}: expected the static Collision cube.")
+    nominal = cache.ComputeRelativeBound(collision, pedestal.GetPrim()).ComputeAlignedRange().GetSize()
+    pedestal.AddTranslateOp().Set((center[0], center[1], bottom + height / 2))
+    pedestal.AddScaleOp(UsdGeom.XformOp.PrecisionDouble).Set(
+        (width / nominal[0], width / nominal[1], height / nominal[2]))
+    robot.CreateRelationship("activeBench:pedestal").SetTargets([collision.GetPath()])
 
 
 class RobotAssembly:

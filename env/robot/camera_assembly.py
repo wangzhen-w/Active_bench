@@ -5,7 +5,7 @@ from typing import TYPE_CHECKING, NamedTuple
 
 import numpy as np
 
-from env import ASSETS
+from env.paths import ASSETS
 from env.camera_mounts import camera_mount_names, edit_mounts, mount_frame
 
 if TYPE_CHECKING:

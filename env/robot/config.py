@@ -6,7 +6,7 @@ from pathlib import Path
 
 import yaml
 
-from env import CONFIG_DIR
+from env.paths import CONFIG_DIR
 
 DEFAULT_ROBOT_CONFIG = CONFIG_DIR / "robot" / "default.yaml"
 

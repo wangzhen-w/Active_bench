@@ -1,0 +1,22 @@
+instruction: Put the used filter in the USED slot. Fit the clean filter into the air cleaner with its arrow pointing in the airflow direction shown on the housing. Let go and leave both stands in place.
+max_steps: 2000
+evaluation_seeds: [0, 2, 3, 4]
+objects:
+  Cleaner: {asset: air_cleaner, position: [-0.145, -0.085, 0.76504]}
+  Caddy: {asset: filter_caddy, position: [-0.135, 0.142, 0.76504]}
+  Used: {asset: spent_filter, position: [-0.145, -0.085, 0.78208]}
+  Spare: {asset: clean_filter, position: [-0.189, 0.142, 0.77508]}
+cue:
+  kind: hidden
+  description: Which way does the side airflow arrow point, and must the clean cartridge be turned around?
+success:
+  contact_n: 0.02
+  support_n: 0.12
+  lift_mm: 23
+  height_mm: 0.8
+  yaw_deg: 4.5
+  tilt_deg: 3
+  station_motion_mm: 12
+  linear_mm_s: 3
+  angular_rad_s: 0.08
+  stable_s: 0.5

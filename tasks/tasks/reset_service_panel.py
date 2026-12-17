@@ -1,0 +1,75 @@
+"""Hold the indicated service key through its actuation point, then release."""
+
+from pydantic import Field, PositiveFloat, model_validator
+
+from env.seed import sample_choice
+from tasks.base import select_variant
+from tasks.instruments import InstrumentConfig, InstrumentTask, Limits
+
+KEYS = ("Key1", "Key2", "Key3")
+
+
+class PanelLimits(Limits):
+    actuation_mm: float = Field(gt=0., lt=4.3)
+    return_mm: PositiveFloat
+    hold_s: PositiveFloat
+
+    @model_validator(mode="after")
+    def travel(self):
+        if self.return_mm >= self.actuation_mm:
+            raise ValueError("Returned and pressed positions must be distinct")
+        return self
+
+
+class PanelConfig(InstrumentConfig):
+    device = "Console"
+    success: PanelLimits
+
+
+def layout(seed):
+    channel = sample_choice(seed, "service.channel", (1, 2, 3))
+    yaw = sample_choice(seed, "service.yaw", (-14, 14))
+    return channel, yaw
+
+
+class Task(InstrumentTask):
+    Config = PanelConfig
+    links = ("Frame", *KEYS)
+
+    def setup(self, stage, *, seed):
+        from pxr import Gf, UsdGeom
+
+        super().setup(stage, seed=seed)
+        self.channel, yaw = layout(seed)
+        select_variant(self.device.GetChild("Frame"), "channel", self.channel)
+        yaw += self.config.objects["Console"].yaw
+        UsdGeom.XformCommonAPI(self.device).SetRotate(Gf.Vec3f(0, 0, yaw))
+        self._rest = self.device.GetChild("Key1").GetAttribute("xformOp:translate").Get()[2]
+
+    def reset(self, simulation):
+        super().reset(simulation)
+        self._since = None
+        self._longest = 0.
+
+    def readout(self, relative, contacts):
+        limits = self.config.success
+        key = KEYS[self.channel-1]
+        depth = {k: float(1000*(self._rest-relative[k][2, 3])) for k in KEYS}
+        other = max(v for k, v in depth.items() if k != key)
+        if other >= limits.actuation_mm:
+            self.failure = self.failure or "wrong_channel"
+
+        # A sleeping pressed key can stop reporting forces. Require finger
+        # contact to begin the hold and physical depression throughout.
+        pressed = depth[key] >= limits.actuation_mm
+        touched = contacts[key].touched and pressed
+        if not pressed:
+            self._since = None
+        elif touched and self._since is None:
+            self._since = self.sim.physics_steps
+        if self._since is not None:
+            elapsed = (self.sim.physics_steps-self._since)*self.sim.settings.dt
+            self._longest = max(self._longest, elapsed)
+        ready = self._longest >= limits.hold_s and max(map(abs, depth.values())) <= limits.return_mm
+        metrics = dict(channel=self.channel, depth_mm=depth[key], other_depth_mm=other, longest_press_s=self._longest)
+        return touched, ready, metrics

@@ -1,0 +1,26 @@
+instruction: Move the only fully charged camera battery (four bars) to the foam pocket in the travel case. Match the yellow polarity strips, leave the camera symbol facing up, and let go. Keep the charger, case and other two batteries in place.
+max_steps: 1500
+# Each charged bay appears once for each combination of case side and contact orientation.
+evaluation_seeds: [0, 2, 3, 4, 5, 7, 8, 10, 11, 13, 20, 33]
+objects:
+  Charger:    {asset: battery_charger, position: [-0.163,  0,     0.76504]}
+  PackLeft:   {asset: spare_battery,   position: [-0.192,  0.064, 0.78708]}
+  PackMiddle: {asset: spare_battery,   position: [-0.192,  0,     0.78708]}
+  PackRight:  {asset: spare_battery,   position: [-0.192, -0.064, 0.78708]}
+  Case:       {asset: battery_case,    position: [-0.188,  0,     0.76504]}
+cue:
+  kind: glare
+  lamps: [bench_key, inspection_bars]
+  description: Which of the three gauges under the glossy window has four bars?
+success:
+  contact_n: 0.02
+  lift_mm: 14
+  support_n: 0.18
+  height_mm: 0.85
+  yaw_deg: 7.5
+  tilt_deg: 3
+  station_motion_mm: 8
+  other_motion_mm: 5
+  linear_mm_s: 2
+  angular_rad_s: 0.08
+  stable_s: 0.5

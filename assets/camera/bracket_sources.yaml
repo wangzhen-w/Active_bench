@@ -15,7 +15,7 @@ d405:
 
 d435:
   x5:
-    source: Adapted from the RoboDojo X5 camera base
+    source: Adapted from d435/bracket/x5_source/Assets/Robots/x5/meshes/camera_base.glb
     description: Centered the plate, set the tilt to 30 degrees and corrected the wrist and camera holes.
   piper:
     with_gripper:

@@ -5,7 +5,7 @@ from pathlib import Path
 
 import yaml
 
-from env import CONFIG_DIR
+from env.paths import CONFIG_DIR
 
 DEFAULT_CAMERA_CONFIG = CONFIG_DIR / "camera" / "default.yaml"
 

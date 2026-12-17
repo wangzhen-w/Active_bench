@@ -1,0 +1,18 @@
+instruction: Hang the blue mug by its handle on the peg under the wooden shelf. Let the mug hang freely and leave the shelf in place.
+max_steps: 1500
+evaluation_seeds: [0, 1, 4, 7, 12, 13]
+objects:
+  Shelf: {asset: mug_shelf, position: [-0.174, -0.06, 0.76504], yaw: 90}
+  Mug: {asset: espresso_mug, position: [-0.116, 0.215, 0.76504]}
+cue:
+  kind: hidden
+  description: Which fitting under the shelf has a projecting peg, and where is its retaining knob relative to the loop?
+success:
+  lift_mm: 28
+  contact_n: 0.03
+  support_n: 0.55
+  station_motion_mm: 12
+  skew_deg: 26
+  linear_mm_s: 4
+  angular_rad_s: 0.11
+  stable_s: 0.55

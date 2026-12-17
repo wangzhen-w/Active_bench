@@ -1,16 +1,13 @@
 """Compose a room, its selected materials and lights, and optional USD layers."""
 
-from fnmatch import fnmatchcase
 from pathlib import Path
 
-from env import ASSETS
+from env.paths import ASSETS
 
-from .config import DEFAULT_SCENE_CONFIG
+from .config import DEFAULT_SCENE_CONFIG, load_config
 from .layout import (
     MATERIAL_AXES, ROOM_STRUCTURE, ROOM_VARIANTS, load_scene_preset, room_entries, select_layout,
 )
-
-DEFAULT_ROOM = "wide_window_room"
 
 
 def _ceiling_lights(stage):
@@ -29,7 +26,8 @@ def _ceiling_lights(stage):
         x, y, z = matrix.ExtractTranslation()
         x_scale = matrix.TransformDir(Gf.Vec3d.XAxis()).GetLength()
         y_scale = matrix.TransformDir(Gf.Vec3d.YAxis()).GetLength()
-        values = {"intensity": lamp.GetIntensityAttr().Get(), "x_m": x, "y_m": y, "z_m": z}
+        values = {"intensity": lamp.GetIntensityAttr().Get(), "exposure": lamp.GetExposureAttr().Get(),
+                  "x_m": x, "y_m": y, "z_m": z}
         if lamp.GetEnableColorTemperatureAttr().Get():
             values["kelvin"] = lamp.GetColorTemperatureAttr().Get()
         if isinstance(lamp, UsdLux.RectLight):
@@ -42,8 +40,10 @@ def _ceiling_lights(stage):
     return rectangles, disks
 
 
-def load_room(stage, room=DEFAULT_ROOM, *, layers=()):
+def load_room(stage, room=None, *, layers=()):
     """Load the same default assembly as opening room.usda directly."""
+    if room is None:
+        room = load_config().room.default
     rooms = room_entries()
     if room not in rooms:
         raise ValueError(f"Unknown room {room!r}. Available rooms: {sorted(rooms)}.")
@@ -119,40 +119,36 @@ def _light_presets(profiles, selected):
 
 
 def _apply_material_choices(stage, references, materials):
-    """Bind only visual surfaces that differ from the loaded models' defaults."""
+    """Switch visual surfaces and their collision bindings together, including invisible proxies."""
     from pxr import Usd, UsdGeom, UsdShade
 
     world = stage.GetDefaultPrim()
     library = ASSETS / "material"
     overrides = {}
     for axis, reference in references.items():
-        for rule in materials[axis]["bindings"]:
-            slot = world.GetPath().AppendPath(rule["slot"])
-            material = UsdShade.Material.Get(stage, slot)
-            if not material:
-                continue
-            original = next((spec for spec in material.GetPrim().GetPrimStack()
-                             if Path(spec.layer.realPath).is_relative_to(library)), None)
-            if original and original.layer.realPath == reference.assetPath and original.path == reference.primPath:
-                continue
-            overrides[slot] = (axis, rule.get("mesh", "*"))
+        slot = world.GetPath().AppendPath(materials[axis]["slot"])
+        material = UsdShade.Material.Get(stage, slot)
+        original = next((spec for spec in material.GetPrim().GetPrimStack()
+                         if Path(spec.layer.realPath).is_relative_to(library)), None)
+        if original and original.layer.realPath == reference.assetPath and original.path == reference.primPath:
+            continue
+        overrides[slot] = axis
     if not overrides:
         return
 
     # Binding a fresh material prevents a solid finish from inheriting texture inputs.
     scope = UsdGeom.Scope.Define(stage, world.GetPath().AppendChild("SceneMaterials"))
     destinations = {}
-    for axis in sorted({axis for axis, _ in overrides.values()}):
+    for axis in sorted(overrides.values()):
         material = UsdShade.Material.Define(stage, scope.GetPath().AppendChild(axis))
         material.GetPrim().GetReferences().SetReferences([references[axis]])
         destinations[axis] = material.GetPath()
     for prim in Usd.PrimRange(world):
-        binding = prim.GetRelationship("material:binding")
-        targets = binding.GetTargets() if binding else []
-        if len(targets) == 1 and targets[0] in overrides:
-            axis, pattern = overrides[targets[0]]
-            if fnmatchcase(prim.GetName(), pattern):
-                binding.SetTargets([destinations[axis]])
+        for role in ("material:binding", "material:binding:physics"):
+            binding = prim.GetRelationship(role)
+            targets = binding.GetTargets() if binding else []
+            if len(targets) == 1 and targets[0] in overrides:
+                binding.SetTargets([destinations[overrides[targets[0]]]])
 
 
 def compose_scene(stage, scene=None, *, room=None, mode=None, seed=None,

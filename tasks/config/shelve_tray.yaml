@@ -1,0 +1,22 @@
+instruction: Slide the orange handled tray fully into the one empty shelf, open side up with the handle out. Release it and leave the rack in place.
+max_steps: 1500
+# All three vacant shelves at each starting offset of the tray.
+evaluation_seeds: [0, 1, 2, 3, 6, 7, 13, 18, 26]
+objects:
+  Rack: {asset: tray_rack, position: [-0.164, -0.015, 0.76504], yaw: -90}
+  Tray: {asset: handled_tray, position: [-0.164, -0.235, 0.76504], yaw: -90}
+cue:
+  kind: viewpoint
+  description: Which shelf has room for the tray behind the shadowed front edges of the rack?
+success:
+  contact_n: 0.02
+  lift_mm: 7
+  support_n: 0.12
+  height_mm: 1.4
+  depth_mm: 5
+  tilt_deg: 3
+  yaw_deg: 5
+  station_motion_mm: 8
+  linear_mm_s: 2
+  angular_rad_s: 0.08
+  stable_s: 0.5

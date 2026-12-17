@@ -1,0 +1,20 @@
+instruction: Turn the timer's red pointer to 20 minutes, then let go. Leave the timer in place.
+max_steps: 1000
+# The same two initial knob angles appear on every scale.
+evaluation_seeds: [0, 1, 2, 3, 8, 21]
+
+objects:
+  Timer: {asset: interval_timer, position: [-0.105, 0.030, 0.76504], yaw: -45}
+
+cue:
+  kind: viewpoint
+  description: What is the range of this minute dial and where does its raised red pointer fall on the scale?
+
+success:
+  contact_n: 0.03
+  base_motion_mm: 8
+  base_rotation_deg: 3
+  error_deg: 2.8
+  linear_mm_s: 2
+  angular_rad_s: 0.03
+  stable_s: 0.5

@@ -1,0 +1,208 @@
+# Active Bench 评测接口
+
+使用[任务目录](task_ideas.md)选择任务。[TaskEnv](../env/task_env.py) 按种子装配场景，外部策略读取指令、三路相机与关节状态，同时控制两台操作臂和一台相机臂。[命令行入口](../scripts/evaluate.py)支持单任务、整套运行、断点续跑和配对比较。设计依据和实验边界见[主动感知分析](active_perception.md)。
+
+## 先确认安装和布局
+
+在仓库根目录使用 `requirements.lock` 对应的 Python 3.11 环境。仿真需要本地机器人、相机、房间、材质、任务物体、NVIDIA GPU 和已完成许可确认的 Isaac Sim 5.1。`list` 与 `describe` 不启动 Kit。
+
+```bash
+.venv/bin/python -m scripts.evaluate list
+.venv/bin/python -m scripts.evaluate describe replace_air_filter
+```
+
+`list` 每行依次给出任务编号、线索类别、模型指令和供评测者阅读的信息缺口。`describe` 校验配置和物体入口。若缺少任务物体，用 `bash scripts/usd_python.sh -m scripts.objects.build` 从源码重建。房间、基础材质、灯具与桌面的生成过程见[场景说明](scenes.md)。机器人、相机和 HDR 等原始文件仍需本地准备。
+
+```bash
+.venv/bin/python -m scripts.evaluate check replace_air_filter --seeds 0
+.venv/bin/python -m scripts.evaluate check all
+```
+
+`check` 在 Isaac 中按布局执行重置、三路相机采集、动作保持和观测空间检查。每个布局输出一行 JSON，包含任务、种子、指令、图像字段和形状、动作形状与可选的像素诊断。默认固定场景 24 项共 244 个布局，三种配对背景共 732 个回合。该命令不运行模型，也没有完成率含义。
+
+正常环境可用 `--renderer-gpu` 指定 Vulkan 物理设备。若本机容器的 NVIDIA Vulkan 清单为空，可将上面仿真命令开头的 `.venv/bin/python` 换成 `GPU=6 bash test/headless.sh`，按实际空闲设备选择编号，启动器会设置匹配的渲染设备。`list`、`describe` 和 `compare` 直接使用 Python。
+
+### 迁移到另一台机器
+
+项目的 Git 忽略规则不会收录大部分本地模型和 `test/`。复制实验时，同时保留 `assets/`、`test/` 下的源文件、`env/`、`env_cfg/`、`tasks/`、`scripts/`、`docs/` 和 `requirements.lock`。结果图册可单独存放。不要复制另一台机器的虚拟环境。
+
+本版使用 Isaac Lab `3c6e67bb5c7ada942a6d1884ab69338f57596f77` 和 cuRobo `42498cf4e7d0d6fbd4ef9fbcec1243c00c888a83`，路径见 [Git 子模块配置](../.gitmodules)。在有 Git 历史的仓库中可运行 `git submodule update --init --recursive`。若使用已附带两个子模块源码的本地快照，可直接使用其中的目录。无 Git 元数据的快照在安装时可以设置 `SETUPTOOLS_SCM_PRETEND_VERSION_FOR_NVIDIA_CUROBO=0.9.0`，以便构建工具识别 cuRobo 的版本。详见 [setuptools-scm 的版本覆盖说明](https://setuptools-scm.readthedocs.io/en/latest/overrides/)。依赖安装需要兼容的 Python 3.11、Linux、CUDA 驱动和 Isaac Sim 运行条件。先按本页开头检查环境，再执行[场景装配测试](../test/check_scene_catalog.py)。
+
+## 接入 VLA
+
+在可导入的外部模块中提供无参工厂或类。以下是适配器的接口示意。模型的图像预处理、归一化、推理和输出到绝对关节目标的转换由适配器负责。
+
+```python
+class Policy:
+    def __init__(self):
+        self.model = load_my_model()
+
+    def reset(self):
+        self.model.reset()
+
+    def act(self, obs):
+        return self.model.predict(obs["instruction"], obs["vision"], obs["state"])
+```
+
+每个运行进程只构造一次策略，每个新回合开始时调用 `reset()` 清空记忆。`act(obs)` 只接收这一帧的公开观测。可以返回一个动作字典、按执行顺序组成的非空列表或元组，或返回 `None` 提交当前结果。动作块中途终止时丢弃剩余动作。要根据每帧图像调整控制，逐次返回一个动作。
+
+### 什么时候结束
+
+**策略决定完成时，在一次 `act(obs)` 调用中返回 `None`。** 这会立即对已经观察到的最后一帧结算，不增加物理步。需要释放、回弹或稳定的任务，策略应在提交前让环境走完相应时间。动作块是连续的目标字典，不在块内插入 `None`。没有提交信号的适配器可以一直输出动作到时限，最后一帧决定成绩。
+
+中途达到正确状态不会触发成功终止或泄露奖励。例如逐片叠杯垫再继续加，提交时多放一片仍会失败。不可恢复的错误可以提前结束。这样避免用“是否提前停下”探测隐藏答案。以前依赖自动成功停机的适配器要改为自行提交，或在结束动作后保持最终状态。不同终止协议的成绩不宜合并。
+
+### 模型能看到什么
+
+| 字段 | 默认值的形式 |
+| --- | --- |
+| `instruction` | 当前回合自然语言指令，字符串 |
+| `vision[name]["rgb"]` | `uint8[480,640,3]`，原始方向的 RGB |
+| `vision[name]["intrinsics"]` | `float32[3,3]`，像素单位的相机内参 |
+| `state["left_arm"]`、`state["right_arm"]` | 各 `float32[7]`，实测 joint1 至 joint6 的角度和归一化夹爪开度 |
+| `state["camera_arm"]` | `float32[6]`，相机臂实测 joint1 至 joint6 的角度 |
+
+相机名为 `cam_head`、`cam_left_wrist` 和 `cam_right_wrist`。数组均为独立的 NumPy 数据。默认启用 RGB，在相机配置中显式启用深度才增加米制 `depth`。比较时要固定模态设置。仿真器读出的相机世界位姿只用于评测端的运动统计，不随图像发给模型。模型可以使用公开的机器人结构和固定标定参数。
+
+**策略收不到**种子、任务配置、隐藏变体、物体坐标、分割图、接触力、成功标记或判分指标。判分器可读取仿真状态检查真实结果。适配器运行在仿真进程中，只加载可信代码。严肃评测时不要让模型进程访问仿真舞台、答案、日志或跨回合状态。有独立依赖的模型可由适配器通过外部推理服务调用。
+
+### 动作与步长
+
+动作字典和 `state` 同名同形。关节命令是绝对目标角，单位弧度。两只夹爪最后一个分量为开度，0 闭合，1 全开。范围由 `env.action_space` 给出。所有组必须同时提交，即使固定相机臂也保留相同输入形状。控制器先验证整个动作，再限制各关节单帧行程并插值。缺键、形状错误、非有限数或越界目标会报错。接触和负载可能使实测关节角偏离目标。
+
+每步 40 ms 仿真时间，包含 10 个 4 ms 物理步。任务在各控制步采样，环境在决策帧末返回最新结果。初始化时先让物体落稳 0.4 s。模型推理的墙钟耗时不计入任务预算。动作块内部照常推进物理和相机，下一次 `act` 只能看到块结束时的图像。建议记录实际输出的动作块长度，尤其是接滚珠等有短时间窗口的任务。
+
+## 场景与布局
+
+| 协议 | 回合安排 | 一次完整评测 |
+| --- | --- | ---: |
+| `--scene-mode clean`，默认 | 固定车间，逐项执行全部布局 | 244 回合 |
+| `--scene-mode random` | 各布局分别配对场景种子 1、24、49 | 732 回合 |
+| `--scene-mode random --scene-seeds 7 22` | 各布局分别配对自定义的两个背景 | 488 回合 |
+
+布局种子选择答案、初始摆位和机构变体。场景种子选择房间、桌型、表面和灯光，见[场景对照表](scenes.md)。反光任务限定灯具范围。完整扫描对每项任务单独洗牌，`--order-seed` 默认 0。指定 `--seeds` 后保留显式布局顺序，各背景依次执行该列表。主动和固定组建议使用相同的运行命令，只改变相机权限与输出路径。
+
+`TaskEnv("insert_usb", scene_mode="random")` 支持 `reset(seed=0, options={"scene_seed": 24})`。手动调试未传 `scene_seed` 时，随机场景会沿用任务种子的整数值并使用独立采样流。小布局集会出现偶然相关，正式批次使用上表的交叉组合。`clean` 不接受场景种子。
+
+## 运行和续跑
+
+将 `/path/to/adapter` 替换成适配器所在目录。调试阶段可以使用 `--seeds 0 2` 覆盖默认种子。指定 `all` 时，这个覆盖作用于所有任务，正式评测通常直接使用每项自己的 `evaluation_seeds`。
+
+```bash
+export PYTHONPATH="/path/to/adapter:${PYTHONPATH:-}"
+.venv/bin/python -m scripts.evaluate run insert_usb --policy my_adapter:Policy --seeds 0
+.venv/bin/python -m scripts.evaluate run all --policy my_adapter:Policy --output /tmp/active.json
+.venv/bin/python -m scripts.evaluate run all --policy my_adapter:Policy --fixed-camera --output /tmp/fixed.json
+.venv/bin/python -m scripts.evaluate compare /tmp/active.json /tmp/fixed.json
+```
+
+在多卡容器中，可以用下面的命令运行指定物理卡上的小规模对照。两份报告都包含同一个布局在三个房间中的实际场景记录。案例只用于检查适配器和运行流程。
+
+```bash
+GPU=6 bash test/headless.sh -m scripts.evaluate run set_audio_mix --scene-mode random --seeds 0 --policy my_adapter:Policy --output /tmp/mix-active.json
+GPU=6 bash test/headless.sh -m scripts.evaluate run set_audio_mix --scene-mode random --seeds 0 --policy my_adapter:Policy --fixed-camera --output /tmp/mix-fixed.json
+.venv/bin/python -m scripts.evaluate compare /tmp/mix-active.json /tmp/mix-fixed.json
+```
+
+省略 `--output` 时最终结果打印到终端。指定路径后，每个已结束的回合先写入临时文件，刷新到磁盘后再替换同目录的 `<文件名>.partial`，成功完成后写入正式 JSON 并移除进度文件。若中断，保持原命令参数并追加 `--resume`。只有完成过至少一个回合才有可恢复的记录。
+
+```bash
+.venv/bin/python -m scripts.evaluate run all --policy my_adapter:Policy --output /tmp/active.json --resume
+```
+
+续跑会检查任务与环境配置、结算协议、策略入口、相机模式、可见性设置与控制周期。进度还保存整份布局与场景种子配对顺序，包括未完成的部分。跳过完整回合，重新开始当前未完成的回合。已有进度时另起实验应使用不同文件名。进度文件不含模型内部状态。保持同一权重、随机性控制、资产、环境与软件版本，避免随机策略依赖跨回合的随机数流。脚本无法从相同的工厂名确认权重是否相同，也不校验模型与资产文件的字节内容。
+
+### 直接在 Python 中使用
+
+```python
+from env.simulation.runtime import application
+from env.task_env import TaskEnv
+from scripts.evaluate import evaluate
+from my_adapter import Policy
+
+with application(renderer_gpu=6):
+    with TaskEnv("serve_tea_tin") as env:
+        results = evaluate(env, Policy())
+        print(results["summary"], flush=True)
+```
+
+`application` 用于独立命令行进程，退出时 Kit 结束进程。它使用 `isaacsim.exp.base.zero_delay.kit` 同步渲染。自行启动 Isaac 时应配置同样的同步设置，再直接构造 `TaskEnv`。同一时刻只有一个环境占用舞台，切换种子时重新装配。
+
+交互接口遵循 Gymnasium 的 `obs, info = env.reset(seed=0)` 与 `obs, reward, terminated, truncated, info = env.step(action)`。直接控制环境时调用 `info = env.finish()` 提交，读取 `info["success"]`。`None` 是策略回调的返回值，不能直接传给 `step`。未提交时，中间帧奖励为 0。不可恢复的失败或在时限处成功会触发 `terminated`，只有成功才返回奖励 1。到时未完成会触发 `truncated`。提前提交但尚未达标时原因是 `incomplete`，到时未完成是 `timeout`。终止或提交后需先重置。重置和未结束步骤的 `info` 为空。最终 `info` 供评测端记录，不作为策略回调参数。
+
+## 怎样解读结果
+
+| 结果位置 | 含义 |
+| --- | --- |
+| 单任务 `environment` | 解析后的相机与曝光、机器人、场景和仿真配置，以及 `scoring=submit_or_final_frame` 结算协议。记录各路实际配置的模态、分辨率和视场，不保存模板绝对路径 |
+| 单任务 `summary.success_rate` | 该任务实际成功回合比例，范围 0 到 1 |
+| 全套 `summary.macro_success_rate` | 先算每项成功率，再把任务等权平均 |
+| 全套 `by_cue.hidden`、`by_cue.viewpoint`、`by_cue.glare` | 按主要成像困难分组的任务数、回合数和组内等权平均 |
+| 全套 `tasks[任务名]` | 完整单任务结果，含配置、策略标识、相机模式、预算、洗牌参数 `order_seed` 与每个回合的记录 |
+| 单任务 `summary.mean_steps`、`mean_policy_calls` | 每回合的平均环境步数与模型调用次数。两者允许不同 |
+| 单任务 `summary.mean_head_travel_m`、`mean_head_rotation_rad` | 每回合主相机累计平移距离和累计相对旋转角的平均值。往返移动也计入 |
+| 单任务 `episodes` | 各回合的布局种子 `seed`、实际场景 `scene`、指令、结束原因、步数、模拟秒数、模型调用次数、相机运动量、`metrics` 和可选 `visibility` |
+
+同一套输出格式也适用于单任务对照。`compare` 在 CPU 上配对，要求输入顺序为主动、固定，检查任务集合、任务与环境配置、策略标识、步长、步数上限、布局与场景种子对、实际场景和逐回合指令。固定场景仍按整数布局种子列出结果，随机场景返回 `{seed, scene_seed}` 组合。例如，仅固定组加了深度通道时会拒绝比较。单任务 `success_delta_pp` 是主动减固定的百分点差。`seeds` 分列仅主动成功、仅固定成功、均成功、均失败。全套 `summary.macro_success_delta_pp` 对任务差值等权平均，同时给出两组各自的平均成功率。进度文件不参与比较。
+
+`--fixed-camera` 维持相机臂的初始目标，腕相机仍随操作臂运动。这个对照估计的是允许控制相机臂带来的差异。手腕观察、开盒、转动物体、碰触和重试都可能帮助固定组。不要把相机运动、看到某种颜色或访问某个机位直接计为成功。
+
+### 可选的网格诊断
+
+默认不挂载实例分割器，`visibility` 为空字典，`summary.head_visibility_rate` 为 `null`。仅 `insert_usb` 和 `complete_domino_chain` 配置了旧版网格路径。可在这两个单任务的 `check` 或 `run` 命令中显式加 `--measure-visibility`。其他任务和整套运行不支持这个开关。
+
+启用时为每路相机记录初始像素数、最大像素数和首次达到阈值的步数。多处独立线索设置 `cue.require_all` 后，`by_path` 分别保存每处线索，首次达标步数取各处首次达标的最晚一步。允许分帧观察。覆盖率只描述渲染像素，无法证明模型读懂了线索。动作块中间的渲染帧也可能从未传入模型。
+
+### 插 U 盘任务
+
+[配置](../tasks/config/insert_usb.yaml)均衡组合三种 U 盘初始 Y 偏移和三个背板插口位置。单次预算 1500 步，即 60 s。抬升超过 20 mm 后插入，允许深度 9.6–10.5 mm，横向与竖向误差分别限制在 0.30、0.35 mm，旋转误差不超过 2.5°。释放后需检测到插接接触，两个刚体低速稳定至少 0.5 s。`metrics.layout` 与 `drive_y_offset_mm` 分别记录背板布局和摆位。
+
+### 补齐骨牌链任务
+
+[牌座](../tasks/tasks/complete_domino_chain.py)两端的遮檐朝向相反的开口，外侧三点与六点保持不变。四张候选牌为 1–2、1–5、4–2、4–5。任一端的点数都匹配两张牌。四组可见排布各自覆盖八种有序答案。可用 `--seeds 0 516 3377` 检查同一摆位下的选牌与转向。
+
+单次预算 1000 步，即 40 s。夹起后抬升超过 20 mm。整张牌的外接盒投影落在 86 × 46 mm 框内，中心高度误差不超过 0.6 mm，朝向误差不超过 4°。松开后朝上支撑至少 0.20 N，牌和牌座低速稳定至少 0.5 s。移动牌座超过 6 mm 或其他牌超过 10 mm 会提前失败。`metrics.ends` 按近端到远端记录答案，`slot` 标记目标牌的初始位置。
+
+## 工程检查和物理假设
+
+离线测试覆盖配置、采样、观测边界、资产、计分反例、聚合和续跑。机械夹具在独立的 Isaac 进程中检查碰撞、支撑、行程和负载，适合在修改几何或材料后使用。
+
+```bash
+bash scripts/usd_python.sh -m unittest discover -s test -v
+bash scripts/usd_python.sh -m test.check_scene_catalog
+.venv/bin/python -m test.check_episode_results
+.venv/bin/python -m test.check_usb_fit
+.venv/bin/python -m test.check_domino_physics
+.venv/bin/python -m test.check_surface_physics
+.venv/bin/python -m test.check_dispatch_physics
+.venv/bin/python -m test.check_instrument_physics
+.venv/bin/python -m test.check_marble_and_sockets
+.venv/bin/python -m test.check_household_physics
+.venv/bin/python -m test.check_audio_mix
+.venv/bin/python -m test.check_spare_battery
+.venv/bin/python -m test.check_inspection
+.venv/bin/python -m test.check_random_episodes
+```
+
+`check_random_episodes` 比较四个反光任务在多个背景下的单步相机动作和提交结果，检查固定与可动组的配对。`check_episode_results` 单独抽取每项首个布局，在测试进程中把时限缩短为两帧并保持当前关节目标，检查动作块中断、超时、结果写入与恢复。它使用临时目录，不修改正式任务时限。
+
+夹具允许隔离关节和接触面。例如 USB 轴向试验固定机箱以测量插拔，正式任务中的机箱和 U 盘均为受重力的自由刚体。夹具通过代表机械可行性，不能当作真实机械臂完成全程或模型成功的证据。
+
+对要求夹起的物品，检测同一操作臂两指的接触与抬升高度。释放按任务所监测的物体与各机器人连杆之间的力低于阈值判断。休眠时接触报告可能消失，因此有支撑要求的任务还会记录有效接触历史并持续检查几何关系。测得零力不能证明绝对几何分离。摩擦、回弹、阻尼、印压等保留工程近似。运行时加载 USD，`properties.yaml` 供查阅与测试，参见[材质与参数](materials.md)。
+
+## 浏览初始观测与线索
+
+[完整操作视频及复现步骤](demonstrations.md)单独使用已知布局和仿真位姿规划动作。录像保留三个机器人镜头与一台旁观相机。旁观画面、布局信息和用于检查运动的轨迹仅在录制与分析环节可用。
+
+完整的房间、反光、相机臂视频和任务图册可按[场景说明](scenes.md)生成。下面的命令只生成任务图册。
+
+在仓库根目录运行以下两条命令。第一条使用[选定的评测种子与取景位置](../test/task_views.yaml)逐项启动环境，第二条将图片和说明汇成可离线使用的图册。需要 Linux 容器的 Vulkan 启动脚本时，可把第一条命令开头的 `.venv/bin/python -B` 换成 `bash test/headless.sh`。
+
+```bash
+.venv/bin/python -B -m test.render_task_views test/results/task_views
+.venv/bin/python -B -m test.build_task_gallery test/results/task_views --zip
+```
+
+打开输出目录里的 `index.html`，点“总览”或用左右方向键切换任务。每个任务目录的 `cam_head.png`、`cam_left_wrist.png`、`cam_right_wrist.png` 是 `reset` 的三路原始 RGB。画面为 640 × 480，使用默认房间、桌面和灯光，固定曝光 ISO 100、f/5、0.02 s，采样率 25 Hz。详细参数见[相机配置](../env_cfg/camera/default.yaml)和[渲染配置](../env_cfg/sim/default.yaml)。
+
+[展示脚本](../test/render_task_views.py)保存初始观测后才在临时图层改变头部相机位姿。线索图保留相同内参。取茶、补套筒、盖章、接滚珠和配平天平有脚本设置的展示状态，分别涉及开抽屉、开盖、抬章、放闸和移动游码。其余任务只换视角。相机位置用于看清细节，未测试机械臂到达这些位置的能力。`views.json` 中的位姿使用 USD 相机坐标（右为 +X、上为 +Y、前为 −Z），单位为米。线索图、位姿、说明与展示状态都不传给策略。

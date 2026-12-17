@@ -248,7 +248,8 @@ class RobotMotion:
         return self._trajectory(self.planner.plan_waypoints(
             previous, np.stack(targets), speed=speed, angular_speed=angular_speed))
 
-    def _command(self, positions, velocities):
+    def command(self, positions, velocities):
+        """Set one full drive target in articulation order without advancing the shared clock."""
         import torch
 
         self.articulation.set_joint_position_target(
@@ -277,10 +278,10 @@ class RobotMotion:
         for q, velocity in zip(positions, velocities):
             targets[indices] = q
             velocity_targets[indices] = velocity
-            self._command(targets, velocity_targets)
+            self.command(targets, velocity_targets)
             self._step()
         velocity_targets[indices] = 0
-        self._command(targets, velocity_targets)
+        self.command(targets, velocity_targets)
         self.hold(settle)
 
     def hold(self, seconds):
@@ -299,7 +300,8 @@ class RobotMotion:
     def move_linear(self, target_world, *, speed=.045, angular_speed=.5, settle=0.):
         self.execute(self.plan_linear(target_world, speed=speed, angular_speed=angular_speed), settle=settle)
 
-    def _gripper_goal(self, opening):
+    def gripper_targets(self, opening):
+        """Map a normalized opening to the coupled prismatic joint coordinates."""
         if not math.isfinite(opening) or not 0 <= opening <= 1:
             raise ValueError('Gripper opening must be between 0 (closed) and 1 (open).')
         if not self.gripper_names:
@@ -313,7 +315,7 @@ class RobotMotion:
     def set_gripper(self, opening, *, duration=None, settle=0.):
         """Ramp finger targets within asset velocity limits; duration can slow the move."""
         self._bound()
-        goal = self._gripper_goal(opening)
+        goal = self.gripper_targets(opening)
         start = self.targets[self.gripper_indices]
         self.execute(self._gripper_trajectory(start, goal, duration), settle=settle)
 
@@ -326,10 +328,10 @@ class RobotMotion:
         q[self.arm_indices] = self._values(self.model.home if joints is None else joints,
                                            self.model.arm_names)
         if gripper is not None:
-            q[self.gripper_indices] = self._gripper_goal(gripper)
+            q[self.gripper_indices] = self.gripper_targets(gripper)
         position = torch.as_tensor(q[None], dtype=torch.float32, device=self.articulation.device)
         self.articulation.reset()
         self.articulation.write_joint_state_to_sim(position, torch.zeros_like(position))
-        self._command(q, np.zeros_like(q))
+        self.command(q, np.zeros_like(q))
         self.articulation.write_data_to_sim()
         self._simulation.context.forward()
