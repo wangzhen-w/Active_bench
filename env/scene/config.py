@@ -24,25 +24,25 @@ class SurfaceSelection(AssetSelection):
 
 
 @dataclass
-class LampSelection(AssetSelection):
-    # These fixtures must be explicitly requested by a task or a scene override.
+class RestrictedSelection(AssetSelection):
+    # These assets must be explicitly requested by a task or a scene override.
     task_only: list[str] = field(default_factory=list)
 
 
 @dataclass
 class SceneConfig:
     room: AssetSelection
-    table: AssetSelection
+    table: RestrictedSelection
     floor: SurfaceSelection
     wall: SurfaceSelection
     tabletop: SurfaceSelection  # Called "finish" in the layout.
     sky: AssetSelection
-    lamps: LampSelection
+    lamps: RestrictedSelection
 
 
 def load_config(path: str | Path = DEFAULT_SCENE_CONFIG) -> SceneConfig:
     raw = yaml.safe_load(Path(path).read_text(encoding="utf-8"))
     types = dict.fromkeys(("tabletop", "wall", "floor"), SurfaceSelection)
-    types["lamps"] = LampSelection
+    types["table"] = types["lamps"] = RestrictedSelection
     return SceneConfig(**{name: types.get(name, AssetSelection)(**rule)
                           for name, rule in raw.items()})

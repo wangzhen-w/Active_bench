@@ -209,13 +209,14 @@ def check(env, seeds=None, scene_seeds=None):
 def main():
     parser = argparse.ArgumentParser(prog="python -m scripts.evaluate", description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
-    commands.add_parser("list", help="List task IDs, cue types, instructions and observation challenges")
+    listing = commands.add_parser("list", help="List task IDs, cue types, instructions and observation challenges")
+    listing.add_argument("suite", nargs="?", choices=("core", "all"), default="all")
     show = commands.add_parser("describe", help="Validate the config and object entries without starting Isaac")
     show.add_argument("task")
     smoke = commands.add_parser("check", help="Check each layout and its first observation and action in Isaac")
     run = commands.add_parser("run", help="Evaluate an external policy")
     for cmd in (smoke, run):
-        cmd.add_argument("task", help="A task ID or 'all' for the full benchmark")
+        cmd.add_argument("task", help="A task ID, 'core' for a varied selection or 'all' for the full benchmark")
         cmd.add_argument("--seeds", nargs="+", type=int, help="Override the evaluation seeds")
         cmd.add_argument("--renderer-gpu", type=int, default=0, help="Physical Vulkan device index")
         cmd.add_argument("--scene-mode", choices=["clean", "random"], default="clean",
@@ -238,7 +239,7 @@ def main():
         print(json.dumps(compare(*reports), indent=2))
         return
     if args.command == "list":
-        for name in list_tasks():
+        for name in list_tasks(args.suite):
             config = load_task(name, check_assets=False).config
             print(name, config.cue.kind, config.instruction, config.cue.description, sep="\t")
         return
@@ -249,8 +250,8 @@ def main():
         scene_order = scene_pool(args.scene_mode, args.scene_seeds)
     except ValueError as exc:
         parser.error(str(exc))
-    suite = args.task == "all"
-    tasks = list_tasks() if suite else [args.task]
+    suite = args.task in ("core", "all")
+    tasks = list_tasks(args.task) if suite else [args.task]
     configs = {name: load_task(name).config for name in tasks}
     for name, config in configs.items():
         evaluation_seeds(config, args.seeds)

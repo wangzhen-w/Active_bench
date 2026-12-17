@@ -1,23 +1,25 @@
 """A captive locating pin, two fixed cheeks and a transverse sliding lug."""
 
-from math import cos, pi, sin
+from math import cos, pi, radians, sin
 
 from manifold3d import CrossSection
-from pxr import UsdLux
+from pxr import Gf, UsdGeom, UsdLux
 
 from .craft import disk, lathe, slot_screws, smooth_turns, text_solid
 from .instrument_parts import Assembly, STOCK, link, prism
 from .model import box, plate, union
 
 FOLDER = "clevis_fixture"
-# Raised cheeks put the bore within sight of the instrumented camera wrist.
-AXIS_MM = 131
-RISER_MM = AXIS_MM - 67
+AXIS_MM = 163
+SLOPE_DEG = 35
+SLOPE = radians(SLOPE_DEG)
 REFS = ["https://www.iso.org/standard/7178.html", *STOCK]
 NOTES = [
     "Original table fixture with a nominal 12 mm captive locating pin. ISO 2341 is a size reference only.",
     "Two passive linear bearings constrain the slide and pin. The pin and lug have independent contact geometry.",
     "Two recessed 1.4 by 4 mm inspection lights in the fixed cheek illuminate the witness ring and pin end.",
+    "A 35-degree inclined crosshead sits on a level base. Both vertical posts are cut flush under its saddle.",
+    "The inclined pin has a snug guide with more resistance at very low sliding speeds.",
     "Damping is force-limited to approximate dry sliding drag at normal hand speeds. No snap or seating motor.",
 ]
 
@@ -50,25 +52,35 @@ def bush(m, name, centre, width, depth, bore, material, offset=0.):
 
 def frame():
     m = link(FOLDER, "Frame", ("Iron", "Ultramarine", "Steel", "Alloy", "Brass", "Rubber", "Ink"), brushed=True)
-    base = plate(0, -30, 7, 200, 186, 10, 8, .9)
-    cuts, screws = slot_screws([(x, y, 12) for x in (-88, 88) for y in (-111, 51)], 3)
-    m.part("Footplate", base-cuts, "Iron")
-    m.part("Hardware", screws, "Steel")
+
+    # Build the feet and posts in the level bench frame, then express them
+    # in the crosshead frame shared by the two prismatic guides.
+    def upright(shape):
+        return shape.translate((0, 0, -AXIS_MM)).rotate((-SLOPE_DEG, 0, 0)).translate((0, 0, AXIS_MM))
+
+    base = upright(plate(0, -20, 7, 200, 206, 10, 8, .9))
+    cuts, screws = slot_screws([(x, y, 12) for x in (-88, 88) for y in (-111, 71)], 3)
+    m.part("Footplate", base-upright(cuts), "Iron")
+    m.part("Hardware", upright(screws), "Steel")
     m.convex_collider("Footplate", base, "Iron")
-    for i, (x, y) in enumerate(((-80, -99), (80, -99), (-80, 39), (80, 39))):
-        pad = disk(x, y, 1, 11, 2)
+    for i, (x, y) in enumerate(((-80, -99), (80, -99), (-80, 59), (80, 59))):
+        pad = upright(disk(x, y, 1, 11, 2))
         m.part(f"Pad{i}", pad, "Rubber")
         m.convex_collider(f"Pad{i}", pad, "Rubber")
+    prism(m, "Saddle", (0, 0, AXIS_MM-60), (148, 60, 10), "Ultramarine", 3, .5)
     for i, sx in enumerate((-1, 1)):
-        prism(m, f"Riser{i}", (sx*58, 0, 12+RISER_MM/2), (28, 24, RISER_MM), "Alloy", 3, .7)
+        post = upright(plate(sx*58, 65*sin(SLOPE), 12+AXIS_MM/2, 28, 24, AXIS_MM, 3, .7))
+        riser = post ^ box(0, 0, AXIS_MM-215, 180, 260, 300)
+        m.part(f"Riser{i}", riser, "Alloy")
+        m.convex_collider(f"Riser{i}", riser, "Alloy")
     for i, y in enumerate((-22, 22)):
-        prism(m, f"Stand{i}", (0, y, 28+RISER_MM/2), (54, 16, 32+RISER_MM), "Ultramarine", 2, .45)
+        prism(m, f"Stand{i}", (0, y, AXIS_MM-39), (54, 16, 32), "Ultramarine", 2, .45)
         bush(m, f"Cheek{i}", (0, y, AXIS_MM), 54, 16, 6.5, "Ultramarine")
-    prism(m, "Rail", (0, 0, 24+RISER_MM), (164, 24, 24), "Alloy", 2, .45)
-    prism(m, "Runner", (0, 0, 40+RISER_MM), (164, 12, 8), "Steel", 1, .25)
+    prism(m, "Rail", (0, 0, AXIS_MM-43), (164, 24, 24), "Alloy", 2, .45)
+    prism(m, "Runner", (0, 0, AXIS_MM-27), (164, 12, 8), "Steel", 1, .25)
     for i, sign in enumerate((-1, 1)):
-        prism(m, f"Stop{i}", (sign*85, 0, 33+RISER_MM), (6, 24, 42), "Ultramarine", 1)
-    m.part("Badge", text_solid("12 mm", 6).translate((53, -89, 12)), "Alloy")
+        prism(m, f"Stop{i}", (sign*85, 0, AXIS_MM-34), (6, 24, 42), "Ultramarine", 1)
+    m.part("Badge", upright(text_solid("12 mm", 6).translate((53, -89, 12))), "Alloy")
     smooth_turns(m, "Footplate", "Hardware", "Rail")
     m.export(NOTES + ["Metal guide bushings use 16 sectors around the open throats."], REFS)
 
@@ -94,17 +106,17 @@ def tongue(dx):
 
 def pin():
     m = link(FOLDER, "Pin", ("Steel", "Rubber", "Ultramarine", "Alloy", "Ivory"), brushed=True)
-    rod = lathe([(0, -81), (6, -81), (6, -1.4), (4.6, 0), (0, 0)]).rotate((-90, 0, 0))
+    rod = lathe([(0, -89), (6, -89), (6, -1.4), (4.6, 0), (0, 0)]).rotate((-90, 0, 0))
     m.part("Pin", rod, "Steel")
     m.part("Tip", disk(0, 0, 0, 4.25, .1).rotate((90, 0, 0)).translate((0, .05, 0)), "Ivory")
     m.convex_collider("Pin", rod, "Steel")
-    knob = plate(0, -93, 0, 27, 24, 30, 4, 1)
+    knob = plate(0, -101, 0, 27, 24, 30, 4, 1)
     m.part("Knob", knob, "Ultramarine")
     smooth_turns(m, "Knob", "Pin")
     m.convex_collider("Knob", knob, "Ultramarine")
     for i, x in enumerate((-14.2, 14.2)):
-        prism(m, f"Grip{i}", (x, -93, 0), (1.4, 16, 22), "Rubber", .5)
-    m.part("Label", text_solid("PIN", 6).translate((0, -93, 15)), "Ivory")
+        prism(m, f"Grip{i}", (x, -101, 0), (1.4, 16, 22), "Rubber", .5)
+    m.part("Label", text_solid("PIN", 6).translate((0, -101, 15)), "Ivory")
     m.export(NOTES + ["Cylindrical steel pin, 1.4 mm end chamfer. The reference origin is its forward tip."], REFS)
 
 
@@ -114,7 +126,16 @@ def build():
         tongue(dx)
     pin()
     assy = Assembly(FOLDER, "Clevis")
-    base = assy.body("Frame")
+
+    def tilted(name, y, z, source=None):
+        # Rotate the common guide frame around the centre of the sliding lug.
+        dz = z - AXIS_MM
+        offset = (0, y*cos(SLOPE)-dz*sin(SLOPE), AXIS_MM+y*sin(SLOPE)+dz*cos(SLOPE))
+        item = assy.body(name, offset, source)
+        UsdGeom.XformCommonAPI(item).SetRotate(Gf.Vec3f(SLOPE_DEG, 0, 0))
+        return item
+
+    base = tilted("Frame", 0, 0)
     # Inward-facing lights on the back of the outer bushing. The clear
     # aperture is unchanged. The lights stay on for all poses and variants.
     for index, x in enumerate((-.0075, .0075)):
@@ -127,16 +148,16 @@ def build():
         led.CreateIntensityAttr(68000.)
         led.CreateEnableColorTemperatureAttr(True)
         led.CreateColorTemperatureAttr(4800.)
-    rod = assy.body("Pin", (0, -14.5, AXIS_MM))
+    rod = tilted("Pin", -14.5, AXIS_MM)
     slots = assy.root.GetVariantSets().AddVariantSet("Bore")
     for offset in (-9, 0, 9):
         slots.AddVariant(str(offset+9))
         slots.SetVariantSelection(str(offset+9))
         with slots.GetVariantEditContext():
-            slider = assy.body("Lug", (0, 0, AXIS_MM), "Lug"+str(offset+9))
+            slider = tilted("Lug", 0, AXIS_MM, "Lug"+str(offset+9))
     slots.SetVariantSelection("9")
     assy.bearing("Slide", base, slider, "X", (0, 0, AXIS_MM), (-30, 30), damping=450., max_force=1.1)
-    assy.bearing("Travel", base, rod, "Y", (0, -14.5, AXIS_MM), (0, 50.5), damping=370., max_force=1.3)
+    assy.bearing("Travel", base, rod, "Y", (0, -14.5, AXIS_MM), (0, 50.5), damping=1500., max_force=1.3)
     assy.save(NOTES, REFS)
 
 

@@ -1,14 +1,16 @@
-instruction: Inspect the reflections on the three black samples. Put the red block, white cross up, in the recess directly in front of the scuffed sample. Release it and leave the tray in place.
+instruction: Find the scratched black sample under the desk lamp. Put the red block in the recess in front of it, white cross up. Leave the lamp and tray in place.
 max_steps: 1200
 # Each of the three scuffed samples occurs with the marker on either side.
 evaluation_seeds: [0, 1, 2, 3, 11, 12]
 objects:
   Tray: {asset: inspection_tray, position: [-0.017, 0, 0.76504]}
   Marker: {asset: rework_marker, position: [-0.166, 0, 0.76504]}
+  Lamp: {asset: inspection_lamp, position: [0.177, 0, 0.76504]}
 cue:
   kind: glare
-  lamps: [bench_key, inspection_bars]
-  description: Which sample breaks the smooth reflection of a strip light into faint abrasion tracks?
+  # The matching narrow reflection comes from the lamp on the table.
+  lamps: [rear_fill]
+  description: Which sample breaks the smooth reflection of the desk lamp into faint abrasion tracks?
 success:
   contact_n: 0.015
   lift_mm: 18
@@ -16,6 +18,7 @@ success:
   height_mm: 1.2
   tilt_deg: 4
   station_motion_mm: 7
+  other_motion_mm: 7
   linear_mm_s: 2
   angular_rad_s: 0.08
   stable_s: 0.5

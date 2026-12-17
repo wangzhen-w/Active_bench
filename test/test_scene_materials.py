@@ -1,0 +1,136 @@
+"""Check the surfaces selected by room and table collisions in the fully composed USD."""
+
+from pathlib import Path
+from tempfile import TemporaryDirectory
+import unittest
+
+import yaml
+
+from env.paths import ASSETS
+from env.scene.composition import compose_scene, load_room
+from env.scene.config import DEFAULT_SCENE_CONFIG
+from env.scene.layout import choices, load_scene_preset
+
+
+def wide_preset(directory):
+    selection = yaml.safe_load(DEFAULT_SCENE_CONFIG.read_text())
+    for axis in ("room", "table", "tabletop", "floor", "wall"):
+        selection[axis]["include"] = ["*"]
+        selection[axis].pop("by_room", None)
+    config = Path(directory) / "all.yaml"
+    config.write_text(yaml.safe_dump(selection))
+    return load_scene_preset(config)
+
+
+class ContactMaterials(unittest.TestCase):
+    def setUp(self):
+        try:
+            import pxr.Usd  # noqa: F401 - probe the optional USD bindings
+        except ImportError:
+            self.skipTest("Run via bash scripts/usd_python.sh for USD checks")
+
+    def test_sample_labels_match_the_library(self):
+        from code_assets_gen.scene_materials import SURFACES
+
+        groups = yaml.safe_load(Path(__file__).with_name("material_labels.yaml").read_text())
+        labels = [name for entries in groups.values() for name in entries]
+        self.assertCountEqual(labels, list(SURFACES))
+
+    def test_regular_surface_detail(self):
+        import numpy as np
+        from PIL import Image
+        from pxr import Usd, UsdShade
+        from code_assets_gen.surface_details import FINISHES
+
+        for name, spec in FINISHES.items():
+            with self.subTest(material=name):
+                folder = ASSETS / "material" / name
+                stage = Usd.Stage.Open(str(folder / "material.usda"))
+                shader = UsdShade.Material(stage.GetDefaultPrim()).ComputeSurfaceSource()[0]
+                for channel in ("normal", "roughness"):
+                    tex = UsdShade.Shader(shader.GetInput(channel).GetConnectedSource()[0].GetPrim())
+                    self.assertEqual(tex.GetInput("sourceColorSpace").Get(), "raw")
+                    scale = tex.GetInput("st").GetConnectedSource()[0].GetInput("scale").Get()
+                    np.testing.assert_allclose(scale, [1000 / spec.repeat_mm] * 2, rtol=1e-6)
+                self.assertFalse(shader.GetInput("diffuseColor").HasConnectedSource())
+                with Image.open(folder / "normal_gl.png") as image:
+                    n = np.array(image, dtype=np.float32) / 127.5 - 1.
+                self.assertTrue(np.all(n[:, :, 2] > 0.))
+                self.assertGreater(float(n[:, :, :2].std()), .003)
+                np.testing.assert_allclose(np.linalg.norm(n, axis=-1), 1., atol=.007)
+                with Image.open(folder / "roughness.png") as image:
+                    rough = np.array(image, dtype=np.float32) / 255.
+                self.assertAlmostEqual(float(rough.mean()), shader.GetInput("roughness").Get(), delta=.002)
+                self.assertAlmostEqual(float(rough.std()), spec.variation, delta=.001)
+
+    def test_library(self):
+        from pxr import Sdf, Usd, UsdPhysics, UsdShade
+        from code_assets_gen.scene_materials import SURFACES
+
+        files = {p.parent.name: p for p in (ASSETS / "material").glob("*/material.usda")}
+        self.assertEqual(set(files), set(SURFACES))
+        for name, path in files.items():
+            with self.subTest(material=name):
+                stage = Usd.Stage.Open(str(path))
+                root = stage.GetDefaultPrim()
+                self.assertTrue(root.IsA(UsdShade.Material))
+                surface = UsdShade.Material(root)
+                self.assertTrue(surface.ComputeSurfaceSource()[0])
+                self.assertTrue(surface.ComputeSurfaceSource("mdl")[0])
+                for prim in stage.Traverse():
+                    for attr in prim.GetAuthoredAttributes():
+                        if attr.GetTypeName() == Sdf.ValueTypeNames.Asset:
+                            source = attr.Get()
+                            self.assertTrue(source and source.resolvedPath, str(attr.GetPath()))
+                api = UsdPhysics.MaterialAPI(root)
+                target = SURFACES[name]
+                self.assertTrue(api)
+                self.assertTrue(target.static >= target.dynamic > 0 and 0 <= target.restitution <= 1)
+                self.assertEqual(api.GetDensityAttr().Get(), target.density)
+                self.assertAlmostEqual(api.GetStaticFrictionAttr().Get(), target.static)
+                self.assertAlmostEqual(api.GetDynamicFrictionAttr().Get(), target.dynamic)
+                self.assertAlmostEqual(api.GetRestitutionAttr().Get(), target.restitution)
+
+    def verify_contacts(self, stage):
+        from pxr import UsdPhysics, UsdShade
+
+        for prim in stage.Traverse():
+            if not prim.HasAPI(UsdPhysics.CollisionAPI):
+                continue
+            binding = UsdShade.MaterialBindingAPI(prim)
+            material = binding.ComputeBoundMaterial("physics")[0]
+            with self.subTest(shape=str(prim.GetPath())):
+                self.assertTrue(material, "No contact material")
+                self.assertTrue(material.GetPrim().HasAPI(UsdPhysics.MaterialAPI), str(material.GetPath()))
+                visual = binding.ComputeBoundMaterial()[0]
+                if visual:
+                    self.assertEqual(visual.GetPath(), material.GetPath())
+
+    def test_all_rooms_and_table_shapes(self):
+        from pxr import Usd
+
+        assets = choices()
+        for room in assets["room"]:
+            stage = load_room(Usd.Stage.CreateInMemory(), room)
+            for table in assets["table"]:
+                with self.subTest(room=room, table=table):
+                    stage.GetDefaultPrim().GetVariantSet("table").SetVariantSelection(table)
+                    self.verify_contacts(stage)
+
+    def test_changed_finishes_and_invisible_proxies_follow_the_selection(self):
+        from pxr import Usd, UsdPhysics, UsdShade
+        from code_assets_gen.scene_materials import SURFACES
+
+        with TemporaryDirectory() as folder:
+            preset = wide_preset(folder)
+            for table in preset.assets["table"]:
+                with self.subTest(table=table):
+                    stage = compose_scene(Usd.Stage.CreateInMemory(), scene_config=preset, table=table,
+                                          mode="random", seed=0, room="maker_workshop",
+                                          finish="black_rubber", floor="slate", wall="warm_plaster")
+                    self.verify_contacts(stage)
+                    for path, name in (("/World/Table/tabletop", "black_rubber"), ("/World/Ground", "slate")):
+                        prim = stage.GetPrimAtPath(path)
+                        material = UsdShade.MaterialBindingAPI(prim).ComputeBoundMaterial("physics")[0]
+                        self.assertAlmostEqual(UsdPhysics.MaterialAPI(material.GetPrim()).GetDynamicFrictionAttr().Get(),
+                                               SURFACES[name].dynamic)

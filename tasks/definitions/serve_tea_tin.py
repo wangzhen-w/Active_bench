@@ -53,10 +53,10 @@ class ServeTeaTin(BaseTask):
         arrange(self.objects["Saucer"], self.config.objects["Saucer"], dx_mm=dx)
         self._centre = local_frame(self.objects["Saucer"], "Centre")
         drawer = self.objects["Chest"].GetChild("Drawer")
+        select_variant(drawer, "Order", "_".join(order))
         report_contacts(drawer)
         self._bays = {}
-        for i, (key, label) in enumerate(zip(TINS, order)):
-            select_variant(self.objects[key], "Tea", label)
+        for i, key in enumerate(TINS):
             report_contacts(self.objects[key])
             self._bays[key] = local_frame(drawer, f"Bay{i}")
 
@@ -78,12 +78,12 @@ class ServeTeaTin(BaseTask):
                                       *self._tins.values())
 
     def play_once(self, p):
-        """Open the drawer to compare labels, serve the mint tea and push the drawer shut."""
+        """Read the fixed bay labels before pulling the drawer out and serving the chosen tin."""
+        p.look("read drawer front")
         p.look("follow drawer")
+        p.hold(0.52, "clear wrist path")
         self._move_drawer(p, 122.0)
         p.mark("drawer open")
-        p.look("compare labels")
-        p.look("follow tea")
         item = self._item
         rot = p.rotation("y", -25) @ p.vertical(0)
         p.pick("R", item, (-1, 0, 44.0), rot, 69.0, 54.0, 181.0)

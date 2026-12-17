@@ -1,0 +1,29 @@
+instruction: Serve the yogurt and juice shown on the breakfast order board in the matching rings on the tray. Leave the other food in place.
+max_steps: 1625
+table: annular_table
+# Two choices per product, independently of the stock order at each counter.
+evaluation_seeds: [0, 1, 2, 4, 6, 7, 8, 9, 13, 16, 18, 24, 27, 28, 33, 37]
+objects:
+  Menu: {asset: breakfast_ticket, position: [0.235, 0, 0.76504]}
+  Tray: {asset: breakfast_tray, position: [0.025, 0, 0.76504]}
+  YogurtStand: {asset: buffet_plinth, position: [-0.294, 0.662, 0.76504]}
+  JuiceStand: {asset: buffet_plinth, position: [-0.294, -0.662, 0.76504]}
+  Raspberry: {asset: berry_yogurt, position: [-0.294, 0.662, 0.78710]}
+  Blueberry: {asset: blueberry_yogurt, position: [-0.294, 0.662, 0.78710]}
+  Apple: {asset: apple_juice, position: [-0.294, -0.662, 0.78710], yaw: 180}
+  Orange: {asset: orange_juice, position: [-0.294, -0.662, 0.78710], yaw: 180}
+cue:
+  kind: viewpoint
+  description: Which two flavours does the high order board show, and where are they at opposite ends of the counter?
+success:
+  contact_n: 0.02
+  support_n: 0.35
+  lift_mm: 30
+  centre_mm: 9
+  height_mm: 1.5
+  tilt_deg: 5
+  station_motion_mm: 10
+  other_motion_mm: 6
+  linear_mm_s: 4
+  angular_rad_s: 0.12
+  stable_s: 0.5

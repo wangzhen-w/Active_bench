@@ -37,7 +37,6 @@ class RouteParcel(TransferTask):
     def play_once(self, p):
         """Read the address and bin labels, then lower the parcel into the matching bin."""
         p.look("address slots")
-        p.look("route package")
         p.transfer(self.item, "Sorter", self._bin, height=35.0, opening=65.0, pinch=48.5,
                    high=110.0, drop=3.2, tilt=-24)
 

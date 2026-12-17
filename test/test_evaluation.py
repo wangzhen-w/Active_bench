@@ -1,6 +1,7 @@
 """Run the policy boundary and task discovery tests without Kit."""
 
-from contextlib import nullcontext
+from contextlib import nullcontext, redirect_stdout
+from io import StringIO
 import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -24,6 +25,24 @@ from scripts.evaluate import compare, environment_settings, evaluate, load_polic
 
 
 class TaskDiscoveryTests(unittest.TestCase):
+    def test_core_selection_is_explicit_and_does_not_shrink_the_full_catalogue(self):
+        core = registry.list_tasks("core")
+        full = registry.list_tasks()
+        self.assertEqual(full, registry.list_tasks("all"))
+        self.assertEqual(len(core), len(set(core)))
+        self.assertLess(set(core), set(full))
+        self.assertTrue({"connect_monitor_power", "recover_remote",
+                         "clear_printer_jam", "balance_scale"} <= set(core))
+        self.assertNotIn("stamp_carton", core)
+        self.assertIn("stamp_carton", full)
+        with self.assertRaises(ValueError):
+            registry.list_tasks("unknown")
+        for args, names in (([], full), (["all"], full), (["core"], core)):
+            output = StringIO()
+            with patch("sys.argv", ["evaluate", "list", *args]), redirect_stdout(output):
+                main()
+            self.assertEqual([row.split("\t", 1)[0] for row in output.getvalue().splitlines()], names)
+
     def test_shipped_tasks_have_matching_code_and_configuration(self):
         root = Path(registry.__file__).parent
         registered = registry.list_tasks()
@@ -407,10 +426,10 @@ class EvaluationTests(unittest.TestCase):
         capture.sensors["rgb"].get_depth.assert_not_called()
 
     def test_no_segmentation_gives_no_fabricated_visibility_rate(self):
-        config = registry.load_task("level_platform").config
+        config = registry.load_task("set_dosing_volume").config
         obs = {"instruction": config.instruction}
         info = dict(steps=2, success=False, head_travel_m=.1, head_rotation_rad=.3, visibility={})
-        env = SimpleNamespace(scene_mode="clean", scene={}, task_name="level_platform", config=config, dt=.04, fixed_camera=False,
+        env = SimpleNamespace(scene_mode="clean", scene={}, task_name="set_dosing_volume", config=config, dt=.04, fixed_camera=False,
                               reset=Mock(return_value=(obs, {})),
                               step=Mock(side_effect=[(obs, 0., False, False, {}), (obs, 0., False, True, info)]))
         policy = Mock()
@@ -450,9 +469,9 @@ class EvaluationTests(unittest.TestCase):
 
 class ResumeTests(unittest.TestCase):
     def test_interrupted_task_only_replays_the_incomplete_episode(self):
-        config = registry.load_task("hang_mug").config
+        config = registry.load_task("clear_printer_jam").config
         obs = {"instruction": config.instruction}
-        env = SimpleNamespace(scene_mode="clean", scene={}, task_name="hang_mug", config=config, dt=.04, fixed_camera=False,
+        env = SimpleNamespace(scene_mode="clean", scene={}, task_name="clear_printer_jam", config=config, dt=.04, fixed_camera=False,
                               reset=Mock(return_value=(obs, {})), step=Mock())
         info = dict(steps=1, success=False, head_travel_m=.01, head_rotation_rad=.1, visibility={})
         env.step.side_effect = [(obs, 0., False, True, info), InterruptedError()]
@@ -467,7 +486,7 @@ class ResumeTests(unittest.TestCase):
             self.assertFalse(output.exists())
             self.assertTrue(log.partial.exists())
             partial = json.loads(log.partial.read_text())
-            self.assertEqual(len(partial["completed"]["hang_mug"]["episodes"]), 1)
+            self.assertEqual(len(partial["completed"]["clear_printer_jam"]["episodes"]), 1)
             with self.assertRaisesRegex(ValueError, "partial"):
                 compare(partial, partial)
             with self.assertRaises(FileExistsError):
@@ -477,12 +496,12 @@ class ResumeTests(unittest.TestCase):
 
             log = EpisodeLog(output, settings, resume=True)
             with self.assertRaisesRegex(ValueError, "period"):
-                log.episodes("hang_mug", .08, [(4, None), (8, None)])
+                log.episodes("clear_printer_jam", .08, [(4, None), (8, None)])
             with self.assertRaisesRegex(ValueError, "seed order"):
-                log.episodes("hang_mug", .04, [(8, None), (4, None)])
+                log.episodes("clear_printer_jam", .04, [(8, None), (4, None)])
             # The finished prefix still agrees, but the pending seed was changed.
             with self.assertRaisesRegex(ValueError, "seed order"):
-                log.episodes("hang_mug", .04, [(4, None), (7, None)])
+                log.episodes("clear_printer_jam", .04, [(4, None), (7, None)])
             env.reset.reset_mock()
             policy.reset.reset_mock()
             env.step.side_effect = [(obs, 1., True, False, info | {"success": True})]

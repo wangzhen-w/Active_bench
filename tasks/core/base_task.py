@@ -56,6 +56,17 @@ class TaskConfig(Config):
     evaluation_seeds: list[Seed] = Field(min_length=1)
     objects: dict[Name, ObjectConfig] = Field(min_length=1)
     cue: Cue
+    table: Name | None = None
+
+    @property
+    def scene_limits(self):
+        """Resolve the required support and lighting before placing any objects."""
+        limits = {}
+        if self.table:
+            limits["table"] = [self.table]
+        if self.cue.lamps:
+            limits["lamps"] = self.cue.lamps
+        return limits
 
     @field_validator("evaluation_seeds")
     @classmethod

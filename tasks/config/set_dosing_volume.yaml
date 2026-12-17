@@ -2,7 +2,7 @@ instruction: Set the empty adjustable measure to 50 mL using the orange plunger.
 max_steps: 1000
 evaluation_seeds: [0, 1, 2, 3, 18, 29]
 objects:
-  Measure: {asset: dosing_gauge, position: [-0.14, 0.065, 0.76504], yaw: -90}
+  Measure: {asset: dosing_gauge, position: [-0.134, -0.053, 0.76504], yaw: -90}
 cue:
   kind: viewpoint
   description: Where is the tip of the recessed pointer relative to 50 mL on this barrel's graduated scale?

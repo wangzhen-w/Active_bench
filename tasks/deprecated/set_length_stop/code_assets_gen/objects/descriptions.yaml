@@ -1,0 +1,4 @@
+length_gauge: A millimetre rule with a movable end stop and a bed for square tubing.
+length_gauge/Frame: The measuring bed, guide and graduated rule.
+length_gauge/Stock: A short length of hollow square aluminium tubing.
+length_gauge/Stop: A sliding end stop with a red cursor.

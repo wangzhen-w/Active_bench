@@ -1,0 +1,14 @@
+mount_spool:
+  title: 安装正确绕向的卷筒
+  seed: 0
+  goal: 选择绕向与底座弧形箭头一致的卷筒，白色轴套朝上装到立轴上。
+  initial: 从上方可以找到底座和白色轴套，卷筒侧面的绕向标记被挡住。
+  shots:
+    - anchor: ReelA
+      target: [-28, -47, 20]
+      offset: [188, 0, 22]
+      caption: 从侧面看两个卷筒，对比缎带上的切向箭头。
+    - anchor: Stand
+      target: [0, 0, 10]
+      offset: [-23, 0, 98]
+      caption: 从上方读立轴周围的弧形箭头，和卷筒的绕向对应。

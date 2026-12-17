@@ -1,0 +1,6 @@
+set_length_stop:
+  seed: 5
+  note: 看清标尺和挡块的位置，将挡块推到 100 mm，再放入管材并贴紧挡块。
+  moments:
+    - ["stop scale",-9,"对照刻度"]
+    - ["seat tube",-3,"管端贴紧挡块"]

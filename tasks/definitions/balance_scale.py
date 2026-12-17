@@ -46,7 +46,7 @@ class BalanceScale(InstrumentTask):
             poise = np.linalg.solve(beam, p.pose("Scale/Poise"))[0, 3]
             centre = frame[:3, 3] + frame[:3, :3] @ [poise, -3.5, 129.0]
             p.slide(
-                "R", "poise" if not attempt else f"trim {attempt}", centre,
+                "L", "poise" if not attempt else f"trim {attempt}", centre,
                 frame[:3, 0], target - poise, 22, 0, clearance=4.0, tilt=20, extra=1.0,
                 height=32, duration=1.64 if not attempt else 1.16, approach=2.48 if not attempt else 0.44,
             )
@@ -60,7 +60,7 @@ class BalanceScale(InstrumentTask):
             position = np.linalg.solve(beam, p.pose("Scale/Poise"))[0, 3]
             step = np.sign(angle) * 26.5 if abs(angle) > 3.35 else angle * 2.0
             target = np.clip(position - step, 27, 104)
-        p.home("R", t=2.28)
+        p.home("L", t=2.28)
 
     def readout(self, relative, contacts):
         angle = pitch_deg(relative["Beam"])

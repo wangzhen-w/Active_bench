@@ -1,0 +1,6 @@
+hang_mug:
+  seed: 4
+  note: 从层板下辨别凸出的挂杆，用杯柄穿过杆端，再松手让杯子悬挂。
+  moments:
+    - ["right shelf",-12,"查看层板下的挂杆"]
+    - ["thread peg",0,"套过杆端"]

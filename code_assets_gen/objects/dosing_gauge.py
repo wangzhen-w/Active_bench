@@ -18,15 +18,48 @@ REFERENCES = [
 MM_PER_ML = 1000 / (pi * 17**2)
 NOTES = [
     "Original benchtop variant of an adjustable plunger measure, with an empty 34 mm bore.",
+    "The recessed pointer and its inclined scale face the operator. The cylinder and piston stay horizontal.",
     "A captive calibration insert sets the blind end. Its matched scale moves by the same offset.",
     "Volume is the nominal swept cylinder between the insert and piston. No fluid or food is simulated.",
     "Guide contact and seal drag are approximated by a damped joint with finite resistance.",
 ]
 
 
+def window(body):
+    """Incline the face by 38 degrees around the top edge of the graduated strip."""
+    return body.rotate((-38, 0, 0)).translate((0, -57, 42))
+
+
+def readout(m):
+    def mount(name, shape, material):
+        m.part(name, shape, material)
+        m.convex_collider(name, shape, material)
+
+    # Cut the underside of the housing flush with the deck. The horizontal
+    # slot behind the pointer leaves clearance for its travelling steel stem.
+    above_deck = box(60, -50, 61, 150, 100, 100)
+    mount("Sill", window(box(60, 7.5, -38, 140, 15, 14)) ^ above_deck, "Stone")
+    mount("Dial", window(plate(60, 2, -15.5, 140, 4, 31, 1.6)), "Ivory")
+    mount("BackLower", window(box(60, 14, -9.5, 140, 2, 43)) ^ above_deck, "Ink")
+    mount("BackUpper", window(box(60, 14, 23, 140, 2, 6)), "Ink")
+    mount("Eave", window(plate(60, 4, 27, 142, 20, 2, .8)), "Stone")
+    for name, x in (("WindowEndA", -8), ("WindowEndB", 128)):
+        mount(name, window(plate(x, 6.5, 13, 4, 13, 26, 1)), "Stone")
+    m.part("Units", window(front_print("mL", 6, (119, 0, -21))), "Ink")
+    m.part("Capacity", window(front_print("VOL", 4, (-2, 0, -21))), "Ink")
+    ticks = []
+    for ml in range(10, 81, 2):
+        length = 7 if ml % 10 == 0 else 3
+        x = ml * MM_PER_ML
+        ticks.append(box(x, -.04, -length/2, 1.1 if length == 7 else .52, .08, length))
+        if ml % 10 == 0:
+            ticks.append(front_print(str(ml), 4.9, (x, 0, -12)))
+    m.part("Ticks", window(union(ticks)), "Ink", "Graduation")
+
+
 def frame():
     m = link(FOLDER, "Frame", ("Iron", "Stone", "Alloy", "Steel", "Ivory", "Ink", "Rubber"), brushed=True)
-    footplate(m, 280, 118, 11, "Iron")
+    footplate(m, 280, 146, 11, "Iron", y=-10)
     # The closed outer sleeve hides the replaceable internal stop. The right cap guides the rod.
     tube = shaft(-56, 0, 64, 22, 128) - shaft(-56, 0, 64, 17, 130)
     m.part("Sleeve", tube, "Alloy")
@@ -43,24 +76,7 @@ def frame():
         m.part(f"Bolts{i}", screws, "Steel")
         m.convex_collider(f"Clamp{i}", clamp, "Stone")
 
-    # The metering edge is behind the outer ruler. Looking along the scale introduces parallax.
-    prism(m, "Dial", (60, -45, 26.5), (140, 4, 31), "Ivory", 1.6)
-    prism(m, "BackLower", (60, -33, 33), (140, 2, 44), "Ink", .7)
-    prism(m, "BackUpper", (60, -33, 67), (140, 2, 8), "Ink", .7)
-    prism(m, "Eave", (60, -42, 72), (142, 20, 2), "Stone", .8)
-    prism(m, "WindowEndA", (-8, -41, 56.5), (4, 10, 29), "Stone", 1.)
-    prism(m, "WindowEndB", (128, -41, 56.5), (4, 10, 29), "Stone", 1.)
-    # The pointer runs in front of this panel, with a cutout for its stem.
-    m.part("Units", front_print("mL", 6, (119, -47, 21)), "Ink")
-    m.part("Capacity", front_print("VOL", 4, (-2, -47, 21)), "Ink")
-    ticks = []
-    for ml in range(10, 81, 2):
-        length = 7 if ml % 10 == 0 else 3
-        x = ml * MM_PER_ML
-        ticks.append(box(x, -47.04, 42-length/2, 1.1 if length == 7 else .52, .08, length))
-        if ml % 10 == 0:
-            ticks.append(front_print(str(ml), 4.9, (x, -47, 30)))
-    m.part("Ticks", union(ticks), "Ink", "Graduation")
+    readout(m)
     m.part("Insert", shaft(-3.5, 0, 0, 17, 7), "Alloy", "Datum")
     m.convex_collider("Insert", shaft(-3.5, 0, 0, 17, 7), "Alloy", "Datum")
     m.part("Badge", text_solid("VOLUME", 5).translate((-63, 42, 11)), "Ivory")
@@ -89,9 +105,17 @@ def slider():
         prism(m, f"Grip{key}", (0, sign*15.25, 22), (16, 1.5, 22), "Rubber", .5)
     bars = [box(x, 0, 38.1, 1, 14, .2) for x in (-5, 0, 5)]
     m.part("GripRibs", union(bars), "Ink")
-    prism(m, "Strut", (0, -24.75, -5), (4, 20.5, 4), "Steel")
-    point = CrossSection([[(-3, -2), (-3, -14), (0, -21.5), (3, -14), (3, -2)]])
-    arrow = point.extrude(1.8).rotate((90, 0, 0)).translate((0, -35, 0))
+    # The pointer is recessed 10 mm behind the graduation. Its carrier bends
+    # up behind the bezel to reach the lower end of the thumb piece.
+    stem = window(box(0, 24.8, 17, 4, 26, 4)) ^ box(0, -55, 45, 8, 60, 50)
+    stem = stem.translate((0, 0, -64))
+    m.part("Strut", stem, "Steel")
+    m.convex_collider("Strut", stem, "Steel")
+    prism(m, "Riser", (0, -23, -14.5), (4, 4, 23), "Steel")
+    prism(m, "Elbow", (0, -17.75, -5), (4, 6.5, 4), "Steel")
+    point = CrossSection([[(-3, 20), (-3, 8), (0, .5), (3, 8), (3, 20)]])
+    arrow = window(point.extrude(1.8).rotate((90, 0, 0)).translate((0, 11.8, 0)))
+    arrow = arrow.translate((0, 0, -64))
     m.part("Pointer", arrow, "Amber")
     m.convex_collider("Pointer", arrow, "Amber")
     m.export(NOTES + ["Piston face is 113 mm behind the thumb centre. Steel stem is a closed-end tube."],

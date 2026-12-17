@@ -1,0 +1,367 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>主动感知任务 · 视角图册 | Active Bench</title>
+<style>
+:root {--ink:#192434;--secondary:#4c596b;--line:#dddfe4;--accent:#254d81;--pale:#e9f0fa;
+       font-family:Arial,"PingFang SC","Microsoft YaHei","Noto Sans CJK SC",sans-serif;color:var(--ink)}
+* {box-sizing:border-box}
+body,figure,p,h1,h2 {margin:0}
+body {background:#f5f4f1}
+a {color:var(--accent);text-decoration:none}
+a:hover {text-decoration:underline}
+a:focus-visible,button:focus-visible,select:focus-visible {outline:3px solid #f59d41;outline-offset:3px}
+nav {position:sticky;top:0;background:#151f2f;color:#fff;z-index:3}
+.wrap {max-width:1424px;width:100%;padding:0 24px;margin:auto}
+nav .wrap,.brand,.actions,.title,.label,.folio,footer,.bar {display:flex;align-items:center}
+nav .wrap {gap:16px;justify-content:space-between;height:64px}
+.brand {color:white;gap:11px;font-size:14px;letter-spacing:.12em}
+.brand svg {width:25px;height:25px}
+.brand span {border-left:1px solid #495b76;padding-left:14px;margin-left:4px;font-size:14px;letter-spacing:0;color:#cdd9e9}
+.actions {gap:8px}
+#summary {width:auto;padding:0 12px;font-weight:500;font-size:14px;font-family:inherit;white-space:nowrap}
+#summary[aria-pressed="true"] {color:#212938;background:#ffb96a}
+button,select {font:inherit;font-size:14px;color:inherit;border:1px solid #495b76;background:#27364e;border-radius:6px;cursor:pointer;height:36px}
+button {width:39px;font:20px/1 Arial}
+select {width:264px;padding:0 9px}
+option {color:var(--ink);background:white}
+button:hover:enabled {background:#435a79}
+button:disabled {color:#677b95;cursor:default}
+.intro {padding:34px 4px 29px}
+h1 {font-size:clamp(26px,3vw,38px);letter-spacing:-.04em;line-height:1.3}
+.intro p {max-width:1010px;margin-top:12px;color:var(--secondary);font-size:15px;line-height:1.8}
+.meta {display:flex;gap:8px 18px;flex-wrap:wrap;margin-top:14px;font-size:14px;font-weight:600;color:var(--accent)}
+article {padding:28px 32px 32px;scroll-margin-top:77px;background:white;border-radius:13px;border:1px solid var(--line);margin:0 auto 28px}
+header {padding:0 0 19px;border-bottom:1px solid var(--line);margin-bottom:17px}
+.title {gap:12px;flex-wrap:wrap}
+.num,.id,.seed,.bar span {font-family:"SFMono-Regular",Consolas,"Liberation Mono",monospace}
+.num {color:var(--accent);font-size:24px;font-weight:700;letter-spacing:-.06em}
+h2 {font-size:25px;letter-spacing:-.03em;line-height:1.45}
+.id,.seed {letter-spacing:0;font-size:14px;color:var(--secondary)}
+.id {margin-left:auto}
+.seed,.kind,.state {font-size:13px;font-weight:500;color:var(--accent);padding:4px 10px;background:var(--pale);border-radius:5px}
+.seed {color:var(--ink);background:#f1f1f0;font-size:14px;font-weight:600}
+header p {color:var(--secondary);font-size:16px;margin-top:9px;line-height:1.65}
+.main-pair,.supplement,.wrists {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:26px}
+.label {font-weight:600;line-height:1.4;min-height:30px;font-size:16px;gap:9px;margin:0 0 10px}
+.state {margin-left:auto}
+.changed {background:#fff0db;color:#88450c}
+.photo {display:block;cursor:zoom-in}
+figure img {display:block;width:100%;height:auto;border-radius:7px;background:#eef0f3}
+figcaption,.instruction p {font-size:15px;line-height:1.7;color:var(--secondary);margin:11px 0 0}
+.supplement {padding-top:19px;margin-top:20px;border-top:1px solid var(--line);align-items:start;row-gap:21px}
+.wrists {gap:14px}
+.wrists .label,.instruction .label {font-size:15px}
+.instruction {border-left:3px solid #c4d5ee;padding:0 21px}
+.instruction .label {margin:0}
+.instruction p {margin:6px 0 14px;max-width:65ch}
+.metadata {font-size:14px;display:inline-block}
+.pair .supplement {grid-template-rows:auto 1fr}
+.pair .supplement>figure {grid-area:1 / 2 / span 2 / 3}
+.series .supplement {grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:auto 1fr}
+.series .instruction {grid-column:1}
+.series .supplement>figure {grid-row:1 / span 2}
+.series .supplement>figure:first-of-type {grid-column:2}
+.series .supplement>figure:last-of-type {grid-column:3}
+.folio,footer {display:none}
+.end {text-align:center;padding:6px 16px 38px;font-size:15px}
+#overview {display:none}
+.sheet {padding:24px;background:#f5f4f1}
+.sheet header {display:flex;align-items:center;border-bottom:2px solid var(--accent);justify-content:space-between;gap:8px;flex-wrap:wrap}
+.sheet header b {font-size:22px;letter-spacing:-.02em}
+.sheet header span {font-size:14px;color:var(--secondary)}
+.cards {display:grid;gap:17px 21px;grid-template-columns:repeat(2,minmax(0,1fr))}
+.card {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 3px;color:var(--ink);background:white;overflow:hidden;
+       border:1px solid var(--line);border-radius:6px}
+.card:hover {text-decoration:none;border-color:var(--accent);box-shadow:0 2px 7px #17284321}
+@media screen and (min-width:891px) {
+  .sheet:last-child:has(.card:nth-child(3):last-child){max-width:1000px;margin:auto}
+  .cards:has(.card:nth-child(3):last-child){grid-template-columns:100%}
+}
+.card .row {padding:10px 12px;display:flex;gap:10px;align-items:center;grid-column:1 / -1}
+.card img {width:100%;height:auto;display:block}
+.card .num {font-size:16px}
+.card .seed {margin-left:auto;font-size:13px}
+.card .changed {font-size:12px;padding:2px 6px;border-radius:4px}
+.sheet small {color:var(--secondary);display:block;margin-top:14px;font-size:14px}
+@media screen {
+  body.overview #overview {display:block}
+  article.filtered {display:none}
+  .filters {display:flex;flex-wrap:wrap;gap:8px;margin:0 0 20px;align-items:center}
+  .filters button,.filters a {font-weight:500;font-size:14px;font-family:inherit}
+  .filters a {margin-left:auto;padding:8px 2px}
+  .filters button {width:auto;background:white;border:1px solid #c6cdd7;border-radius:18px;padding:0 14px}
+  .filters button:hover,.filters button[aria-pressed="true"] {background:var(--accent);color:white}
+  body.overview .filters {margin:20px 0 0}
+  .overview .sheet {padding-top:14px}
+  .intro {padding-bottom:20px}
+  body.overview .intro,body.overview article {display:none}
+  body.overview .wrap {max-width:1410px}
+}
+@media screen and (max-width:1100px) {
+  .sheet {padding:21px 2px}
+  .card .row {padding:8px;gap:6px;flex-wrap:wrap;font-size:14px}
+  .card .seed {font-size:12px}
+}
+@media screen and (max-width:890px) {
+  .cards {grid-template-columns:100%}
+  .sheet header b {font-size:19px}
+  .sheet header span,.sheet small {font-size:13px}
+}
+dialog {padding:0;border:0;background:#161f2d;color:white;border-radius:11px;max-width:95vw;max-height:96vh}
+dialog::backdrop {background:#101722ed}
+dialog img {display:block;width:auto;max-width:94vw;max-height:72vh;margin:auto;object-fit:contain}
+dialog .bar {justify-content:space-between;padding:11px 16px;gap:14px}
+dialog .bar a,dialog .bar span {color:#ffb96a;font-size:14px}
+dialog .bar strong {font-size:16px}
+dialog p {max-width:640px;padding:12px 16px 18px;font-size:14px;line-height:1.6;color:#e3e8ec}
+dialog p:empty {display:none}
+dialog button {height:32px;width:34px}
+@media screen and (max-width:950px) {
+  .wrap {padding:0 15px}
+  .brand span {display:none}
+  article {padding:20px}
+  .title {gap:9px}
+  .main-pair,.supplement {column-gap:17px}
+  .id {flex-basis:100%;order:3}
+  .seed {margin-left:auto}
+  .num,h2 {font-size:22px}
+  .state {font-size:12px}
+}
+@media screen and (max-width:720px) {
+  .wrap {padding:0 10px}
+  nav .wrap {gap:9px;height:57px}
+  .brand b {display:none}
+  .actions {flex:1;gap:5px;min-width:0}
+  select {min-width:0;flex:1;width:0}
+  .intro {padding:23px 7px}
+  .intro p,.meta {font-size:14px}
+  article {padding:16px 13px;scroll-margin-top:64px;border-radius:10px;margin-bottom:19px}
+  header {margin-bottom:12px;padding-bottom:12px}
+  header p,.label {font-size:15px}
+  .num,h2 {font-size:20px}
+  .title {gap:7px}
+  .kind {order:2;font-size:12px}
+  .id {order:3;flex-basis:auto;margin-left:3px;font-size:12px}
+  .seed {font-size:12px}
+  .title::after {content:"";width:100%;order:1}
+  .main-pair,.supplement,.pair .supplement,.series .supplement {grid-template-columns:100%;gap:17px}
+  .pair .supplement>figure,.series .supplement>figure:first-of-type,.series .supplement>figure:last-of-type {grid-area:auto;order:-1}
+  .series .supplement {grid-template-rows:auto}
+  .wrists {gap:10px}
+  .instruction {padding:0 11px}
+  figcaption,.instruction p {font-size:14px}
+  .label {margin-bottom:7px}
+  dialog .bar strong {font-size:14px}
+}
+</style>
+<style media="print">
+@page {size:1400px 1488px;margin:0}
+* {-webkit-print-color-adjust:exact;print-color-adjust:exact}
+body {background:white}
+nav,.intro,.filters,.end,.metadata,dialog {display:none}
+.wrap {padding:0;max-width:none}
+article {border:none;padding:32px 46px;position:relative;break-after:page;
+         break-inside:avoid;border-radius:0;margin:0;height:1486px}
+article:last-of-type {break-after:auto}
+.folio,footer {display:flex;justify-content:space-between;font-size:17px;color:var(--secondary)}
+.folio {padding-bottom:12px;border-bottom:2px solid var(--accent);margin-bottom:14px}
+.folio b {color:var(--accent);letter-spacing:.12em}
+footer {position:absolute;left:46px;right:46px;bottom:24px;border-top:1px solid var(--line);padding-top:14px}
+header {border:0;padding-bottom:0;margin-bottom:13px}
+h2,.num {font-size:32px}
+header p {font-size:20px;margin-top:5px}
+.kind,.seed,.id,.state {font-size:17px}
+.main-pair,.supplement {gap:28px}
+.label,.wrists .label,.instruction .label {font-size:20px}
+figure img {border-radius:0}
+figcaption,.instruction p {font-size:19px;line-height:1.55;margin-top:8px}
+.supplement {margin-top:16px;padding-top:14px}
+.wrists {gap:16px}
+.instruction p {font-size:21px}
+.single .supplement {display:block}
+.single .supplement .wrists {gap:28px}
+.single .supplement .instruction {border:0;margin-top:10px;padding:0}
+.single .supplement .instruction .label {display:none}
+.single .supplement .instruction p {font-size:18px;max-width:100%}
+</style>
+</head>
+<body id="top">
+<nav aria-label="图册导航">
+  <div class="wrap">
+    <a class="brand" href="#top" aria-label="返回图册顶部">
+      <svg viewBox="0 0 28 28" fill="none" stroke="#ffb56c" stroke-width="2.3" aria-hidden="true">
+        <path d="M3 10V3h7m8 0h7v7m0 8v7h-7m-8 0H3v-7"/><circle cx="14" cy="14" r="5"/>
+      </svg>
+      <b>ACTIVE BENCH</b><span>视角图册</span>
+    </a>
+    <div class="actions">
+      <button id="summary" aria-controls="overview" aria-pressed="false">总览</button>
+      <button id="prev" title="上个任务 (←)" aria-label="上个任务">←</button>
+      <select aria-label="跳转到任务"><!--OPTIONS--><option value="" disabled hidden>跳转到任务</option></select>
+      <button id="next" title="下个任务 (→)" aria-label="下个任务">→</button>
+    </div>
+  </div>
+</nav>
+<main class="wrap">
+
+  <section class="intro">
+    <h1>初始观测与关键线索</h1>
+    <p>每个任务选一个评测种子。初始画面直接取自环境重置时的头部和双腕相机，线索图沿用头部相机的镜头参数自由取景。
+    橙色标签标明脚本改变过的物体状态。线索图仅供查看，不会传给模型，也不代表机械臂能到达这些机位。</p>
+    <div class="meta"><span>{{COUNT}} 个任务</span><span>{{SHOTS}} 张线索图</span><span>640 × 480 RGB</span><span>默认光照与曝光</span><span>ISO 100 · f/5 · 1/50 s</span><span>点图看原图</span></div>
+  </section>
+  <div class="filters" role="group" aria-label="按关键线索筛选"><!--FILTERS--><!--STUDIO--></div>
+  <section id="overview" aria-label="任务速览"></section>
+  <!--PAGES-->
+  <p class="end"><a href="#top">返回顶部 ↑</a></p>
+</main>
+<dialog aria-label="原图预览">
+  <div class="bar"><strong></strong><button aria-label="关闭预览">×</button></div>
+  <img alt=""><p></p>
+  <div class="bar"><button aria-label="上一张">←</button><span></span><a download>保存 PNG</a><button aria-label="下一张">→</button></div>
+</dialog>
+<script>
+const allArticles = Array.from(document.querySelectorAll('article'));
+let articles = allArticles;
+const select = document.querySelector('select');
+const prev = document.querySelector('#prev');
+const next = document.querySelector('#next');
+const modal = document.querySelector('dialog');
+const controls = modal.querySelectorAll('button');
+const summary = document.getElementById('summary');
+const overview = document.getElementById('overview');
+let selected = 0, photos = [], current = 0;
+function toggleOverview(visible) {
+  document.body.classList.toggle('overview',visible);
+  summary.setAttribute('aria-pressed',String(visible));
+  summary.textContent = visible ? '逐项' : '总览';
+  if (visible) {
+    select.value = '';
+    prev.disabled = next.disabled = true;
+    window.scrollTo(0,0);
+  } else update();
+}
+function buildOverview() {
+  overview.replaceChildren();
+  let cards;
+  for (const [index,article] of articles.entries()) {
+    if (index % 10 === 0) {
+      const sheet = document.createElement('div');
+      sheet.className = 'sheet';
+      const range = String(index+1).padStart(2,'0') + ' – ' + Math.min(articles.length,index+10);
+      sheet.innerHTML = '<header><b>Active Bench　/　视角速览　' + range +
+        '</b><span>每组左图为初始头部画面，右图为关键线索</span></header>' +
+        '<div class="cards"></div><small>默认光照与曝光　·　同一任务使用同一种子　·　线索图自由取景，橙色标签标明场景变化。</small>';
+      overview.append(sheet);
+      cards = sheet.querySelector('.cards');
+    }
+    const frames = article.querySelectorAll('.main-pair figure, .supplement > figure');
+    const cue = frames[Number(article.dataset.highlight)];
+    const card = document.createElement('a');
+    card.className = 'card';
+    card.href = '#' + article.id;
+    const row = document.createElement('div');
+    row.className = 'row';
+    const title = document.createElement('b');
+    title.textContent = article.querySelector('h2').textContent;
+    row.append(article.querySelector('.num').cloneNode(true),title);
+    const state = cue.querySelector('.changed');
+    if (state) {
+      const tag = document.createElement('span');
+      tag.className = 'changed';
+      tag.textContent = state.textContent.replace('展示状态 · ','');
+      row.append(tag);
+    }
+    row.append(article.querySelector('.seed').cloneNode(true));
+    card.append(row,frames[0].querySelector('img').cloneNode(),cue.querySelector('img').cloneNode());
+    card.onclick = event => {event.preventDefault();visit(index)};
+    cards.append(card);
+  }
+}
+buildOverview();
+const filters = document.querySelectorAll('.filters button');
+function filter(kind) {
+  for (const b of filters) b.setAttribute("aria-pressed",String(b.dataset.kind === kind));
+  for (const a of allArticles) a.classList.toggle('filtered',kind !== 'all' && a.dataset.kind !== kind);
+  articles = allArticles.filter(a=>!a.classList.contains('filtered'));
+  for (const option of select.options) {
+    option.hidden = !option.value || !articles.some(a=>a.id === option.value);
+    option.disabled = option.hidden;
+  }
+  selected = 0;
+  buildOverview();
+  history.replaceState(null,'',location.href.split('#')[0]);
+  window.scrollTo(0,0);
+  update();
+}
+for (const b of filters) b.onclick = () => filter(b.dataset.kind);
+summary.onclick = () => {
+  if (document.body.classList.contains('overview')) visit(selected);
+  else toggleOverview(true);
+};
+function update() {
+  if (document.body.classList.contains('overview')) return;
+  const limit = window.innerHeight * .28;
+  selected = Math.max(0, articles.filter(a => a.getBoundingClientRect().top <= limit).length - 1);
+  select.value = articles[selected].id;
+  prev.disabled = selected === 0;
+  next.disabled = selected === articles.length - 1;
+}
+function visit(index) {
+  const article = articles[index];
+  if (!article) return;
+  if (document.body.classList.contains('overview')) toggleOverview(false);
+  article.scrollIntoView({block:'start'});
+  history.replaceState(null,'','#' + article.id);
+  update();
+}
+function showPhoto(index) {
+  current = (index + photos.length) % photos.length;
+  const anchor = photos[current], figure = anchor.closest('figure');
+  const title = anchor.closest('article').querySelector('h2').textContent;
+  const caption = figure.querySelector('figcaption');
+  const img = modal.querySelector('img');
+  img.src = anchor.href;
+  img.alt = anchor.firstElementChild.alt;
+  modal.querySelector('strong').textContent = title + '　/　' + img.alt;
+  const state = figure.querySelector('.state');
+  modal.querySelector('p').textContent = (state ? state.textContent + '　' : '') + (caption ? caption.textContent : '');
+  modal.querySelector('span').textContent = (current+1) + ' / ' + photos.length;
+  const save = modal.querySelector('a');
+  save.href = anchor.href;
+  save.download = anchor.getAttribute('href').replace('/','_');
+  if (!modal.open) modal.showModal();
+}
+document.querySelectorAll('.photo').forEach(a => a.addEventListener('click',event=>{
+  if (event.metaKey || event.ctrlKey || event.shiftKey || !modal.showModal) return;
+  event.preventDefault();
+  const article = a.closest('article');
+  photos = Array.from(article.querySelectorAll('.main-pair .photo, .supplement > figure .photo'));
+  photos.push(...article.querySelectorAll('.wrists .photo'));
+  showPhoto(photos.indexOf(a));
+}));
+controls[0].onclick = () => modal.close();
+controls[1].onclick = () => showPhoto(current-1);
+controls[2].onclick = () => showPhoto(current+1);
+modal.addEventListener('click',e=>{if (e.target === modal) modal.close()});
+prev.onclick = () => visit(selected-1);
+next.onclick = () => visit(selected+1);
+select.onchange = () => visit(articles.findIndex(a=>a.id === select.value));
+document.addEventListener('keydown',e=>{
+  if (e.target === select || e.altKey || e.ctrlKey || e.metaKey || document.body.classList.contains('overview')) return;
+  const delta = {'ArrowLeft':-1,'ArrowRight':1}[e.key];
+  if (!delta) return;
+  e.preventDefault();
+  if (modal.open) showPhoto(current + delta);
+  else visit(selected + delta);
+});
+window.addEventListener('scroll',update,{passive:true});
+window.addEventListener('resize',update);
+window.addEventListener('load',update);
+update();
+</script>
+</body>
+</html>

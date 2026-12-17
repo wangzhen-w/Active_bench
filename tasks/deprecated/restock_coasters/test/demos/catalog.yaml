@@ -1,0 +1,6 @@
+restock_coasters:
+  seed: 6
+  note: 平视杯垫架上的绿线，补入两片杯垫，确认顶面与绿线齐平。
+  moments:
+    - ["level stripe",-9,"比较绿线"]
+    - ["over rack 1",-4,"放入第二片"]

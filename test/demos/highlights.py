@@ -7,41 +7,40 @@ import shutil
 import subprocess
 import tempfile
 
-from test.demos.catalog import CATALOG
 from test.demos.check import probe
 from test.demos.compat import validate
+from test.demos.gallery import complete_gallery
 
 FPS = 25
 LENGTH = 110
 # Keyframe index, offset from that keyframe in frames. The left panel shows
 # a continuous 4.4 s interval, the two panels on the right are stills.
 CLIPS = {
+    "connect_monitor_power": (2, -34),
+    "clear_printer_jam": (2, -67),
+    "recover_remote": (2, -82),
+    "serve_tea_tin": (1, -92),
+    "route_parcel": (2, -74),
+    "stamp_carton": (2, -29),
     "build_card_house": (1, -73),
     "insert_usb": (2, -88),
-    "catch_marble": (1, -37),
-    "serve_tea_tin": (1, -92),
     "mark_surface_defect": (1, -21),
     "fit_clevis_pin": (2, -90),
     "set_audio_mix": (1, -60),
     "reset_service_panel": (2, -60),
     "pack_spare_battery": (2, -86),
     "balance_scale": (2, -60),
-    "stamp_carton": (2, -29),
-    "replenish_socket_case": (2, -132),
-    "replace_air_filter": (2, 28),
-    "level_platform": (2, -29),
-    "quarantine_bottle": (2, -109),
-    "mount_spool": (2, -62),
     "shelve_tray": (2, -58),
-    "hang_mug": (2, -62),
-    "restock_coasters": (2, -33),
     "set_dosing_volume": (2, -72),
     "set_timer_dial": (2, -63),
-    "set_length_stop": (2, -68),
-    "route_parcel": (2, -74),
     "complete_domino_chain": (1, -88),
+    "serve_breakfast": (2, -90),
+    "fetch_spice_tin": (2, -70),
+    "aim_spotlight": (2, -9),
+    "rack_clean_plate": (2, -70),
+    "unplug_fan": (2, -64),
 }
-FOUR = {"catch_marble", "level_platform"}
+FOUR = {"serve_breakfast", "aim_spotlight", "unplug_fan"}
 PAPER, INK, SECONDARY = "0xf6f5f0", "0x192421", "0x526059"
 
 
@@ -49,7 +48,7 @@ def ffmpeg(*args, cwd):
     subprocess.run(["ffmpeg", "-nostdin", "-y", "-v", "error", "-xerror", *args], check=True, cwd=cwd)
 
 
-def excerpt(folder, dest, row, *, draft=False):
+def excerpt(folder, dest, row, *, count, draft=False):
     task = row["task"]
     moment, offset = CLIPS[task]
     start = row["moments"][moment]["frame"] + offset
@@ -68,7 +67,7 @@ def excerpt(folder, dest, row, *, draft=False):
     ]
     draw = [
         "drawbox=x=0:y=0:w=1600:h=7:t=fill:c=0xdedfd9",
-        f"drawbox=x=0:y=0:w={round(1600 * number / len(CATALOG))}:h=7:t=fill:c=0xe9ab3e",
+        f"drawbox=x=0:y=0:w={round(1600 * number / count)}:h=7:t=fill:c=0xe9ab3e",
         "drawbox=x=36:y=31:w=66:h=43:t=fill:c=" + INK,
         "drawbox=x=1083:y=34:w=2:h=827:t=fill:c=0xd6dad5",
     ]
@@ -86,7 +85,7 @@ def excerpt(folder, dest, row, *, draft=False):
     label("Active Bench    /    运动规划示范片段", 19, 36, 870, SECONDARY)
     label("同步四视角" if multiscreen else "主动相机", 19, "1060-tw", 870, SECONDARY)
     label("完整回合见视频目录", 19, 1108, 870, SECONDARY)
-    label(f"{number:02}  /  {len(CATALOG)}", 19, "1564-tw", 870, SECONDARY)
+    label(f"{number:02}  /  {count}", 19, "1564-tw", 870, SECONDARY)
 
     graph = ";".join(layers) + "," + ",".join(draw) + ",format=yuv420p[out]"
     output = f"{number:02}.mp4"
@@ -136,14 +135,12 @@ def excerpt(folder, dest, row, *, draft=False):
 
 
 def make(folder, font, scratch, *, webm=False):
-    rows = json.loads((folder / "results.json").read_text())["episodes"]
-    if [r["task"] for r in rows] != list(CATALOG) or set(CLIPS) != set(CATALOG):
-        raise ValueError("The sampler needs the complete catalogue")
+    rows = complete_gallery(folder)["episodes"]
     shutil.copyfile(font, scratch / "ui.ttf")
     clips = []
     for row in rows:
         print("Excerpt", row["task"], flush=True)
-        clips.append(excerpt(folder, scratch, row))
+        clips.append(excerpt(folder, scratch, row, count=len(rows)))
     (scratch / "cuts.txt").write_text("".join(f"file {c['movie']}\n" for c in clips))
     chapters = [";FFMETADATA1", "title=Active Bench · 主动感知任务速览"]
     for i, clip in enumerate(clips):

@@ -1,4 +1,4 @@
-instruction: Place one domino face up in the gap and release it so the dots match at both ends. Leave the board and the other tiles in place.
+instruction: Take one domino from a rack and lay it face up in the gap so the dots match at both ends. Leave everything else in place.
 max_steps: 1000
 # Four visible arrangements, each paired with all eight ordered answers.
 evaluation_seeds: [
@@ -9,11 +9,14 @@ evaluation_seeds: [
 ]
 
 objects:
-  Board: {asset: domino_board, position: [-0.197, 0, 0.76504], yaw: -90}
-  TileA: {asset: domino_tile, position: [-0.197, 0.318, 0.77304]}
-  TileB: {asset: domino_tile, position: [-0.197, 0.214, 0.77304]}
-  TileC: {asset: domino_tile, position: [-0.197, -0.214, 0.77304]}
-  TileD: {asset: domino_tile, position: [-0.197, -0.318, 0.77304]}
+  Board: {asset: domino_board, position: [-0.110, 0, 0.76504]}
+  LeftRack: {asset: domino_rack, position: [-0.080, 0.195, 0.76504], yaw: 45}
+  RightRack: {asset: domino_rack, position: [-0.080, -0.195, 0.76504], yaw: -45}
+  # Each pair rests on the 65 degree rail, facing the player.
+  TileA: {asset: domino_tile, position: [-0.114, 0.229, 0.81812], yaw: 45}
+  TileB: {asset: domino_tile, position: [-0.046, 0.161, 0.81812], yaw: 45}
+  TileC: {asset: domino_tile, position: [-0.046, -0.161, 0.81812], yaw: -45}
+  TileD: {asset: domino_tile, position: [-0.114, -0.229, 0.81812], yaw: -45}
 
 cue:
   kind: hidden

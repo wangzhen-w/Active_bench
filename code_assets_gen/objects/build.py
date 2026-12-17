@@ -1,15 +1,18 @@
-"""Rebuild every benchmark object from its parameterised source, without launching Kit."""
+"""Rebuild the active benchmark objects without launching Kit."""
 
-from . import (air_filter, balance_scale, card_house, clevis, coasters, dispatch, domino, dosing_gauge, inspection, level_platform,
-               marble_run, mini_pc, mug_rack, reset_service_panel, set_audio_mix, set_length_stop, set_timer_dial,
-               socket_case, spare_battery, tea_drawer, usb_drive)
+from . import (
+    balance_scale, breakfast, card_house, clevis, dispatch, domino, dosing_gauge, gallery, inspection,
+    label_printer, mini_pc, monitor, rack_clean_plate, recover_remote, reset_service_panel,
+    set_audio_mix, set_timer_dial, spare_battery, spice_wheel, tea_drawer, twin_supply, usb_drive,
+)
 
 
 def build():
-    for source in (mini_pc, usb_drive, domino, dispatch, balance_scale, set_length_stop, set_timer_dial,
-                   reset_service_panel, marble_run, socket_case, air_filter, clevis, coasters,
-                   dosing_gauge, level_platform, mug_rack, tea_drawer, set_audio_mix, spare_battery, inspection,
-                   card_house):
+    for source in (
+        balance_scale, breakfast, card_house, clevis, dispatch, domino, dosing_gauge, gallery, inspection,
+        label_printer, mini_pc, monitor, rack_clean_plate, recover_remote, reset_service_panel,
+        set_audio_mix, set_timer_dial, spare_battery, spice_wheel, tea_drawer, twin_supply, usb_drive,
+    ):
         source.build()
 
 

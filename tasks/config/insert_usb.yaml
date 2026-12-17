@@ -6,7 +6,8 @@ drive_y_offsets_mm: [-30, 0, 30]
 objects:
   MiniPC:
     asset: mini_pc
-    position: [-0.183, 0.130, 0.76504]
+    position: [-0.182, 0.183, 0.76504]
+    yaw: -120
   USBDrive:
     asset: usb_drive
     position: [-0.043, 0.365, 0.76986]

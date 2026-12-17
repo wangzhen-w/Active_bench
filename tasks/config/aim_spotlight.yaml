@@ -1,0 +1,19 @@
+instruction: Turn the yellow handle to center the spotlight on the sailboat picture. Let go and leave the lamp base and display in place.
+max_steps: 1000
+# Each hanging order occurs with each starting pan angle.
+evaluation_seeds: [0, 1, 2, 3, 4, 6, 8, 10, 13, 14, 21, 45]
+objects:
+  Gallery: {asset: gallery_spotlight, position: [-0.104, 0, 0.76504]}
+cue:
+  kind: hidden
+  description: Which of the three pictures on the elevated rail shows a sailboat, and where is the pool of light?
+  lamps: [rear_fill]
+success:
+  contact_n: 0.025
+  base_motion_mm: 6
+  base_rotation_deg: 2.5
+  display_motion_mm: 7
+  center_error_mm: 17
+  linear_mm_s: 2
+  angular_rad_s: 0.035
+  stable_s: 0.6

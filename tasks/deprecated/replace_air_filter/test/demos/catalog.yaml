@@ -1,0 +1,6 @@
+replace_air_filter:
+  seed: 4
+  note: 绕到侧面看气流方向，取出旧滤芯放入回收位，再按箭头装入新的滤芯。
+  moments:
+    - ["airflow arrow",-12,"查看气流箭头"]
+    - ["carry Spare",-20,"对齐新滤芯箭头"]

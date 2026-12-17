@@ -1,0 +1,6 @@
+replenish_socket_case:
+  seed: 6
+  note: 翻开盒盖，核对空位的规格和备件尺寸，补齐后合盖。
+  moments:
+    - ["empty socket",-12,"读出缺失规格"]
+    - ["L home",-12,"10 号套筒入位"]

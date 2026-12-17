@@ -8,10 +8,10 @@ import subprocess
 import numpy as np
 from PIL import Image
 
-from test.demos.catalog import CATALOG, moments
+from test.demos.catalog import moments
 from test.demos.check import check, check_trace
 from test.demos.compat import digest, validate
-from test.demos.gallery import lens_series
+from test.demos.gallery import complete_gallery, lens_series
 
 
 def panel_quality(head, four, n):
@@ -189,7 +189,7 @@ def viewing_guide(gallery, report):
         ("compilation", "四视角合辑", "collections/four.mp4"),
         ("compilation", "合辑字幕", "collections/tasks.srt"),
         ("overview", "关键帧图册", "overview.pdf"),
-        ("changes", "新旧画面对照", "changes/index.html"),
+        ("changes", "画面对照", "changes/index.html"),
         ("validation", "布局与判分", "validation/index.html"),
         ("rooms", "房间和日光", "rooms/index.html"),
         ("objects", "物体和贴图", "objects/index.html"),
@@ -242,11 +242,9 @@ def viewing_guide(gallery, report):
 
 
 def verify(folder):
-    gallery = json.loads((folder / "results.json").read_text())
+    gallery = complete_gallery(folder)
     entries = gallery["episodes"]
-    if gallery["tasks"] != len(CATALOG) or list(CATALOG) != [row["task"] for row in entries]:
-        raise ValueError("Rebuild the full index with test.demos.gallery")
-    evidence = [audit(folder, task, entry) for task, entry in zip(CATALOG, entries, strict=True)]
+    evidence = [audit(folder, entry["task"], entry) for entry in entries]
     frames = sum(v["frames"] for v in evidence)
     if frames != gallery["frames"]:
         raise ValueError("Frame total differs from the gallery")

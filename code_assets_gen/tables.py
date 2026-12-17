@@ -1,6 +1,6 @@
 """Build the framed workbenches in millimetres. The vintage pedestal table is a separate USD."""
 
-from math import atan2, degrees, hypot
+from math import atan2, cos, degrees, hypot, radians, sin
 
 from env.paths import ASSETS
 from code_assets_gen.objects.craft import lathe
@@ -61,15 +61,21 @@ def rectangular():
 
 
 def crescent():
+    """A 180 degree service counter and an independent central table for all three arms."""
     model = bench("annular", "warm_gray_metal",
-                  "Half-ring service bench with an open rear notch and an unobstructed knee space.")
-    # Revolve the edge profile to keep both lips chamfered. The inner void remains open in PhysX.
-    top = lathe([(168, 715), (1097, 715), (1100, 718), (1100, 762),
-                 (1097, 765), (168, 765), (165, 762), (165, 718)], 192)
-    top = (top ^ box(560, 0, 740, 1120, 2300, 60)).translate((-720, 0, 0))
-    model.part("tabletop", top, "table_finish", collision="none", tile_mm=1350)
-    centres = [(-600, -880), (145, -358), (145, 358), (-600, 880)]
-    supports(model, centres, [(0, 1), (1, 2), (2, 3)], round_legs=True)
+                  "Half ring R400–840 mm about the camera pedestal, with a separate robot island.")
+    # Keep the void open, including in PhysX. The bases at y = 0 and ±300
+    # sit on the island. No hidden floor connects it to the serving counter.
+    top = lathe([(403, 715), (837, 715), (840, 718), (840, 762),
+                 (837, 765), (403, 765), (400, 762), (400, 718)], 256)
+    top = (top ^ box(430, 0, 740, 860, 1700, 60)).translate((-450, 0, 0))
+    model.part("tabletop", top, "table_finish", collision="none", tile_mm=1150)
+    island = plate(-450, 0, 740, 272, 740, 50, 80, 3)
+    model.part("island", island, "table_finish", collision="convexHull", tile_mm=1150)
+    centres = [(-450+645*cos(radians(a)), 645*sin(radians(a))) for a in (-80, -27, 27, 80)]
+    centres.extend([(-525, -265), (-375, -265), (-375, 265), (-525, 265)])
+    supports(model, centres, [(0, 1), (1, 2), (2, 3), (4, 5), (5, 6), (6, 7), (7, 4)],
+             round_legs=True)
     model.save()
 
 

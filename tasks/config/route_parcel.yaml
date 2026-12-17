@@ -1,4 +1,7 @@
-instruction: Place the parcel upright in the sorting bin matching the letter on its address label. Release it and leave the sorter in place.
+instruction: >-
+  Match the letter on top of the parcel to the letter on the front face of a
+  sorting bin. Place the parcel upright in that bin and let go. Leave the sorter
+  in place.
 max_steps: 1200
 # Three addresses for each of the six possible bin orders.
 evaluation_seeds: [0, 2, 4, 5, 6, 8, 9, 10, 12, 14, 15, 18, 25, 26, 27, 28, 39, 47]
@@ -6,7 +9,7 @@ objects:
   Sorter: {asset: parcel_sorter, position: [-0.120, 0.026, 0.76504]}
   Parcel: {asset: addressed_parcel, position: [-0.175, 0.252, 0.76504]}
 cue:
-  kind: hidden
+  kind: viewpoint
   description: Which bin has the matching letter on the front of the sorting rack?
 success:
   contact_n: 0.015

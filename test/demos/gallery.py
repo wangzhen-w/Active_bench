@@ -10,8 +10,8 @@ import tempfile
 import numpy as np
 import yaml
 
-from tasks.registry import load_task
-from test.demos.catalog import CATALOG, moments
+from tasks.registry import CORE_TASKS, load_task
+from test.demos.catalog import CATALOG, moments, select_tasks
 from test.demos.check import check, final_view
 from test.demos.compat import digest
 
@@ -75,9 +75,10 @@ def lens_series(root, fps):
     }
 
 
-def collect(folder, partial):
+def collect(folder, partial, suite):
     views = yaml.safe_load((HERE.parent / "task_views.yaml").read_text())
-    for number, (task, plan) in enumerate(CATALOG.items(), 1):
+    for number, task in enumerate(select_tasks([suite]), 1):
+        plan = CATALOG[task]
         root = folder / "episodes" / task
         record = root / "result.json"
         movie = folder / (task + ".mp4")
@@ -105,6 +106,7 @@ def collect(folder, partial):
             number=number,
             task=task,
             title=views[task]["title"],
+            core=task in CORE_TASKS,
             goal=views[task]["goal"],
             note=plan["note"],
             instruction=data["instruction"],
@@ -133,8 +135,8 @@ def collect(folder, partial):
         )
 
 
-def build(folder, *, partial=False):
-    rows = list(collect(folder, partial))
+def build(folder, *, partial=False, suite="all"):
+    rows = list(collect(folder, partial, suite))
     if not rows:
         raise ValueError("No published demo pairs were found")
     materials = folder / "materials"
@@ -146,6 +148,7 @@ def build(folder, *, partial=False):
             if not path.is_file():
                 raise FileNotFoundError(path)
     payload = dict(
+        suite=suite,
         episodes=rows,
         materials=has_samples,
         fps=25,
@@ -176,11 +179,23 @@ def build(folder, *, partial=False):
     print(f"{len(rows)} episodes, {payload['frames']} frames per stream in {folder}")
 
 
+def complete_gallery(folder):
+    """Require the advertised suite in full, even if a partial gallery was written earlier."""
+    data = json.loads((folder / "results.json").read_text(encoding="utf-8"))
+    if data["suite"] not in ("all", "core"):
+        raise ValueError(f"Unknown demonstration suite {data['suite']!r}")
+    expected = select_tasks([data["suite"]])
+    if data["tasks"] != len(expected) or [row["task"] for row in data["episodes"]] != expected:
+        raise ValueError(f"Build the complete {data['suite']} index with test.demos.gallery")
+    return data
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("folder", type=Path)
+    parser.add_argument("--suite", choices=("all", "core"), default="all")
     parser.add_argument(
         "--partial", action="store_true", help="Index already-checked pairs during production"
     )
     args = parser.parse_args()
-    build(args.folder, partial=args.partial)
+    build(args.folder, partial=args.partial, suite=args.suite)

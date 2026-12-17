@@ -1,10 +1,13 @@
-"""An optical inspection jig and a separate rework marker. Dimensions in millimetres."""
+"""Bench inspection lamp, sample tray and rework marker. Dimensions in millimetres."""
 
 import numpy as np
 from PIL import Image
-from pxr import Sdf, UsdShade
+from pxr import Gf, Sdf, UsdLux, UsdShade
 
-from .craft import ABS, ESTIMATES, footpads, inlay, metal, rubber, slot_screws, text_solid
+from code_assets_gen.lighting import radiance
+from .craft import (
+    ABS, ALUMINIUM, ESTIMATES, STEEL, disk, footpads, inlay, metal, rubber, slot_screws, text_solid,
+)
 from .model import Model, box, plate, union
 
 CENTRES = (74, 0, -74)
@@ -108,9 +111,79 @@ def marker():
               "are approximated by a flat pad contact.", ESTIMATES], [ABS])
 
 
+def lamp():
+    """Cordless inspection lamp with a locked tilt joint. All dimensions in mm."""
+    m = Model("inspection_lamp", "Lamp")
+    rubber(m)
+    metal(m)
+    m.material("Ivory", (.77, .76, .69), .42, .02, 1050, (.46, .34))
+    m.material("Graphite", (.027, .045, .065), .54, .04, 1100, (.44, .31))
+    m.material("Diffuser", (.88, .91, .94), .37, 0, 1190)
+    m.material("Turquoise", (.01, .49, .43), .41, 0, 1100)
+    m.finish(["Ivory", "Graphite"], tile_mm=80, pattern="moulded")
+    m.finish(["Aluminium"], tile_mm=126, pattern="brushed")
+
+    footpads(m, 44, 54)
+    ballast = plate(0, 0, 5, 122, 142, 6, 23, 1)
+    cover = plate(0, 0, 13, 122, 142, 10, 23, 2)
+    m.part("Ballast", ballast, "Steel")
+    m.part("Base", cover, "Ivory")
+    m.convex_collider("Ballast", ballast, "Steel")
+    m.convex_collider("Base", cover, "Ivory")
+    button = disk(-26, 0, 18.8, 14, 1.6)
+    ring = disk(-26, 0, 19.6, 9, .4) - disk(-26, 0, 19.6, 7, .8)
+    glyph = ring - box(-18, 0, 19.6, 8, 5, 1) + box(-19, 0, 19.6, 9, 2, .4)
+    inlay(m, "Switch", button, "Graphite", "Power", glyph, "Turquoise")
+    m.convex_collider("Switch", button, "Graphite")
+    socket = plate(31, 0, 24, 36, 46, 12, 8, 2)
+    m.part("Socket", socket, "Graphite")
+    m.convex_collider("Socket", socket, "Graphite")
+
+    # The optical plane lies 2 mm in front of the diffuser. The emitter, head
+    # and stand share one rigid body, including when the lamp is bumped.
+    centre, pitch = (-83, 0, 286), 60
+
+    def tilted(shape):
+        return shape.rotate((0, pitch, 0)).translate(centre)
+
+    head = plate(0, 0, 14, 45, 198, 16, 11, 3)
+    rim = plate(0, 0, 4, 43, 196, 4, 9, 1)
+    lens = plate(0, 0, 4, 29, 170, 4, 3, .5)
+    m.part("Shade", tilted(head), "Ivory")
+    m.part("Bezel", tilted(rim - lens), "Graphite")
+    m.part("Diffuser", tilted(lens), "Diffuser")
+    m.convex_collider("Head", tilted(head + rim), "Ivory")
+    light = UsdLux.RectLight.Define(m.geometry, "/Lamp/Strip")
+    light.AddTranslateOp().Set(Gf.Vec3d(*centre) * .001)
+    light.AddRotateYOp().Set(pitch)
+    light.CreateWidthAttr(.024)
+    light.CreateHeightAttr(.166)
+    radiance(light, 17000, 5200)
+
+    # Hollow aluminium upright and a horizontal boom ending at the hinge pin.
+    hinge = disk(0, 0, 0, 12, 32).rotate((90, 0, 0)).translate((0, 0, 36))
+    neck = plate(0, 0, 29, 20, 22, 14, 4) - hinge
+    m.part("Neck", tilted(neck), "Graphite")
+    m.part("Pivot", tilted(hinge), "Graphite")
+    m.convex_collider("Pivot", tilted(neck + hinge), "Graphite")
+    x = centre[0] + 36*np.sin(np.deg2rad(pitch))
+    z = centre[2] + 36*np.cos(np.deg2rad(pitch))
+    boom = plate((x+39)/2, 0, z, 39-x, 24, 16, 5, 2) - tilted(hinge)
+    post = plate(31, 0, (z+22)/2, 16, 24, z-38, 5)
+    m.part("Boom", boom, "Aluminium")
+    m.part("Upright", post - plate(31, 0, (z+22)/2, 12, 20, z-36, 3), "Aluminium")
+    m.convex_collider("Boom", boom, "Aluminium")
+    m.convex_collider("Upright", post, "Aluminium")
+    m.export(["Weighted bench lamp, locked at the inspection angle. The cover represents "
+              "the battery and controls at bulk density. The light is a uniform area emitter "
+              "on the face of the strip. Its intensity is a rendering estimate.", ESTIMATES],
+             [ABS, ALUMINIUM, STEEL])
+
+
 def build():
     tray()
     marker()
+    lamp()
 
 
 if __name__ == "__main__":

@@ -4,7 +4,7 @@ import numpy as np
 
 from env.seed import sample_choice
 from tasks.core.base_task import local_frame, select_variant
-from tasks.core.transfer_task import TransferLimits, TransferTask, WorkstationConfig, arrange, tilt_deg
+from tasks.core.transfer_task import SelectionLimits, TransferTask, WorkstationConfig, arrange, tilt_deg
 
 
 def layout(seed):
@@ -13,14 +13,15 @@ def layout(seed):
 
 
 class InspectionConfig(WorkstationConfig):
-    assets = {"Tray": "inspection_tray", "Marker": "rework_marker"}
-    success: TransferLimits
+    assets = {"Tray": "inspection_tray", "Marker": "rework_marker", "Lamp": "inspection_lamp"}
+    success: SelectionLimits
 
 
 class MarkSurfaceDefect(TransferTask):
     Config = InspectionConfig
     station, item = "Tray", "Marker"
     station_mm = (168, 246, 29)
+    item_mm = (188, 198, 320)  # Bounding envelope of the lamp about its weighted base.
 
     def setup(self, stage, *, seed):
         super().setup(stage, seed=seed)

@@ -7,18 +7,21 @@
 在仓库根目录使用 `requirements.lock` 对应的 Python 3.11 环境。仿真需要本地机器人、相机、房间、材质、任务物体、NVIDIA GPU 和已完成许可确认的 Isaac Sim 5.1。`list` 与 `describe` 不启动 Kit。
 
 ```bash
+.venv/bin/python -m scripts.evaluate list core
 .venv/bin/python -m scripts.evaluate list
-.venv/bin/python -m scripts.evaluate describe replace_air_filter
+.venv/bin/python -m scripts.evaluate describe rack_clean_plate
 ```
+
+`core` 选取 14 种观察与操作方式有差异的任务，共 160 个布局。省略选择时 `list` 列出全部任务。`check` 和 `run` 均接受 `core`、`all` 或单个任务编号。分组依据见[任务目录](task_ideas.md)。
 
 `list` 每行依次给出任务编号、线索类别、模型指令和供评测者阅读的信息缺口。`describe` 校验配置和物体入口。若缺少任务物体，用 `bash scripts/usd_python.sh -m code_assets_gen.objects.build` 从源码重建。房间、基础材质、灯具与桌面的生成过程见[场景说明](scenes.md)。机器人、相机和 HDR 等原始文件仍需本地准备。
 
 ```bash
-.venv/bin/python -m scripts.evaluate check replace_air_filter --seeds 0
+.venv/bin/python -m scripts.evaluate check rack_clean_plate --seeds 0
 .venv/bin/python -m scripts.evaluate check all
 ```
 
-`check` 在 Isaac 中按布局执行重置、三路相机采集、动作保持和观测空间检查。每个布局输出一行 JSON，包含任务、种子、指令、图像字段和形状、动作形状与可选的像素诊断。默认固定场景 24 项共 244 个布局，三种配对背景共 732 个回合。该命令不运行模型，也没有完成率含义。
+`check` 在 Isaac 中按布局执行重置、三路相机采集、动作保持和观测空间检查。每个布局输出一行 JSON，包含任务、种子、指令、图像字段和形状、动作形状与可选的像素诊断。在固定场景下，完整集 23 项共 258 个布局，核心集 14 项共 160 个布局。使用三种配对背景时分别有 774 和 480 个回合。该命令不运行模型，也没有完成率含义。
 
 正常环境可用 `--renderer-gpu` 指定 Vulkan 物理设备。若本机容器的 NVIDIA Vulkan 清单为空，可将上面仿真命令开头的 `.venv/bin/python` 换成 `GPU=6 bash test/headless.sh`，按实际空闲设备选择编号，启动器会设置匹配的渲染设备。`list`、`describe` 和 `compare` 直接使用 Python。
 
@@ -50,7 +53,7 @@ class Policy:
 
 **策略决定完成时，在一次 `act(obs)` 调用中返回 `None`。** 这会立即对已经观察到的最后一帧结算，不增加物理步。需要释放、回弹或稳定的任务，策略应在提交前让环境走完相应时间。动作块是连续的目标字典，不在块内插入 `None`。没有提交信号的适配器可以一直输出动作到时限，最后一帧决定成绩。
 
-中途达到正确状态不会触发成功终止或泄露奖励。例如逐片叠杯垫再继续加，提交时多放一片仍会失败。不可恢复的错误可以提前结束。这样避免用“是否提前停下”探测隐藏答案。以前依赖自动成功停机的适配器要改为自行提交，或在结束动作后保持最终状态。不同终止协议的成绩不宜合并。
+中途达到正确状态不会触发成功终止或泄露奖励。例如旋钮经过正确刻度但没有停下，提交时读数超差仍会失败。不可恢复的错误可以提前结束。这样避免用“是否提前停下”探测隐藏答案。以前依赖自动成功停机的适配器要改为自行提交，或在结束动作后保持最终状态。不同终止协议的成绩不宜合并。
 
 ### 模型能看到什么
 
@@ -76,17 +79,17 @@ class Policy:
 
 | 协议 | 回合安排 | 一次完整评测 |
 | --- | --- | ---: |
-| `--scene-mode clean`，默认 | 固定车间，逐项执行全部布局 | 244 回合 |
-| `--scene-mode random` | 各布局分别配对场景种子 1、24、49 | 732 回合 |
-| `--scene-mode random --scene-seeds 7 22` | 各布局分别配对自定义的两个背景 | 488 回合 |
+| `--scene-mode clean`，默认 | 固定车间，逐项执行全部布局 | 258 回合 |
+| `--scene-mode random` | 各布局分别配对场景种子 1、24、49 | 774 回合 |
+| `--scene-mode random --scene-seeds 7 22` | 各布局分别配对自定义的两个背景 | 516 回合 |
 
-布局种子选择答案、初始摆位和机构变体。默认固定在白橡木矩形桌。开启随机模式后，场景种子选择房间、表面和灯光，见[场景对照表](scenes.md)。反光任务限定灯具范围。完整扫描对每项任务单独洗牌，`--order-seed` 默认 0。指定 `--seeds` 后保留显式布局顺序，各背景依次执行该列表。主动和固定组建议使用相同的运行命令，只改变相机权限与输出路径。
+布局种子选择答案、初始摆位和机构变体。固定车间采用白橡木饰面。早餐和风扇任务使用半环桌，其余使用矩形桌。开启随机模式后，场景种子选择房间、表面和灯光，见[场景对照表](scenes.md)。任务可限定灯具和桌型，随机场景也保留这些限制。完整扫描对每项任务单独洗牌，`--order-seed` 默认 0。指定 `--seeds` 后保留显式布局顺序，各背景依次执行该列表。主动和固定组建议使用相同的运行命令，只改变相机权限与输出路径。
 
 `TaskEnv("insert_usb", scene_mode="random")` 支持 `reset(seed=0, options={"scene_seed": 24})`。手动调试未传 `scene_seed` 时，随机场景会沿用任务种子的整数值并使用独立采样流。小布局集会出现偶然相关，正式批次使用上表的交叉组合。`clean` 不接受场景种子。
 
 ## 运行和续跑
 
-将 `/path/to/adapter` 替换成适配器所在目录。调试阶段可以使用 `--seeds 0 2` 覆盖默认种子。指定 `all` 时，这个覆盖作用于所有任务，正式评测通常直接使用每项自己的 `evaluation_seeds`。
+将 `/path/to/adapter` 替换成适配器所在目录。调试阶段可以使用 `--seeds 0 2` 覆盖默认种子。指定 `all` 或 `core` 时，这个覆盖作用于所有任务，正式评测通常直接使用每项自己的 `evaluation_seeds`。
 
 ```bash
 export PYTHONPATH="/path/to/adapter:${PYTHONPATH:-}"
@@ -149,7 +152,7 @@ with application(renderer_gpu=6):
 
 ### 可选的网格诊断
 
-默认不挂载实例分割器，`visibility` 为空字典，`summary.head_visibility_rate` 为 `null`。仅 `insert_usb` 和 `complete_domino_chain` 配置了旧版网格路径。可在这两个单任务的 `check` 或 `run` 命令中显式加 `--measure-visibility`。其他任务和整套运行不支持这个开关。
+默认不挂载实例分割器，`visibility` 为空字典，`summary.head_visibility_rate` 为 `null`。单独运行 `insert_usb`、`complete_domino_chain`、`stamp_carton`、`clear_printer_jam` 或 `rack_clean_plate` 时，可在 `check` 或 `run` 命令中加 `--measure-visibility`。这五项分别配置了插口、骨牌两端、橙色拉环、黄色底纸和沥水架内两只盘沿的网格路径。其余任务及 `core`、`all` 不支持这个开关。
 
 启用时为每路相机记录初始像素数、最大像素数和首次达到阈值的步数。多处独立线索设置 `cue.require_all` 后，`by_path` 分别保存每处线索，首次达标步数取各处首次达标的最晚一步。允许分帧观察。覆盖率只描述渲染像素，无法证明模型读懂了线索。动作块中间的渲染帧也可能从未传入模型。
 
@@ -159,7 +162,7 @@ with application(renderer_gpu=6):
 
 ### 补齐骨牌链任务
 
-[牌座](../tasks/definitions/complete_domino_chain.py)与备选牌横向排成一行，两个遮檐的开口分别朝左、朝右，外侧三点与六点保持不变。四张候选牌为 1–2、1–5、4–2、4–5。任一端的点数都匹配两张牌。四组可见排布各自覆盖八种有序答案。可用 `--seeds 0 516 3377` 检查同一摆位下的选牌与转向。
+[牌座](../tasks/definitions/complete_domino_chain.py)沿前后方向摆放，两个遮檐的开口都朝向机器人。四张备选牌斜立在两座牌架上，点数为 1–2、1–5、4–2、4–5。任一端的点数都匹配两张牌。四组可见排布各自覆盖八种有序答案。可用 `--seeds 0 516 3377` 检查同一摆位下的选牌与转向。
 
 单次预算 1000 步，即 40 s。夹起后抬升超过 20 mm。整张牌的外接盒投影落在 86 × 46 mm 框内，中心高度误差不超过 0.6 mm，朝向误差不超过 4°。松开后朝上支撑至少 0.20 N，牌和牌座低速稳定至少 0.5 s。移动牌座超过 6 mm 或其他牌超过 10 mm 会提前失败。`metrics.ends` 按机械臂所见的从左到右顺序记录答案，`slot` 标记目标牌的初始位置。
 
@@ -176,7 +179,6 @@ bash scripts/usd_python.sh -m test.check_scene_catalog
 .venv/bin/python -m test.check_surface_physics
 .venv/bin/python -m test.check_dispatch_physics
 .venv/bin/python -m test.check_instrument_physics
-.venv/bin/python -m test.check_marble_and_sockets
 .venv/bin/python -m test.check_household_physics
 .venv/bin/python -m test.check_audio_mix
 .venv/bin/python -m test.check_spare_battery
@@ -184,7 +186,9 @@ bash scripts/usd_python.sh -m test.check_scene_catalog
 .venv/bin/python -m test.check_random_episodes
 ```
 
-`check_random_episodes` 比较四个反光任务在多个背景下的单步相机动作和提交结果，检查固定与可动组的配对。`check_episode_results` 单独抽取每项首个布局，在测试进程中把时限缩短为两帧并保持当前关节目标，检查动作块中断、超时、结果写入与恢复。它使用临时目录，不修改正式任务时限。
+`check_random_episodes` 对所有指定了工作台或灯具的任务，分别取第一个登记布局和三组参考场景。当前覆盖两项半环桌任务、四项反光任务和帆船画照明，共 21 对。检查场景约束、单步相机动作、显式提交，以及固定与可动组按布局和场景配对的结果。
+
+`check_episode_results` 单独抽取每项首个布局，在测试进程中把时限缩短为两帧并保持当前关节目标，检查动作块中断、超时、结果写入与恢复。它使用临时目录，不修改正式任务时限。
 
 夹具允许隔离关节和接触面。例如 USB 轴向试验固定机箱以测量插拔，正式任务中的机箱和 U 盘均为受重力的自由刚体。夹具通过代表机械可行性，不能当作真实机械臂完成全程或模型成功的证据。
 
@@ -205,4 +209,4 @@ bash scripts/usd_python.sh -m test.check_scene_catalog
 
 打开输出目录里的 `index.html`，点“总览”或用左右方向键切换任务。每个任务目录的 `cam_head.png`、`cam_left_wrist.png`、`cam_right_wrist.png` 是 `reset` 的三路原始 RGB。画面为 640 × 480，使用默认房间、桌面和灯光，固定曝光 ISO 100、f/5、0.02 s，采样率 25 Hz。详细参数见[相机配置](../env_cfg/camera/default.yaml)和[渲染配置](../env_cfg/sim/default.yaml)。
 
-[展示脚本](../test/render_task_views.py)保存初始观测后才在临时图层改变头部相机位姿。线索图保留相同内参。取茶、补套筒、接滚珠和配平天平有脚本设置的展示状态，分别涉及开抽屉、开盖、放闸和移动游码。其余任务只换视角。相机位置用于看清细节，未测试机械臂到达这些位置的能力。`views.json` 中的位姿使用 USD 相机坐标（右为 +X、上为 +Y、前为 −Z），单位为米。线索图、位姿、说明与展示状态都不传给策略。
+[展示脚本](../test/render_task_views.py)保存初始观测后才在临时图层改变头部相机位姿。线索图保留相同内参。取茶、清理卡纸、配平天平有脚本设置的展示状态，分别涉及开抽屉、掀打印机盖、移动游码。自由机位和摆拍状态仅说明线索位置。实际相机臂轨迹与抓取过程见[专家演示](demonstrations.md)。

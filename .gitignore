@@ -4,9 +4,11 @@
 !/assets/camera/
 /assets/camera/*
 !/assets/camera/bracket_sources.yaml
+# The dataset mirrors the archived asset directories alongside the live library.
+/tasks/deprecated/*/assets/
 
-# Keep the demo runner, offline review tools and interface tests portable.
-# Machine-specific checks, experiments and generated media remain local.
+# Share the demo runner, review tools and regression checks.
+# Local experiments and generated media stay out of the repository.
 /test/*
 !/test/demos/
 !/test/headless.sh
@@ -20,8 +22,13 @@
 !/test/render_material_samples.py
 !/test/render_scene_views.py
 !/test/render_task_views.py
-!/test/test_demos.py
-!/test/test_evaluation.py
+!/test/build_studio.py
+!/test/build_task_gallery.py
+!/test/studio.html
+!/test/task_gallery.html
+!/test/fixtures.py
+!/test/check_*.py
+!/test/test_*.py
 
 # Python environment and caches
 .venv/

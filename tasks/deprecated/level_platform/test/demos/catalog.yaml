@@ -1,0 +1,6 @@
+level_platform:
+  seed: 13
+  note: 从台板侧面查看支座，再比较三个垫块的厚度。抬起铰接面板放入合适的垫块。
+  moments:
+    - ["check seat",-11,"检查支座"]
+    - ["approach gap",0,"送入 36 mm 垫块"]

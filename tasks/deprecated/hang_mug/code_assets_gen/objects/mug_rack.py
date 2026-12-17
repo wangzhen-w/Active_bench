@@ -71,9 +71,9 @@ def rack():
     for name, piece, material in [
         ("Plinth", plate(0, 0, 9, 260, 156, 14, 11, 1.6), "Beech"),
         ("Back", plate(0, 60, 127, 250, 12, 222, 4, 1), "Beech"),
-        ("Shelf", plate(0, 2, 244, 260, 148, 12, 7, 1.2), "Beech"),
+        ("Shelf", plate(0, 31, 244, 260, 90, 12, 7, 1.2), "Beech"),
         ("Rail", plate(0, 51, 112, 229, 6, 32, 2, .7), "Enamel"),
-        ("Lip", plate(0, -69, 254, 252, 6, 8, 2, .8), "Enamel"),
+        ("Lip", plate(0, -11, 254, 252, 6, 8, 2, .8), "Enamel"),
     ]:
         m.part(name, piece, material)
         m.convex_collider(name, piece, material)
@@ -106,7 +106,7 @@ def rack():
     for name, pos in zip(("left", "middle", "right"), slots):
         a, b = sorted(set(slots) - {pos})
         variants[name] = {"Peg": (pos, 48, 112), "PlugA": (a, 48, 112), "PlugB": (b, 48, 112)}
-    m.export([ESTIMATES, "Beech tea shelf with one usable steel peg below a raised canopy, two closed mounting bosses.",
+    m.export([ESTIMATES, "Beech tea shelf with one usable steel peg below a 90 mm deep shelf, two closed mounting bosses.",
               "A rounded 18 x 21 mm beech peg surrounds a 7 mm steel core. The end stop is 19 x 23 mm.",
               "The front is local -Y. All members are bonded."],
              [BEECH, STEEL], variants, variant_set="Hook")

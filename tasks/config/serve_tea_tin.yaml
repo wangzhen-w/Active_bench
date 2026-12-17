@@ -1,4 +1,7 @@
-instruction: Take the MINT tea tin from the drawer, set it upright on the saucer and close the drawer. Leave the other tins in their bays and let go.
+instruction: >-
+  Serve the mint tea. Each nameplate on the drawer front identifies the plain
+  tin directly behind it. Take the tin from the MINT bay and set it upright on
+  the saucer. Close the drawer, leave the other tins in their bays and let go.
 max_steps: 2000
 evaluation_seeds: [0, 1, 2, 3, 4, 5, 6, 14, 15, 16, 35, 40]
 objects:
@@ -8,8 +11,8 @@ objects:
   TinC: {asset: tea_tin, position: [-0.045, -0.128, 0.78908], yaw: -90}
   Saucer: {asset: tea_saucer, position: [-0.150, -0.271, 0.76504], yaw: -90}
 cue:
-  kind: hidden
-  description: Which tin has the MINT label behind the drawer front, after the cans move out from under the cover?
+  kind: viewpoint
+  description: Which bay does the MINT nameplate on the drawer front identify? The tins have no names.
 success:
   opened_mm: 97
   closed_mm: 3

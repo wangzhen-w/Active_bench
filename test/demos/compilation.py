@@ -6,9 +6,9 @@ from pathlib import Path
 import subprocess
 import tempfile
 
-from test.demos.catalog import CATALOG
 from test.demos.check import probe
 from test.demos.compat import digest
+from test.demos.gallery import complete_gallery
 
 
 def timecode(ms):
@@ -161,8 +161,6 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("folder", type=Path)
     root = parser.parse_args().folder.resolve()
-    films = json.loads((root / "results.json").read_text())["episodes"]
-    if [f["task"] for f in films] != list(CATALOG):
-        raise ValueError("Build the complete gallery before joining episodes")
+    films = complete_gallery(root)["episodes"]
     with tempfile.TemporaryDirectory(dir=root) as temp:
         make(root, films, Path(temp))

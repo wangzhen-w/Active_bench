@@ -3,7 +3,7 @@
 import random
 
 # Cross the workshop, lab and pantry with every layout. Skies and surface
-# finishes may vary while the rectangular tabletop stays the same.
+# finishes may vary while each task retains its required table.
 REFERENCE_SCENES = (1, 24, 49)
 
 

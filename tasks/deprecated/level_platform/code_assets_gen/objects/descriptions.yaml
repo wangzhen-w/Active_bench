@@ -1,0 +1,8 @@
+spacer_16: A rectangular 16 mm spacer block with a printed height mark.
+spacer_26: A rectangular 26 mm spacer block with a printed height mark.
+spacer_36: A rectangular 36 mm spacer block with a printed height mark.
+tilting_bench: A small hinged worktop with a support seat beneath its free end.
+tilting_bench/Frame16: A metal base with a hinge and a raised spacer seat.
+tilting_bench/Frame26: A metal base with a hinge and a raised spacer seat.
+tilting_bench/Frame36: A metal base with a hinge and a raised spacer seat.
+tilting_bench/Leaf: A pivoting wooden work surface with an edge grip.

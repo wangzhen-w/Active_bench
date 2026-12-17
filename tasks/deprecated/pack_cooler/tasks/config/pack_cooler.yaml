@@ -1,0 +1,26 @@
+instruction: Stand the blue ice pack on the bottom of the picnic cooler with its white cap facing up. Keep it below the rim so the lid will fit. Release it without moving the cooler, lunch box, drinks or red snack packet.
+max_steps: 1250
+# Both snack positions for each independent lunch arrangement and ice pack starting side.
+evaluation_seeds: [0, 2, 1, 8, 3, 5, 6, 4]
+objects:
+  Cooler:  {asset: picnic_cooler, position: [0.025, 0, 0.76504], yaw: 45}
+  IcePack: {asset: picnic_ice,    position: [-0.203, 0, 0.76504]}
+  # Each piece of food rests on the cooler floor. Its centre is mirrored across X at setup.
+  Bento:   {asset: picnic_bento,  position: [0.026414, 0.021213, 0.77908], yaw: 45}
+  SodaA:   {asset: picnic_drink,  position: [0.050456, -0.050912, 0.77908], yaw: 15}
+  SodaB:   {asset: picnic_drink,  position: [0.098539, -0.002828, 0.77908], yaw: 132}
+  Snack:   {asset: picnic_bar,    position: [-0.020962, 0.058690, 0.77908], yaw: 45}
+cue:
+  kind: hidden
+  description: Which space between the food and the cooler walls is clear all the way to the bottom?
+success:
+  contact_n: 0.02
+  support_n: 0.75
+  lift_mm: 65
+  height_mm: 1.5
+  tilt_deg: 4
+  station_motion_mm: 8
+  other_motion_mm: 8
+  linear_mm_s: 3
+  angular_rad_s: 0.08
+  stable_s: 0.5

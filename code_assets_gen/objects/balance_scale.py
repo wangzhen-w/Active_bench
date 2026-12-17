@@ -1,6 +1,7 @@
 """Single beam comparator, sealed charge and captive brass poise. Dimensions in mm."""
 
 from itertools import product
+from math import cos, radians, sin
 
 from manifold3d import CrossSection
 from pxr import Gf, Sdf, UsdLux, UsdPhysics
@@ -13,6 +14,35 @@ FOLDER = "beam_balance"
 PIVOT = 113
 REFERENCE = ["https://us.ohaus.com/en-us/dial-o-gramandcent-o-gram300series"]
 LOADS = (18, 57, 96)
+TILT = 35
+# Incline only the indicator window. The balance itself stays level.
+INDEX_Y, INDEX_Z = -26, 89
+
+
+def window(body):
+    return body.rotate((-TILT, 0, 0)).translate((0, INDEX_Y, INDEX_Z))
+
+
+def indicator(m):
+    def mount(name, shape, material):
+        m.part(name, shape, material)
+        m.convex_collider(name, shape, material)
+
+    # The upright is cut flush with the lower edge of the tilted housing.
+    support = plate(161, -47, 54, 29, 16, 80, 3, .35)
+    mount("IndexSupport", support ^ window(box(161, 0, -83, 52, 100, 120)), "Indigo")
+    mount("Sill", window(plate(152, -14.5, -21, 62, 35, 4, 1.6, .35)), "Charcoal")
+    # Leave the back of the near side open for the swinging needle arm.
+    mount("Hood", window(plate(152, -20, 21, 62, 24, 4, 1.6, .35)), "Charcoal")
+    mount("Back", window(box(159, -2.5, 21, 42, 11, 4)), "Charcoal")
+    for name, x in (("Near", 122.5), ("Far", 181.5)):
+        mount(name + "Cheek", window(plate(x, -14.5, 0, 3, 35, 38, .7)), "Charcoal")
+    mount("Index", window(box(159, 1.5, 0, 42, 3, 38)), "Ivory")
+    m.part("Neutral", window(box(159, -.05, 0, 42, .1, 4)), "Green")
+    ticks = [box(172, -.05, z, 10 if z % 10 == 0 else 6, .1, .8)
+             for z in (-15, -10, -5, 5, 10, 15)]
+    m.part("Ticks", window(union(ticks)), "Ink")
+    m.part("Zero", window(front(label("0", 3.2), 175, -.1, 0)), "Ink")
 
 
 def frame():
@@ -31,19 +61,7 @@ def frame():
         m.part(f"Journal{i}", bushing-pin_hole, "Brass")
         m.convex_collider(f"Journal{i}", bushing, "Brass")
 
-    # The index and the moving needle are 7 mm apart in depth.
-    prism(m, "IndexSupport", (161, -28, 43.5), (29, 18, 59), "Indigo", 3, .35)
-    # The needle root swings left when the pivot reaches the +3.5 degree stop.
-    for name, z in (("Sill", 75), ("Hood", 117)):
-        prism(m, name, (152, -32.5, z), (62, 43, 4), "Charcoal", 1.6, .35)
-    for name, x in (("Near", 122.5), ("Far", 181.5)):
-        prism(m, name + "Cheek", (x, -32.5, 96), (3, 43, 38), "Charcoal", .7)
-    prism(m, "Index", (159, -18.5, 96), (42, 3, 38), "Ivory")
-    m.part("Neutral", box(159, -20.05, 96, 42, .1, 4), "Green")
-    ticks = [box(172, -20.05, z, 10 if z % 10 == 6 else 6, .1, .8)
-             for z in (81, 86, 91, 101, 106, 111)]
-    m.part("Ticks", union(ticks), "Ink")
-    m.part("Zero", front(label("0", 3.2), 175, -20.1, 96), "Ink")
+    indicator(m)
     smooth_turns(m, "Journal0", "Journal1", "Upright0", "Upright1", "Deck")
     m.export(NOTES + ["Free-standing base. Twin oil-impregnated bearings are idealised by one revolute joint."],
              REFERENCE + STOCK)
@@ -73,9 +91,9 @@ def beam():
         m.part("RailMarks" + ("A" if side < 0 else "B"),
                union(box(x, side*7.04, -17, .7, .08, 7 if x % 10 == 0 else 4)
                      for x in range(25, 111, 5)), "Ink")
-    prism(m, "NeedleArm", (130, -16.5, -17), (6, 19, 4), "Alloy", .7)
+    prism(m, "NeedleArm", (130, -21, -17), (4.07, 28, 4), "Alloy", .7)
     point = CrossSection([[(127, -18.5), (157, -18.5), (165, -17), (157, -15.5), (127, -15.5)]])
-    needle = front(point.extrude(2), 0, -26, 0)
+    needle = front(point.extrude(2), 0, -35, 0)
     m.part("Needle", needle, "Red")
     m.convex_collider("Needle", needle, "Red")
     smooth_turns(m, "Axle", "Hub", "Cup", "Cap")
@@ -126,8 +144,11 @@ def build():
     # A 50 x 4 mm indicator light under the hood lights the dial obliquely.
     # It is fixed to the frame, independent of pointer position, load or camera.
     led = UsdLux.RectLight.Define(assy.stage, base.GetPath().AppendChild("IndexLight"))
-    led.AddTranslateOp().Set((.152, -.044, .1125))
-    led.AddRotateXOp().Set(41.)
+    a = radians(TILT)
+    y = INDEX_Y - 24*cos(a) + 16.5*sin(a)
+    z = INDEX_Z + 24*sin(a) + 16.5*cos(a)
+    led.AddTranslateOp().Set((.152, y/1000, z/1000))
+    led.AddRotateXOp().Set(41. - TILT)
     led.CreateWidthAttr(.05)
     led.CreateHeightAttr(.004)
     led.CreateNormalizeAttr(False)
@@ -155,6 +176,7 @@ def build():
     assy.bearing("Guide", arm, slider, "X", (28, 0, -17), (-2, 77), damping=2400, max_force=1.35)
     assy.save([
         "Fixed indicator light on the underside of the hood. The housing mass includes the strip.",
+        "The 35 degree readout faces a standing operator. At balance, the pointer tip projects into the green band.",
         "Single-beam comparator with an opaque sample cup, interchangeable masses and captive poise.",
         "Magnetic-damping principle and moving pointer inspired by mechanical balances, not a product replica.",
         "Pivot flexure 0.13 N m/rad and damping 0.039 N m s/rad, hard stops at ±3.5 degrees.",

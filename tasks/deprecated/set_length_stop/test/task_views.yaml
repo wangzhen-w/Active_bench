@@ -1,0 +1,14 @@
+set_length_stop:
+  title: 设置 100 mm 定长挡块
+  seed: 5
+  goal: 把游标设到 100 mm，再把方铝管放进白线之间，一端贴紧挡块。
+  initial: 俯视可以找到挡块和方铝管，刻尺在导轨的侧面。
+  shots:
+    - anchor: Gauge/Frame
+      target: [-61, -19, 42]
+      offset: [0, -117, 0]
+      caption: 对正红色游标，读出当前刻度，再找到尺上的 100 mm 位置。
+    - anchor: Gauge/Frame
+      target: [-56, 22, 63]
+      offset: [9, 91, 87]
+      caption: 从料床一侧查看挡块端面和白色导向线，确认方铝管的落座位置。

@@ -15,15 +15,31 @@ def observer_pose(name):
     at = np.array([-0.138, 0.031, 0.875])
     if name in (
         "shelve_tray",
-        "replace_air_filter",
         "route_parcel",
-        "replenish_socket_case",
-        "restock_coasters",
         "stamp_carton",
     ):
         eye[1], at[1] = 0.295, -0.005
-    if name in ("level_platform", "catch_marble"):
-        eye[1] = -0.13
+    if name == "recover_remote":
+        eye = np.array([-0.42, 0.75, 1.26])
+    if name == "clear_printer_jam":
+        eye = np.array([-0.35, -0.71, 1.39])
+    if name == "connect_monitor_power":
+        # View the cable side in profile. From the opposite corner the
+        # camera arm passes directly between the observer and the socket.
+        eye = np.array([-0.135, 0.92, 1.35])
+        at = np.array([-0.145, 0.063, 0.982])
+    if name in ("serve_breakfast", "unplug_fan"):
+        eye = np.array([-1.68, -.44, 2.06])
+        at = np.array([-.17, .0, .995])
+    if name == "fetch_spice_tin":
+        eye = np.array([-.91, -.91, 1.36])
+        at = np.array([-.06, .065, 1.07])
+    if name == "aim_spotlight":
+        eye = np.array([-.74, -.68, 1.58])
+        at = np.array([-.02, .0, 1.06])
+    if name == "rack_clean_plate":
+        eye = np.array([.45, .87, 1.72])
+        at = np.array([-.11, .20, .99])
     z = eye - at
     z /= np.linalg.norm(z)
     x = np.cross([0.0, 0.0, 1.0], z)

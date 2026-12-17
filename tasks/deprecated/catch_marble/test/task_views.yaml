@@ -1,0 +1,15 @@
+catch_marble:
+  title: 滑杯接滚珠
+  seed: 6
+  goal: 拉橙色把手放闸，再滑动蓝色把手，用杯子接住滚珠，全程不碰球。
+  initial: 顶板标出三个可能的出口。放闸前，滚珠还没有通过分岔口。
+  shots:
+    - anchor: Run
+      target: [-18, 0, 127]
+      offset: [-151, 0, 131]
+      event: gate
+      caption: 放闸后让滚珠靠重力滚动，经过观察窗时暂停，判断它会从哪个通道滚出。
+    - anchor: Run
+      target: [-18, -50, 127]
+      offset: [-101, 0, 87]
+      caption: 在同一瞬间靠近斜窗，沿着百叶之间的缝隙看黄色滚珠和下方的轨道。

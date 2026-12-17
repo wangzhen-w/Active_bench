@@ -1,0 +1,6 @@
+mount_spool:
+  seed: 0
+  note: 从轮缘侧面核对绕线方向，再把匹配的卷筒套到支轴上。
+  moments:
+    - ["read hubs",-11,"查看绕线标记"]
+    - ["engage spindle",-3,"对准支轴"]

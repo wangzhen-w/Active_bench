@@ -99,29 +99,33 @@ class InsertUsb(BaseTask):
         """Keep the rear port in view while aligning, seating and releasing the drive."""
         p.look("drive and chassis")
         x, y, _ = p.pose("USBDrive")[:3, 3]
-        x -= 4.5
+        x += 1.1
         p.move("L", (x, y, 69), gap=31.68, t=2.72, tag="over drive")
         p.move("L", (x, y, 14), t=0.88, wait=0.16, linear=True, tag="descend")
         p.look("back panel")
         p.grip("L", 14.96, t=0.36, wait=0.16, tag="grasp")
         p.move("L", (x, y, 59), t=0.84, wait=0.2, linear=True, tag="lift")
         p.move("L", (x, y, 112), t=1.0, wait=0.24, linear=True, tag="high")
+        p.look("scan bays")
+        p.look("last bay")
         p.look("follow connector")
-        mouth = p.pose("MiniPC")
-        m = self._mouth[:3, 3] * 1000
-        x, y, z = mouth[:3, 3] + mouth[:3, :3] @ m
-        x += 31.4
-        y -= 0.19
-        z += 9.195
-        p.move("L", (x + 10, y, z), t=1.76, wait=0.32, tag="carry")
-        p.move("L", (x + 1, y, z), t=0.76, wait=0.20, linear=True, tag="align")
-        p.move("L", (x - 11.25, y, z), t=2.36, wait=0.32, linear=True, tag="seat")
+        case = p.pose("MiniPC")
+        axes = case[:3, :3] @ self._mouth[:3, :3]
+        port = case[:3, 3] + case[:3, :3] @ (1000 * self._mouth[:3, 3])
+        angle = np.rad2deg(np.arctan2(axes[1, 0], axes[0, 0]))
+        rot = axes @ p.vertical(0)
+        tcp = port + axes @ [37.0, -0.02, 9.045]
+        # Pitch the drive clear of the recessed I/O panel before advancing axially.
+        p.move("L", (-162, 12, 132), -76, t=1.88, tag="round chassis")
+        p.move("L", tcp + 26 * axes[:, 0], angle, rot=rot, t=1.76, wait=0.32, tag="carry")
+        p.move("L", tcp + axes[:, 0], angle, rot=rot, t=1.12, wait=0.20, linear=True, tag="align")
+        p.move("L", tcp - 11.95 * axes[:, 0], angle, rot=rot, t=2.36, wait=0.32, linear=True, tag="seat")
         # Let the spring-loaded fingers unload before clearing the body. Excess
         # pressure against the hard stop can eject the plug as the grip opens.
         p.grip("L", 18.8, t=0.44, wait=0.16, tag="ease grip")
         p.grip("L", 31.68, t=0.52, wait=0.48, tag="release")
-        p.move("L", (x - 10, y, z + 20), t=0.88, wait=0.2, linear=True, tag="clear")
-        p.move("L", (x - 5, y + 90, z + 36), t=0.96, tag="withdraw")
+        p.move("L", tcp + axes @ [-10, 0, 20], angle, rot=rot, t=0.88, wait=0.2, linear=True, tag="clear")
+        p.move("L", tcp + axes @ [-5, 46, 26], angle, rot=rot, t=0.96, tag="withdraw")
 
     def _evaluate(self):
         limits = self.config.success

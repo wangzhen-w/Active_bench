@@ -8,7 +8,7 @@ import numpy as np
 
 from env.simulation.runtime import application
 from env.task_env import TaskEnv
-from test.demos.catalog import CATALOG
+from test.demos.catalog import CATALOG, select_tasks
 from test.demos.compat import digest
 
 
@@ -67,18 +67,16 @@ if __name__ == "__main__":
 
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("folder", type=Path, help="Gallery containing the recordings")
-    parser.add_argument("tasks", nargs="*", help="One or more task names, default all")
+    parser.add_argument("tasks", nargs="*", help="Task names, core or all (default)")
     selection = parser.add_mutually_exclusive_group()
     selection.add_argument("--seed", type=int, help="Replay an explicitly selected recording")
     selection.add_argument("--all-layouts", action="store_true", help="Replay all registered layouts")
     parser.add_argument("--renderer-gpu", type=int, default=0)
     args = parser.parse_args()
-    tasks = list(CATALOG) if not args.tasks or args.tasks == ["all"] else args.tasks
-    if len(set(tasks)) != len(tasks) or not set(tasks) <= CATALOG.keys():
-        parser.error("Expected a list of unique demonstration names or all")
     root = args.folder.resolve()
     standalone = args.seed is not None or args.all_layouts
     try:
+        tasks = select_tasks(args.tasks)
         cases = layouts(tasks, seed=args.seed, all_layouts=args.all_layouts)
     except ValueError as error:
         parser.error(str(error))

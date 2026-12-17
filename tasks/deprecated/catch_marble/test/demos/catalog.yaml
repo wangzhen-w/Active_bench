@@ -1,0 +1,6 @@
+catch_marble:
+  seed: 1
+  note: 放闸后盯住斜窗。黄球经过一瞬间，右手随即把接杯滑到对应出口。
+  moments:
+    - ["at window",0,"黄球经过斜窗"]
+    - ["clear",-3,"接杯已移到位"]

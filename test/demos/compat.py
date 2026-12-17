@@ -6,7 +6,7 @@ import json
 from pathlib import Path
 import subprocess
 
-from test.demos.catalog import CATALOG
+from test.demos.catalog import select_tasks
 
 
 def digest(path):
@@ -106,7 +106,11 @@ def encode(folder, task):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("folder", type=Path)
-    parser.add_argument("tasks", nargs="*")
+    parser.add_argument("tasks", nargs="*", help="Task names, core or all (default)")
     args = parser.parse_args()
-    for name in args.tasks or CATALOG:
+    try:
+        tasks = select_tasks(args.tasks)
+    except ValueError as error:
+        parser.error(str(error))
+    for name in tasks:
         encode(args.folder, name)

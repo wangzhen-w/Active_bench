@@ -28,13 +28,11 @@ def trim(x, y, z, w, d, h, radius, width):
 
 
 def build():
-    from . import bottle, parcel, ribbon, stamp, tray_rack
+    from . import parcel, stamp, tray_rack
 
     stamp.build()
     parcel.build()
     tray_rack.build()
-    ribbon.build()
-    bottle.build()
 
 
 if __name__ == "__main__":

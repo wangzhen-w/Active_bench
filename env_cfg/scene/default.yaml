@@ -5,7 +5,9 @@ room:
 
 table:
   default: rectangular_table
-  include: [rectangular_table]
+  include: [rectangular_table, annular_table]
+  # Only tasks laid out around the separate robot island can use the ring.
+  task_only: [annular_table]
 
 # The first material of a room's palette is the default when that room is selected.
 floor:
@@ -39,6 +41,6 @@ sky:
 
 lamps:
   default: bench_key
-  include: [bench_key, inspection_bars, softbox, card_spot]
-  # Keep the angled disc out of ordinary random draws. Tasks select it via cue.lamps.
-  task_only: [card_spot]
+  include: [bench_key, inspection_bars, softbox, card_spot, rear_fill]
+  # Tasks select these special-purpose rigs via cue.lamps.
+  task_only: [card_spot, rear_fill]

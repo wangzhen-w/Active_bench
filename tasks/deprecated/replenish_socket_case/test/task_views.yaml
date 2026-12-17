@@ -1,0 +1,16 @@
+replenish_socket_case:
+  title: 补齐套筒盒
+  seed: 18
+  goal: 从备用套筒中选出缺失的规格，六角口朝上放回对应凹槽，合上盒盖。
+  initial: 盒盖列出了三种规格，只有打开后才能看出缺哪一种。
+  shots:
+    - anchor: Case
+      target: [-4, 0, 28]
+      offset: [-73, 0, 115]
+      up: [1, 0, 0]
+      event: case
+      caption: 打开盒盖，查看内衬里的空位和对应的尺寸标记。
+    - anchor: Spare13
+      target: [0, 0, 25]
+      offset: [-89, 5, 52]
+      caption: 与盒外三只套筒的颜色环、数字和六角开口比对。

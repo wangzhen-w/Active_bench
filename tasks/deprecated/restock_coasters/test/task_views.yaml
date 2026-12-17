@@ -1,0 +1,10 @@
+restock_coasters:
+  title: 按绿线补杯垫
+  seed: 0
+  goal: 在原有杯垫上逐片补放软木杯垫，直到顶面与绿线齐平。
+  initial: 俯视只能看到最上面的杯垫，难以比较堆叠高度与绿线。
+  shots:
+    - anchor: Holder
+      target: [0, -27, 41]
+      offset: [2, -97, 3]
+      caption: 从正面比较杯垫顶面和绿色补货线。左侧相邻两格相差一个杯垫的厚度。

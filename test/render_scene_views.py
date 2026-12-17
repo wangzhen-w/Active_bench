@@ -16,12 +16,14 @@ from test.render_task_views import aim, save
 # Include the standard evaluation scenes and examples of every other tabletop finish and shape.
 ROOMS = {
     None: "insert_usb",
-    1: "replace_air_filter",
+    1: "connect_monitor_power",
     24: "set_dosing_volume",
     49: "serve_tea_tin",
     13: "balance_scale",
     22: "set_timer_dial",
-    7: "hang_mug",
+    7: "recover_remote",
+    5: "serve_breakfast",
+    11: "unplug_fan",
 }
 # In each triple, only the exterior light changes. These are real scene seeds,
 # in overcast / cloudy / sunny order. Keep the layout within each room fixed.
@@ -35,16 +37,27 @@ ROOM_CAMERAS = {
     "pantry_studio": ((-1.45, -1.50, 1.55), (.70, .36, 1.04)),
     "inspection_lab": ((-1.53, -1.23, 1.53), (.90, .24, 1.08)),
 }
+# Keep the high sign and tray clear of the camera arm at breakfast. On the
+# electrical counter the reverse view shows both cable runs without occlusion.
+COUNTER_CAMERAS = {
+    "serve_breakfast": (
+        ((-.99, -.30, 2.03), (-.19, .04, 1.18)),
+        ((.86, .52, 1.96), (-.26, 0., 1.02)),
+    ),
+    "unplug_fan": (
+        ((-.89, -.31, 1.79), (-.21, .04, .85)),
+        ((.70, .36, 1.85), (-.25, 0., 1.00)),
+    ),
+}
 # These open-loop camera joint targets are common to every answer and lighting setup
 # in each study. Both manipulation arms hold their initial targets. No object poses,
 # segmentation, rewards or external planning calls enter the motion.
 FORWARD = (0., 1.005310, -.838532, 0., .541022, 0.)
-FURTHER = (0., 1.273129, -1.018126, 0., .452797, 0.)
 PRINTED_CARD = (FORWARD, (.239957, 2.218858, -1.079094, -.415102, .671218, .592327))
 KEYFRAMES = {
     "set_audio_mix": PRINTED_CARD,
     "pack_spare_battery": (FORWARD, (.376893, 2.256069, -.125975, .249718, -1.087440, .190138)),
-    "mark_surface_defect": (FURTHER, (-.009382, 2.596027, -1.084263, -.012308, -.424462, .003320)),
+    "mark_surface_defect": (FORWARD, (-.0111634, 2.3718878, -.7822808, -.0121507, -.645673, .001269)),
     "build_card_house": PRINTED_CARD,
 }
 
@@ -136,8 +149,12 @@ def render(path, scene_seed, name, study_type, spec, video):
         motion = None
         save(path, "cam_head", head["rgb"])
         if study_type == "room":
-            views = {"overview": look_at(*ROOM_CAMERAS[env.scene["room"]]),
-                     "reverse": look_at((1.53, 1.50, 1.62), (-.52, .10, 1.14))}
+            if name in COUNTER_CAMERAS:
+                front, back = COUNTER_CAMERAS[name]
+            else:
+                front = ROOM_CAMERAS[env.scene["room"]]
+                back = ((1.53, 1.50, 1.62), (-.52, .10, 1.14))
+            views = {"overview": look_at(*front), "reverse": look_at(*back)}
             for label, pose in views.items():
                 save(path, label, aim(env, pose))
         else:

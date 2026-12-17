@@ -1,0 +1,6 @@
+quarantine_bottle:
+  seed: 3
+  note: 侧看三只瓶盖下的封环，夹起封环破损的瓶子，跟随瓶身看向红色隔离盒。
+  moments:
+    - ["check seals",-10,"找到封环缺口"]
+    - ["release BottleC",17,"移入隔离位"]

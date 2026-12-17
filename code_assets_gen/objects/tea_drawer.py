@@ -1,11 +1,14 @@
-"""A low tea chest, captured pull-out drawer, lacquered tins and serving saucer."""
+"""A tea chest with labelled bays, matching unmarked tins and a serving saucer."""
+
+from itertools import permutations
 
 from .craft import (BEECH, ESTIMATES, STEEL, annular_contacts, disk, front_print, inlay, ink,
-                    lathe, print_variants, smooth_turns, wrap_grain)
+                    lathe, smooth_turns, wrap_grain)
 from .instrument_parts import Assembly, link, prism
 from .model import Model, box, plate, union
 
 FOLDER = "tea_chest"
+BLENDS = ("MINT", "ROSE", "CHAI")
 TIN = "https://www.ikea.com/gb/en/p/blomning-tin-with-lid-off-white-for-coffee-tea-80609027/"
 NOTES = [ESTIMATES, "Original tea service. Front is local -Y. The drawer has a pair of retained extension runners.",
          "A prismatic bearing represents both rails, end stops and rolling drag. Tins move under contact alone."]
@@ -56,8 +59,17 @@ def cabinet():
 def drawer():
     m = woodwork("Drawer")
     prism(m, "Bottom", (0, 33, 21), (278, 166, 6), "Beech", 3, .4)
-    # Broad face conceals the recessed labels until the drawer is pulled out.
+    # Identify each storage bay on the drawer, independent of the removable tins.
     prism(m, "Front", (0, -54, 56), (280, 8, 76), "Stained", 2, .5)
+    ink(m)
+    for blend in BLENDS:
+        card = plate(0, 0, .32, 64, 18, .64, 2).rotate((90, 0, 0))
+        rim = plate(0, 0, .4, 68, 21, .8, 3).rotate((90, 0, 0))
+        text = front_print(blend, 11, (0, 0, 0), .64)
+        group = "Bay" + blend
+        m.part("Card", card - text, "Ivory", group)
+        m.part("Name", text, "Carbon", group)
+        m.part("Bezel", rim - plate(0, 0, 0, 64, 18, 3, 2).rotate((90, 0, 0)), "Brass", group)
     prism(m, "Back", (0, 43, 35), (278, 8, 22), "Beech", 2, .5)
     for i, x in enumerate((-132, -44, 44, 132)):
         prism(m, f"Wall{i}", (x, -5.5, 32), (6, 89, 16), "Beech", 1.8)
@@ -70,9 +82,13 @@ def drawer():
     m.part("Pull", pull - plate(0, -86, 61, 72, 12, 18, 3), "Brass")
     m.convex_collider("Pull", pull, "Brass")
     smooth_turns(m, "Front", "Stem0", "Stem1", "Pull")
-    for i, x in enumerate((-88, 0, 88)):
+    centres = (-88, 0, 88)
+    for i, x in enumerate(centres):
         m.frame(f"Bay{i}", (x, 0, 24))
-    m.export(NOTES, [BEECH])
+    orders = {"_".join(order): {"Bay" + key: (x, -58, 82) for key, x in zip(order, centres)}
+              for order in permutations(BLENDS)}
+    m.export([*NOTES, "Three flush cards sit in brass frames. Contact omits the 0.8 mm trim."],
+             [BEECH], orders, variant_set="Order")
 
 
 def tin():
@@ -80,7 +96,6 @@ def tin():
     m.material("Lacquer", (.292, .029, .017), .28, .08, 7850, (.44, .31))
     m.material("Gilt", (.825, .48, .177), .27, .89, 7850, (.39, .26))
     m.material("Tea", (.086, .042, .017), .7, 0, 245.)
-    ink(m)
     m.finish(["Lacquer"], tile_mm=33., pattern="powder")
     m.finish(["Gilt"], tile_mm=23., pattern="brushed")
     shell = plate(0, 0, 37.5, 58, 48, 75, 6)
@@ -94,16 +109,11 @@ def tin():
     inlay(m, "LidPanel", panel, "Lacquer", "Medallion", _sprig(82.4), "Gilt")
     band = plate(0, 0, 5.5, 58.4, 48.4, 2.5, 6.2) - shell
     m.part("Stripe", band, "Gilt")
-    card = plate(0, 0, 0, 46, 25, .12, 2).rotate((90, 0, 0)).translate((0, -24.06, 57))
-    rules = union(box(0, -24.06, z, 38, .12, .7) for z in (48, 66))
-    marks = {k: rules + front_print(k, 9, (0, -24, 57), .12) for k in ("ROSE", "MINT", "CHAI")}
-    print_variants(m, "Tea", card, marks, "Ivory", "Carbon")
     m.convex_collider("Can", shell, "Lacquer")
     m.convex_collider("Lid", plate(0, 0, 77.2, 59.2, 49.2, 10.4, 6.6), "Gilt")
     smooth_turns(m, "Lid", "LidPanel", "Can", "Stripe")
     m.export([ESTIMATES, "Small sealed tin with a 0.3 mm coated steel body and 0.4 mm lid.",
-              "Bonded bulk fill approximates packed loose tea. Minor label films and decorative trim have no contact.",
-              "All labels use the same volume of equal-density pigments. The mass is independent of text."],
+              "Bonded bulk fill approximates packed loose tea. All three tins share this unmarked design."],
              [TIN, STEEL])
 
 

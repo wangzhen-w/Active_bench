@@ -1,4 +1,9 @@
-instruction: Stamp one arrow inside the square on the carton lid, pointing toward the end with the orange pull tab. Hold briefly and lift the stamp clear. Keep the carton in place.
+instruction: >-
+  Mark where to open the carton. The orange pull tab is at one end of the tear
+  strip on the long side facing you, just below the lid. Stamp one arrow in the
+  square on top so it points along the lid toward that end. The arrow on the
+  stamp handle shows the print direction. Press briefly and lift straight off.
+  Leave the carton in place.
 max_steps: 1400
 # Both opening ends occur at each position with all four stamp orientations.
 evaluation_seeds: [0, 1, 2, 4, 5, 7, 8, 9, 11, 13, 25, 28, 29, 33, 59, 65]

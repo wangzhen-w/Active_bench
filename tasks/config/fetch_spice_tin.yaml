@@ -1,0 +1,31 @@
+instruction: Turn the spice wheel to bring the red chilli tin to the bottom. Take it out and stand it upright on the wooden mat.
+max_steps: 1400
+evaluation_seeds: [0, 2, 3, 5, 6, 9, 14, 15]
+objects:
+  Wheel: {asset: spice_wheel, position: [0.096, 0.055, 0.76504]}
+  Mat: {asset: spice_trivet, position: [-0.146, 0.192, 0.76504]}
+  # The wheel's eight local frames define the tin poses.
+  Tin0: &tin {asset: spice_tin, position: [0, 0, 0]}
+  Tin1: *tin
+  Tin2: *tin
+  Tin3: *tin
+  Tin4: *tin
+  Tin5: *tin
+  Tin6: *tin
+  Tin7: *tin
+cue:
+  kind: viewpoint
+  description: Which way should the wheel turn to bring the chilli tin down, and when does it reach the pointer?
+success:
+  contact_n: 0.02
+  support_n: 0.4
+  withdrawal_mm: 80
+  centre_mm: 10
+  height_mm: 1.5
+  tilt_deg: 5
+  bottom_deg: 4.5
+  station_motion_mm: 10
+  other_motion_mm: 10
+  linear_mm_s: 5
+  angular_rad_s: 0.13
+  stable_s: 0.5

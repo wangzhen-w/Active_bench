@@ -1,0 +1,14 @@
+level_platform:
+  title: 调平铰接工作台
+  seed: 1
+  goal: 抬起台面，在橙色支座上放一块合适的垫块，使台面松手后保持水平。
+  initial: 台面遮住了下方的支座。从上方看，三块垫块的轮廓相似。
+  shots:
+    - anchor: Bench/Frame
+      target: [8, 0, 43]
+      offset: [13, -156, 2]
+      caption: 平视铰链和橙色支座，估计台面抬到水平时支座上方的净空。
+    - anchor: Bench/Frame
+      target: [0, -194, 18]
+      offset: [0, -142, 38]
+      caption: 从侧面读三块垫块的厚度标记，比较它们的高度。

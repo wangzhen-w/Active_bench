@@ -1,0 +1,10 @@
+hang_mug:
+  title: 把杯子挂上架
+  seed: 0
+  goal: 将杯柄套到木架下方的挂杆上，使杯子能自由悬挂。
+  initial: 能看清杯柄朝向，挂杆的位置被上层木板遮住。
+  shots:
+    - anchor: Shelf
+      target: [0, 24, 112]
+      offset: [-51, -197, -14]
+      caption: 从层板下斜看横梁，比较伸出的挂杆和两个齐平的封帽。

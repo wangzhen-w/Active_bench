@@ -85,14 +85,10 @@ def sorter():
     m.part("Back", back, "Blue")
     m.convex_collider("Back", back, "Blue")
 
-    # The route cards slide into the front rail under a protective top lip.
-    # The parcels and the open pockets are visible from above.
-    front = plate(-48, 0, 25, 32, 292, 38, 4, .7) - box(-48, 0, 25, 26, 286, 32)
-    lip = plate(-52, 0, 45.5, 40, 292, 3, 4, .55)
+    # The cards sit flush against the upright front wall, with no overhang.
+    front = plate(-36, 0, 25, 8, 292, 38, 2.5, .7)
     m.part("LabelRail", front, "Slate")
-    m.part("Lip", lip, "Blue")
-    m.collider("LabelRail", (-48.5, 0, 25), (33, 292, 38), "Slate")
-    m.convex_collider("Lip", lip, "Blue")
+    m.collider("LabelRail", (-36.5, 0, 25), (9, 292, 38), "Slate")
     offsets = (-96, 0, 96)
     for index, y in enumerate(offsets):
         m.frame(f"Bin{index}", (18, y, 6))
@@ -102,12 +98,12 @@ def sorter():
         m.part("Label", tag - text, "Ivory", "Tag"+key)
         m.part("Letter", text, "Ink", "Tag"+key)
     smooth_turns(m, "Deck", "LabelRail", "Label", "Back", *(f"Rib{i}" for i in range(4)))
-    orders = {"".join(keys): {"Tag"+key: (-64, y, 25) for key, y in zip(keys, offsets)}
+    orders = {"".join(keys): {"Tag"+key: (-40, y, 25) for key, y in zip(keys, offsets)}
               for keys in permutations(LETTERS)}
     m.export([
         "Original three-pocket ABS sorting tray. Clear pocket size 100 x 92 mm, floor height 6 mm.",
         "The deck contact surface omits its narrow outside bevel.",
-        "A hollow closed front beam carries replaceable two-colour nameplates. The beam collider includes the labels.",
+        "The 8 mm front wall carries exposed two-colour nameplates. Its collider includes the labels.",
         "The plates have equal dimensions and density. Their positions and inertia are recomputed in all six orders.",
         CONTACT,
     ], [POLYMERS, SILICONE], orders, variant_set="Order")

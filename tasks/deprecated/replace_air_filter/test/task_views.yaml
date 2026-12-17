@@ -1,0 +1,14 @@
+replace_air_filter:
+  title: 换净化器滤芯
+  seed: 0
+  goal: 旧滤芯放到 USED 槽，新滤芯按机身标识的气流方向装入。
+  initial: 可以区分净化器和滤芯架，机身侧面的气流箭头没有露出来。
+  shots:
+    - anchor: Cleaner
+      target: [67, 0, 54]
+      offset: [79, -5, 4]
+      caption: 绕到净化器侧面，读 AIR FLOW 标牌上的箭头。
+    - anchor: Caddy
+      target: [-18, 0, 61]
+      offset: [-18, -109, 119]
+      caption: 对照新滤芯提手上的箭头，并确认旧滤芯应放入的 USED 槽。

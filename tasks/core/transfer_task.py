@@ -32,10 +32,10 @@ def arrange(prim, spec, *, dx_mm=0., dy_mm=0., yaw_deg=0.):
 
 
 def corner_motion_mm(pose, start, dimensions_mm):
-    """Maximum corner travel for objects whose origin lies on the bottom face."""
+    """Maximum corner travel from a reference pose, over one pose or a sequence."""
     w, d, h = dimensions_mm
     corners = np.array(list(product((-w/2, w/2), (-d/2, d/2), (0., h), (1000.,)))).T
-    return float(np.linalg.norm((pose - start) @ corners, axis=0).max())
+    return float(np.linalg.norm((pose - start) @ corners, axis=-2).max())
 
 
 def tilt_deg(relative):

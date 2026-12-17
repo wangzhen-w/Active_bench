@@ -14,7 +14,7 @@ a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible{ou
 .head,.brand,nav,.heading,.modes,.metadata,.tabs,.links,.collection,.nav,.timebar,.facts{display:flex;align-items:center;gap:14px}
 .head{min-height:72px;justify-content:space-between}.brand{font-size:20px;font-weight:750;letter-spacing:-.6px;gap:10px}
 .brand svg{width:33px}.brand span{font-size:14px;letter-spacing:.5px;border-left:1px solid #bcbbb3;padding-left:16px;margin-left:5px;font-weight:500;color:var(--muted)}
-nav{font-size:14px;font-weight:600;gap:22px}nav a{text-decoration:none}nav a:hover,.links a:hover{color:var(--rust)}
+nav{font-size:14px;font-weight:600;gap:22px;flex-wrap:wrap;justify-content:flex-end}nav a{text-decoration:none;white-space:nowrap}nav a:hover,.links a:hover{color:var(--rust)}
 #stats{font:13px var(--mono),sans-serif;color:var(--muted)}.heading{justify-content:space-between;margin:28px 0 21px;gap:22px}
 h1{font-size:clamp(24px,2.5vw,36px);letter-spacing:-1.3px;line-height:1.28;font-weight:700}.id,.mono,time{font:12px/1.4 var(--mono)}
 .id{display:block;color:var(--rust);font-weight:600;letter-spacing:1.1px;margin-bottom:6px}
@@ -138,7 +138,7 @@ footer{font-size:13px;line-height:1.9;color:var(--muted);padding:20px 0 44px}foo
 <body>
 <header><div class="shell head">
   <div class="brand"><svg viewBox="0 0 36 36" role="img" aria-label="Active Bench"><rect width="36" height="36" rx="9" fill="#192321"/><path d="M6 15V8h8m8 0h8v7m0 6v7h-8m-8 0H6v-7" stroke="#f7f6f2" stroke-width="2" fill="none"/><circle cx="18" cy="18" r="5" fill="#efb64c"/></svg>Active Bench<span>主动感知任务录像</span></div>
-  <nav><span id="stats"></span><a id="highlights" hidden href="highlights.mp4">看精选片段</a><a id="rooms" hidden href="rooms/index.html">房间与光照 ↗</a></nav>
+  <nav><span id="stats"></span><a id="review" hidden href="changes/index.html">画面对照</a><a id="highlights" hidden href="highlights.mp4">精选片段</a><a id="rooms" hidden href="rooms/index.html">场景照明</a></nav>
 </div></header>
 <main class="shell">
   <section class="heading" aria-label="当前任务">
@@ -178,12 +178,12 @@ footer{font-size:13px;line-height:1.9;color:var(--muted);padding:20px 0 44px}foo
     </article>
     <aside><div class="rail">
       <div class="collection"><h2>任务目录 <span id="size"></span></h2><div class="nav"><label class="chain" title="播完当前任务后，继续播放列表里的下一项"><input id="chain" type="checkbox">连播</label><button id="previous" aria-label="上个任务">↑</button><button id="next" aria-label="下个任务">↓</button></div></div>
-      <div class="tools"><input type="search" id="search" placeholder="搜索任务或房间" aria-label="搜索任务或房间"><select id="filter" aria-label="筛选线索类型"><option value="">全部线索</option></select></div>
+      <div class="tools"><input type="search" id="search" placeholder="搜索任务或房间" aria-label="搜索任务或房间"><select id="filter" aria-label="筛选任务集或线索"><option value="">全部任务</option><option value="core">核心任务</option><option value="extra">补充任务</option></select></div>
       <div id="list"></div><p id="empty" hidden>没有符合条件的任务。</p>
     </div></aside>
   </div>
   <div class="facts"><div id="meta" class="metadata"></div>
-    <div class="links"><a id="file">主动视角 MP4</a><a id="multi">四视角 MP4</a><a id="changes" hidden>新旧画面 ↗</a><a id="validation" hidden>布局与判分 ↗</a><a id="objects" hidden>本题物体与贴图 ↗</a><a id="result">判分详情</a><a id="moves">动作序列</a><a id="trace">实测轨迹</a><a id="replay" hidden>动作重放结果</a></div>
+    <div class="links"><a id="file">主动视角 MP4</a><a id="multi">四视角 MP4</a><a id="changes" hidden>本题对照 ↗</a><a id="validation" hidden>布局与判分 ↗</a><a id="objects" hidden>本题物体与贴图 ↗</a><a id="result">判分详情</a><a id="moves">动作序列</a><a id="trace">实测轨迹</a><a id="replay" hidden>动作重放结果</a></div>
   </div>
   <details class="brief">
     <summary>本回合的任务指令与拍摄参数</summary>
@@ -229,7 +229,7 @@ const make=(tag,cls,txt)=>{const e=document.createElement(tag);if(cls)e.classNam
 const pic=(url,text)=>{const im=make("img");im.src=url;im.alt=text;im.decoding="async";return im};
 $("stats").textContent=films.length+" 项 · "+time(Math.round(data.frames/data.fps));
 $("highlights").hidden=!data.highlights;$("rooms").hidden=!data.rooms;$("overview").hidden=!data.overview;
-$("materials").hidden=!data.materials;
+$("materials").hidden=!data.materials;$("review").hidden=!data.changes;
 $("allFiles").hidden=!(data.compilation||data.verified||data.overview||data.materials);
 $("verify").hidden=!data.verified;
 document.querySelectorAll("[data-set]").forEach(a=>a.hidden=!data.compilation);
@@ -237,7 +237,8 @@ if(data.highlights_webm&&!v.canPlayType('video/mp4; codecs="avc1.64001F"'))$("hi
 for(const label of new Set(films.map(r=>r.category))) $("filter").add(new Option(label,label));
 function list(reveal=false){
   const q=$("search").value.trim().toLowerCase(), kind=$("filter").value;
-  filtered=films.filter(r=>(!kind||r.category===kind)&&[r.title,r.task,r.room,r.note,r.category,r.goal].join(" ").toLowerCase().includes(q));
+  filtered=films.filter(r=>(!kind||r.category===kind||kind===(r.core?"core":"extra"))&&
+    [r.title,r.task,r.room,r.note,r.category,r.goal].join(" ").toLowerCase().includes(q));
   $("size").textContent=filtered.length+" / "+films.length;
   $("empty").hidden=filtered.length>0;
   const old=$("list").scrollTop, nodes=[];
@@ -394,7 +395,7 @@ function activate(row,reveal=false){
   });
   $("moments").replaceChildren(...cells);
   $("meta").replaceChildren(make("b","ok","✓ 回合通过"),make("b","",row.room),
-    make("span","",row.category),make("span","","布局 "+row.layout_seed+" · "+(row.scene_seed===null?"固定场景":"场景 "+row.scene_seed)),
+    make("span","",(row.core?"核心任务":"补充任务")+" · "+row.category),make("span","","布局 "+row.layout_seed+" · "+(row.scene_seed===null?"固定场景":"场景 "+row.scene_seed)),
     make("span","","最大侧倾 "+row.roll_deg.toFixed(1)+"°"));
   const root="episodes/"+row.task+"/";
   $("file").href=row.primary;$("multi").href=row.multiview;
@@ -437,7 +438,11 @@ if(v.requestVideoFrameCallback){
 }else v.addEventListener("timeupdate",updateTime);
 v.addEventListener("pause",updateTime);
 v.addEventListener("seeked",updateTime);
-$("search").oninput=()=>list();$("filter").onchange=()=>list();
+$("search").oninput=()=>list();
+$("filter").onchange=()=>{
+  list();
+  if(filtered.length&&!filtered.includes(current))activate(filtered[0]);
+};
 $("previous").onclick=()=>activate(filtered[filtered.indexOf(current)-1],true);
 $("next").onclick=()=>activate(filtered[filtered.indexOf(current)+1],true);
 function byHash(){activate(films.find(r=>r.task===location.hash.slice(1))||films[0]);}

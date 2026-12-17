@@ -1,0 +1,24 @@
+instruction: Open the printer, remove the jammed yellow paper, put it in the blue tray, and close the lid.
+max_steps: 1700
+# Each tray position and strip location occurs with a jam at either roller.
+evaluation_seeds: [0, 1, 2, 3, 4, 6, 8, 9]
+objects:
+  Printer: {asset: label_printer, position: [-0.175, 0, 0.76504]}
+  Cover: {asset: label_printer_cover, position: [-0.175, 0, 0.76504]}
+  Paper: {asset: jammed_labels, position: [-0.175, 0, 0.80908]}
+  Tray: {asset: paper_scrap_tray, position: [-0.17, 0, 0.76504]}
+cue:
+  kind: hidden
+  description: After opening the cover, which roller has the strip of yellow liner tucked underneath the white folds, and which way will free it?
+  paths: [/World/Paper/Backing/Visuals/Tail]
+  min_pixels: 48
+success:
+  contact_n: 0.01
+  support_n: 0.08
+  open_deg: 65
+  closed_deg: 1.5
+  lift_mm: 33
+  station_motion_mm: 8
+  linear_mm_s: 4
+  angular_rad_s: 0.11
+  stable_s: 0.55

@@ -193,7 +193,7 @@ def check(root, *, gallery=None, layout=None):
         and scene.get("seed") is None
         and scene["mode"] == "clean"
         and scene["room"] == defaults.room.default
-        and scene["table"] == defaults.table.default
+        and scene["table"] == (spec.table or defaults.table.default)
         and scene["finish"] == defaults.tabletop.default
         and scene["lamps"] == lamps
         and record["instruction"] == spec.instruction

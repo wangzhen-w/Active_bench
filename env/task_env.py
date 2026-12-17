@@ -59,10 +59,8 @@ class TaskEnv(gym.Env):
 
     def _compose(self, scene_seed):
         self._ctx.new_stage()
-        lamps = self.config.cue.lamps
         self._stage = self._env.compose(self._ctx.get_stage(), mode=self.scene_mode,
-                                        seed=scene_seed,
-                                        limits={"lamps": lamps} if lamps else None)
+                                        seed=scene_seed, limits=self.config.scene_limits)
         world = self._stage.GetDefaultPrim()
         # For evaluator reports only. The policy still receives just RGB(D), state and language.
         self.scene = world.GetCustomDataByKey("activeBench:environment")

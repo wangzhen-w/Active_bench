@@ -4,7 +4,7 @@ max_steps: 1000
 evaluation_seeds: [0, 1, 2, 3, 8, 21]
 
 objects:
-  Timer: {asset: interval_timer, position: [-0.105, 0.030, 0.76504], yaw: -45}
+  Timer: {asset: interval_timer, position: [0.110, 0.259, 0.76504], yaw: -90}
 
 cue:
   kind: viewpoint

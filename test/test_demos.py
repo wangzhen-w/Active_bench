@@ -13,11 +13,11 @@ from scipy.spatial.transform import Rotation
 
 from tasks.definitions.balance_scale import BalanceScale
 from tasks.registry import list_tasks, load_task
-from test.demos.catalog import CATALOG, moments
+from test.demos.catalog import CATALOG, moments, select_tasks
 from test.demos.check import check, check_path, final_view, motion
 from test.demos.compilation import timecode, timeline
 from test.demos.driver import Pilot
-from test.demos.gallery import lens_series
+from test.demos.gallery import complete_gallery, lens_series
 from test.demos.highlights import CLIPS, FOUR
 from test.demos.kinematics import TABLE_HEIGHT, offline_chains
 from test.demos.record import observer_pose
@@ -31,6 +31,30 @@ PATHS = json.loads((Path(__file__).parent / "demos" / "paths.json").read_text())
 
 
 class DemoTests(unittest.TestCase):
+    def test_gallery_verifies_the_requested_suite_in_order(self):
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            for suite in ("core", "all"):
+                names = select_tasks([suite])
+                for chosen in (names, names[:-1], names[::-1]):
+                    data = dict(suite=suite, tasks=len(chosen), episodes=[dict(task=k) for k in chosen])
+                    (root / "results.json").write_text(json.dumps(data))
+                    if chosen == names:
+                        self.assertEqual(complete_gallery(root), data)
+                    else:
+                        with self.assertRaises(ValueError):
+                            complete_gallery(root)
+
+    def test_task_selection_for_recording_and_replay(self):
+        self.assertEqual(select_tasks([]), list(CATALOG))
+        self.assertEqual(select_tasks(["all"]), list(CATALOG))
+        self.assertEqual(select_tasks(["core"]), list_tasks("core"))
+        explicit = ["recover_remote", "connect_monitor_power"]
+        self.assertEqual(select_tasks(explicit), explicit)
+        for invalid in (["all", "recover_remote"], ["core", "core"], explicit * 2, ["unknown"]):
+            with self.assertRaises(ValueError):
+                select_tasks(invalid)
+
     def test_catalog(self):
         self.assertEqual(set(CATALOG), set(list_tasks()))
         self.assertEqual(set(PATHS), set(CATALOG))
@@ -145,7 +169,7 @@ class DemoTests(unittest.TestCase):
 
     def test_reject_displaced_camera_targets(self):
         name = "set_dosing_volume"
-        (segment,) = PATHS[name]
+        segment = PATHS[name][0]
         base = np.zeros((10, 6))
         n = round(segment["t"] / 0.04)
         actual = samples(np.array([base[0], *segment["q"]]), n)
@@ -307,20 +331,29 @@ class DemoTests(unittest.TestCase):
                     self.assertLess(np.max(np.abs(shift[:, 2])), 0.12)
                     self.assertGreater(abs(shift[-1, 1]), abs(shift[-1, 2]))
                 if name == "mark_surface_defect":
-                    # A pass over one plate can solve the catalogue example
-                    # while missing the scuff on either of the other two.
-                    hits = []
-                    for view in segments:
-                        if view.get("track"):
-                            continue
-                        frame = camera.fk(np.asarray(view["q"][-1]))
-                        eye, ray = frame[:3, 3], -frame[:3, 2]
-                        hits.append(eye + ray * ((29.0 - eye[2]) / ray[2]))
-                    for y in (74, 0, -74):
-                        centre = np.array([18, y, 29])
-                        self.assertTrue(any(np.linalg.norm(point - centre) < 20 for point in hits))
+                    from pxr import Usd, UsdGeom
 
-    def test_domino_glances_expose_one_end_at_a_time(self):
+                    task = load_task(name)
+                    stage = Usd.Stage.CreateInMemory()
+                    task.setup(stage, seed=0)
+                    strip = task.objects["Lamp"].GetChild("Strip")
+                    light = UsdGeom.XformCache().GetLocalToWorldTransform(strip)
+                    # A strip's reflection moves with the eye even if the
+                    # optical axis stays on the same spot. Mirror the actual
+                    # emitter across the polished face of the three coupons.
+                    mirror = np.asarray(light.ExtractTranslation()) * 1000
+                    mirror[2] = 2 * 29 - (mirror[2] - TABLE_HEIGHT)
+                    views = [v for v in segments if not v.get("track")]
+                    for view, row in zip(views, (74, 0, -74), strict=True):
+                        frame = camera.fk(np.asarray(view["q"][-1]))
+                        eye = frame[:3, 3]
+                        ray = mirror - eye
+                        hit = eye + ray * ((29 - eye[2]) / ray[2])
+                        np.testing.assert_allclose(hit, [18, row, 29], atol=2.)
+                        x, y, z = frame[:3, :3].T @ (hit - eye)
+                        self.assertLess(np.hypot(x, y), -.31 * z)
+
+    def test_domino_front_view_exposes_both_ends(self):
         try:
             from pxr import Usd, UsdGeom
         except ImportError:
@@ -332,7 +365,7 @@ class DemoTests(unittest.TestCase):
         stage = Usd.Stage.Open(str(spec.entry))
         board = stage.GetDefaultPrim()
         camera = offline_chains()["C"]
-        views = {item["tag"]: item["q"][-1] for item in PATHS[name]}
+        read, = (item["q"][-1] for item in PATHS[name] if item["tag"] == "read both ends")
 
         def mesh(part):
             prim = UsdGeom.Mesh(board.GetChild("Visuals").GetChild(part))
@@ -343,22 +376,21 @@ class DemoTests(unittest.TestCase):
             )
 
         # The number five includes every possible dot centre on each half.
-        ends = {"Near": "left pips", "Far": "right pips"}
-        parts = ("Inner", "Outer", "RearWall", "Lid", "Trim")
+        ends = ("Near", "Far")
+        parts = ("Left", "Right", "BackPanel", "Cap", "Trim")
         covers = trimesh.util.concatenate([mesh(end + part) for end in ends for part in parts])
         to_board = Rotation.from_euler("z", -spec.yaw, degrees=True)
-        for end, tag in ends.items():
+        for end in ends:
             board.GetVariantSet(end).SetVariantSelection("5")
             dots = mesh(end + "Pips").split()
             self.assertEqual(len(dots), 5)
-            points = np.array([dot.bounds.mean(axis=0) for dot in dots])
-            points[:, 2] = [dot.bounds[1, 2] for dot in dots]
-            for label, joints in {"initial": camera.home, **views}.items():
+            points = np.vstack([d.vertices[np.isclose(d.vertices[:, 2], d.bounds[1, 2])] for d in dots])
+            for label, joints in {"initial": camera.home, "front": read}.items():
                 with self.subTest(end=end, pose=label):
                     lens = camera.fk(np.asarray(joints))[:3, 3] + [0, 0, TABLE_HEIGHT]
                     eye = to_board.apply(lens / 1000 - spec.position)
                     blocked = covers.ray.intersects_any(points, eye - points)
-                    self.assertTrue(np.all(~blocked if label == tag else blocked))
+                    self.assertTrue(np.all(~blocked if label == "front" else blocked))
 
     def test_camera_plot_uses_displacement_and_signed_roll(self):
         poses = np.tile(np.eye(4), (3, 1, 1))

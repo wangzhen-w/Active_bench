@@ -1,0 +1,14 @@
+quarantine_bottle:
+  title: 挑出封环破损的瓶子
+  seed: 0
+  goal: 把橙色防拆环破损的瓶子直立放进红色回收盒，保留其余物品的位置。
+  initial: 三个蓝色瓶盖外形一致，封环被盖沿遮挡。
+  shots:
+    - anchor: BottleB
+      target: [0, 0, 74]
+      offset: [213, 20, 25]
+      caption: 从侧面比较三只瓶子的橙色防拆环，查看是否有缺口或下垂的断片。
+    - anchor: BottleB
+      target: [18, 0, 79]
+      offset: [47, 8, 3]
+      caption: 近看防拆环断开的位置和下移的环片。

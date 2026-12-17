@@ -74,26 +74,31 @@ class Panel:
     kelvin: int
 
 
+# The broad fill lights lift shadows while the narrow keys keep a sharp edge.
 RIGS = {
     "bench_key": (
-        Panel("Key", 340, 160, 820, 18000, 5250),
-        Panel("Fill", -300, 320, 1120, 3800, 5550),
+        Panel("Key", 340, 160, 820, 25200, 5250),
+        Panel("Fill", -300, 320, 1120, 6800, 5550),
     ),
     "inspection_bars": (
-        Panel("Key", 340, 115, 1080, 19500, 5650),
-        Panel("Fill", -320, 115, 1080, 5800, 5650),
-        Panel("Centre", 0, 115, 1080, 4000, 5650),
+        Panel("Key", 340, 115, 1080, 27300, 5650),
+        Panel("Fill", -320, 115, 1080, 10400, 5650),
+        Panel("Centre", 0, 115, 1080, 6200, 5650),
     ),
     "softbox": (
-        Panel("Panel", 0, 850, 1150, 3270, 4350),
+        Panel("Panel", 0, 850, 1150, 5050, 4350),
+    ),
+    # Keep the ceiling panel out of the inspection lamp's reflection path.
+    "rear_fill": (
+        Panel("Fill", -230, 400, 1100, 10000, 4850),
     ),
 }
 
 
 ROOM_FILLS = {
-    "maker_workshop": Panel("Panel", 0, 320, 1280, 8840, 5150),
-    "inspection_lab": Panel("Panel", 0, 560, 1120, 4350, 5750),
-    "pantry_studio": Panel("Panel", 0, 390, 820, 4650, 4150),
+    "maker_workshop": Panel("Panel", 0, 320, 1280, 17680, 5150),
+    "inspection_lab": Panel("Panel", 0, 560, 1120, 8700, 5750),
+    "pantry_studio": Panel("Panel", 0, 390, 820, 9300, 4150),
 }
 
 
@@ -172,7 +177,7 @@ def build(name, panels):
 def card_spot():
     """Fixed yoke with a tilted round work light, counterbalanced by a soft side panel."""
     rig = rail("card_spot")
-    fill = Panel("Fill", -300, 280, 900, 5000, 5350)
+    fill = Panel("Fill", -300, 280, 900, 9000, 5350)
     panel_case(rig, fill)
     # The origin is the centre of the emitter, 2 mm in front of the diffuser.
     centre, pitch = (332.5, -9, -155), 15.75
@@ -209,7 +214,7 @@ def card_spot():
     disk.AddTranslateOp().Set(Gf.Vec3d(*centre) * .001)
     disk.AddRotateYOp().Set(pitch)
     disk.CreateRadiusAttr(.165)
-    radiance(disk, 30000, 5100)
+    radiance(disk, 42000, 5100)
     stage.GetRootLayer().Save()
 
 

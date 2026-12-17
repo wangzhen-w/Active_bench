@@ -1,0 +1,20 @@
+instruction: Unplug the desk fan and set its plug on the counter. Leave the radio connected.
+max_steps: 1025
+table: annular_table
+# Either appliance can occupy either side. Either cord can reach either outlet.
+evaluation_seeds: [0, 2, 4, 7, 8, 9, 19, 26]
+objects:
+  Station: {asset: twin_supply, position: [0, 0, 0.76504]}
+cue:
+  kind: viewpoint
+  description: Which cord runs from the desk fan to the power supply in front of you?
+success:
+  contact_n: 0.02
+  support_n: 0.15
+  clearance_mm: 9
+  radio_plug_mm: 5
+  plug_motion_mm: 0.5
+  station_motion_mm: 11
+  linear_mm_s: 6
+  angular_rad_s: 0.15
+  stable_s: 0.5

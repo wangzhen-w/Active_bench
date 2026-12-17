@@ -36,16 +36,20 @@ class SetDosingVolume(InstrumentTask):
 
     def setup(self, stage, *, seed):
         super().setup(stage, seed=seed)
-        datum, start = layout(seed)
+        self.datum, start = layout(seed)
         frame = self.device.GetChild("Frame")
-        select_variant(frame, "Zero", datum)
+        select_variant(frame, "Zero", self.datum)
         self._end_x_mm = 1000 * local_frame(frame, "Datum")[0, 3]
         set_slide_start(self.device.GetChild("Plunger"), start)
 
     def play_once(self, p):
         """Use the recessed zero mark to compute the plunger travel for 50 mL."""
         p.look("millilitre scale")
-        # Read the datum on this barrel. The contact end of the piston sits
+        # With the pointer 10 mm behind the ticks, even a parallel view
+        # should move sideways to put the selected graduation on axis.
+        if self.datum != 13:
+            p.look("left graduation" if self.datum < 13 else "right graduation")
+        # The contact end of the piston sits
         # 113 mm behind the thumb piece on a nominal 34 mm bore.
         frame = p.pose("Measure/Frame")
         axis = frame[:3, 0]
@@ -53,7 +57,7 @@ class SetDosingVolume(InstrumentTask):
         target = self._end_x_mm + 113 + 50000 / (pi * 17**2)
         travel = target - axis @ ([x, y, z] - frame[:3, 3])
         p.slide(
-            "L", "plunger", (x, y, z + 32), axis, travel, 22, 0, tilt=12, extra=1.5, duration=1.32
+            "L", "plunger", (x, y, z + 32), axis, travel, 22, 0, tilt=43, extra=1.5, duration=1.32
         )
         p.home("L", t=2.28)
 

@@ -4,8 +4,22 @@ from pathlib import Path
 
 import yaml
 
+from tasks.registry import list_tasks
+
 
 CATALOG = yaml.safe_load(Path(__file__).with_suffix(".yaml").read_text(encoding="utf-8"))
+
+
+def select_tasks(names):
+    """Use the same order and task selection for recording, replay and web copies."""
+    tasks = list(names)
+    if not tasks or tasks == ["all"]:
+        return list(CATALOG)
+    if tasks == ["core"]:
+        tasks = list_tasks("core")
+    if len(set(tasks)) != len(tasks) or not set(tasks) <= CATALOG.keys():
+        raise ValueError("Choose core, all or unique names from " + ", ".join(CATALOG))
+    return tasks
 
 
 def moments(record):

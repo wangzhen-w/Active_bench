@@ -6,16 +6,20 @@
 
 先考虑具体使用场景，例如设备检修、备餐、包装和补货。用一句话写清机器人要做什么。再描述两种会让机器人作出不同选择的布局，保持指令和无关的外部特征一致。
 
-| 问题 | 背板插 U 盘 | 取指定茶罐 | 调平工作台 |
+| 问题 | 背板插 U 盘 | 取指定茶罐 | 断开风扇电源 |
 | --- | --- | --- | --- |
-| 信息缺在哪里 | 看不到背板插口 | 标签在合上的抽屉里面 | 从上面难以判断水平时的净空 |
-| 什么动作有帮助 | 绕看背板 | 拉开抽屉，再观察标签 | 从侧面比对座高与垫块厚度 |
-| 哪个决策会改变 | 插入位置 | 要抓的罐子 | 选哪一块垫块 |
-| 最后如何确认完成 | 真实插深、支撑、松手 | 目标罐落在碟中，其他罐归位，合上抽屉 | 垫块上下都承重，台面保持水平 |
+| 信息缺在哪里 | 看不到背板插口 | 抽屉正面的格位名牌在俯视图中被压缩 | 初始画面看不到两条线的远端 |
+| 什么动作有帮助 | 绕看背板 | 侧看名牌，记住 MINT 的格位后开抽屉 | 转头辨认电器，再顺着电线看回插座 |
+| 哪个决策会改变 | 插入位置 | 要抓的罐子 | 拔近端还是远端的插头 |
+| 最后如何确认完成 | 真实插深、支撑、松手 | 目标罐落在碟中，其他罐归位，合上抽屉 | 风扇插头拔出后放稳，收音机仍接在原插座 |
 
-先检查人会怎样操作。若能直接看到握持工具上的方向标记，就不应要求把头伸到工具下方寻找同样的信息。盖章任务将需要侧看的信息放在纸箱撕口，转动印章无法解决目标朝向的歧义。对准时如果手在动、参照物仍可见，应保持参照物在视野内。
+先想想人会怎样操作，尤其是能否直接把小件拿起来翻看。茶罐很轻，拿到眼前就能看清罐身的字。现在品名写在抽屉面板上，三只无字罐各自对应一个格位。显示器连着增高架，接线时更方便把视线移到屏幕下沿。沥水架里竖着的砧板和盘子自然遮住了空位。不要为了遮字给物品额外加盖，分拣架正面的白色标牌在初始图里就应该能定位。
+
+若能直接看到握持工具上的方向标记，就不应要求把头伸到工具下方寻找同样的信息。盖章任务将需要侧看的信息放在纸箱撕口，转动印章无法解决目标朝向的歧义。对准时如果手在动、参照物仍可见，应保持参照物在视野内。
 
 比较最接近的已有任务。只替换物体外观、颜色或文字，通常不会产生新的观察决策。优先考虑不同的取证方式、操作约束、读数精度和反馈时机。若不论布局如何变化，一套相同的动作和终态总能成功，应调整题目。
+
+给新任务选一对只改变关键答案的布局。用初始头部与两只腕部相机检查是否有捷径，再用专家的实际镜头确认手伸进来后线索是否仍可辨。把同一段动作原样换到另一布局，检查错误选项、错误方向和暂时成功后掉落是否都被判失败。与现有读表题高度相似时，优先作为专项保留。[核心集](../tasks/registry.py)单独列出有代表性的任务，新增定义仍由 `all` 自动发现。
 
 设计反光题时先判断高光掩盖信息还是提供信息。固定物体、光源和曝光，比较初始图、相机平移后的图和近看图。拼搭板的图样应能在避开高光后读清，检查擦痕则要让倒影经过样片。用实际灯具和材料产生反射，图文固定在物体表面。灯具限制写入 `cue.lamps`，同一任务的所有答案都用同一组候选灯具。详见[场景与光照](scenes.md)。
 
@@ -26,7 +30,7 @@
 ## 2. 分开设计指令、布局和判据
 
 - 指令只描述用户目标和必要的操作约束。模型从相机和机器人关节状态获取证据。把目标变体、物体位姿和接触力留给判分器，不把答案、读图位置、内部坐标或随机种子写进指令或观测。
-- 用 `from env.seed import sample_choice` 为每个随机因素取独立名称。比如 `sample_choice(seed, "filter.flow", ("positive", "negative"))` 与 `sample_choice(seed, "filter.tab", (0, 180))` 分开决定机身风向和新滤芯初向。
+- 用 `from env.seed import sample_choice` 为每个随机因素取独立名称。比如 `sample_choice(seed, "fan.side", SIDES)` 与 `sample_choice(seed, "fan.plug", SIDES)` 分开决定风扇所在的一侧和近端插孔所接的电线。
 - 在小型离散任务中尽量覆盖完整组合。固定可见因素，核对同一可见摆位下是否覆盖不同答案。换标签时不要让位置、颜色、握柄接缝、无关质量差异或可见零件顺序同步透露答案。
 - 例如[按图卡搭木屋](../tasks/definitions/build_card_house.py)分别抽取图中左墙颜色、烟囱方向、起始时左边的墙块颜色和屋顶起点。四个二选一因素组合成 16 个布局。对照[散件摆位相同的四种图样](active_perception.md)，核对墙块顺序和屋顶方向能否独立改变。
 - 将成功翻译成可观测的物理事实。明确首次按错、碰球或移走非目标件是否应立即失败，哪些状态允许修正。设定误差时对照尺寸与净空，给接触稳定留出时间。
@@ -66,11 +70,12 @@ bash scripts/usd_python.sh -m code_assets_gen.objects.build
 
 ## 4. 编写同名配置和任务代码
 
-[任务加载器](../tasks/registry.py)按文件名自动发现配对文件，无需注册列表或额外的 `__init__.py`。从仓库根目录运行，使用 `from tasks.registry import list_tasks, load_task`。建议用小写英文和下划线命名，`all` 用于整套命令。
+[任务加载器](../tasks/registry.py)按文件名自动发现配对文件，无需额外的 `__init__.py`。从仓库根目录运行，使用 `from tasks.registry import list_tasks, load_task`。建议用小写英文和下划线命名，保留 `all` 和 `core` 作为任务集名称。新任务会自动加入 `all`。评估它能否补充核心集缺少的观察方式后，再决定是否更新 `CORE_TASKS`。
 
 ```text
 tasks/
 ├── config/<task_id>.yaml
+├── deprecated/<retired_task_id>/
 └── definitions/<task_id>.py
 ```
 
@@ -81,6 +86,7 @@ tasks/
 | `instruction` | 给策略的自然语言指令，同组布局措辞一致 |
 | `max_steps` | 本回合允许的环境步数 |
 | `evaluation_seeds` | 互不重复的非负整数，覆盖选定组合 |
+| `table` | 可选。普通任务省略时用矩形桌。需要在半环两端工作时设为 `annular_table`，参考[半环桌测试](../test/test_annular_counter.py) |
 | `objects` | 物体名到初始配置的映射。`asset` 指向资产目录，`position` 为世界坐标，单位米，`yaw` 为绕 Z 轴的角度，单位度 |
 | `cue.kind` | `hidden` 表示关键信息隐藏或须交互才能取得。`viewpoint` 表示分辨、读数或几何对准依赖视角。`glare` 表示与反射方向相关的遮蔽或显现 |
 | `cue.lamps` | 可选。光学机制依赖灯型时列出可用灯具。例如调音台用 `[bench_key, inspection_bars]`，拼搭板用 `[card_spot]` |
@@ -91,10 +97,10 @@ tasks/
 
 ### 选择最接近的任务实现
 
-- 一般场景继承 [BaseTask](../tasks/core/base_task.py)。独立物体和多阶段操作可参考[取茶](../tasks/definitions/serve_tea_tin.py)、[补套筒](../tasks/definitions/replenish_socket_case.py)。
-- 多件堆叠需逐层检查支撑。参考[补杯垫](../tasks/definitions/restock_coasters.py)处理原有层序固定、备用件可互换的情形，参考[按图卡搭木屋](../tasks/definitions/build_card_house.py)处理两个支点同时承重。
+- 一般场景继承 [BaseTask](../tasks/core/base_task.py)。独立物体和多阶段操作可参考[取茶](../tasks/definitions/serve_tea_tin.py)、[按单配早餐](../tasks/definitions/serve_breakfast.py)。
+- 多件堆叠需逐层检查支撑。参考[按图卡搭木屋](../tasks/definitions/build_card_house.py)处理两个支点同时承重。
 - 搬运、选件与放置可继承 [TransferTask](../tasks/core/transfer_task.py)，实现相对于目标的 `placement`，参考[包裹分拣](../tasks/definitions/route_parcel.py)。
-- 带活动部件的仪器可继承 [InstrumentTask](../tasks/core/instrument_task.py)，实现 `readout`，参考[计时器](../tasks/definitions/set_timer_dial.py)或[定长挡块](../tasks/definitions/set_length_stop.py)。
+- 带活动部件的仪器可继承 [InstrumentTask](../tasks/core/instrument_task.py)，实现 `readout`，参考[计时器](../tasks/definitions/set_timer_dial.py)或[射灯](../tasks/definitions/aim_spotlight.py)。
 
 任务类名由文件名按下划线分词、各词首字母大写后拼接而成。例如 [balance_scale.py](../tasks/definitions/balance_scale.py) 定义 `BalanceScale`，[insert_usb.py](../tasks/definitions/insert_usb.py) 定义 `InsertUsb`。在类上指定 `Config`，并在同一个类中编写专家动作与判分逻辑。
 

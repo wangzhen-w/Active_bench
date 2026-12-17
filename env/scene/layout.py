@@ -27,6 +27,7 @@ class ScenePreset(NamedTuple):
     assets: dict
     surfaces: dict
     lighting: dict
+    task_only: dict
 
     @property
     def lamp_names(self):
@@ -85,11 +86,6 @@ def _lighting(sections, rooms, config):
     shared = catalog(skies)
     fixtures = catalog(lighting / "ceiling_lamp")
     lamps = selection("lamps", fixtures)
-    restricted = sections["lamps"].task_only
-    if not isinstance(restricted, list) or not set(restricted) <= fixtures.keys() or lamps["default"] in restricted:
-        raise ValueError(f"{config}: invalid lamps.task_only {restricted!r}. "
-                         "Use installed fixture names and keep the default available.")
-    lamps["task_only"] = restricted
     return {room: {"sky": selection("sky", shared | catalog(skies / room)),
                    "lamps": lamps} for room in rooms}
 
@@ -105,7 +101,16 @@ def load_scene_preset(config=DEFAULT_SCENE_CONFIG):
     rooms = {name: installed["room"][name] for name in room_names}
     tables = _matching_names(installed["table"], sections["table"], "table", config)
     assets = {"room": rooms, "table": tables}
-    return ScenePreset(defaults, assets, _surfaces(sections, config), _lighting(sections, rooms, config))
+    lighting = _lighting(sections, rooms, config)
+    task_only = {}
+    lamps = {name for profile in lighting.values() for name in profile["lamps"]["choices"]}
+    for axis, names in (("table", tables), ("lamps", lamps)):
+        restricted = sections[axis].task_only
+        if not isinstance(restricted, list) or not set(restricted) <= set(names) or defaults[axis] in restricted:
+            raise ValueError(f"{config}: invalid {axis}.task_only {restricted!r}. "
+                             "Use available assets and keep the default unrestricted.")
+        task_only[axis] = restricted
+    return ScenePreset(defaults, assets, _surfaces(sections, config), lighting, task_only)
 
 
 def scene_options(config=DEFAULT_SCENE_CONFIG):
@@ -164,8 +169,6 @@ def _room_options(entry, limits, pins, mode, seed, preset):
                 raise ValueError(f"No lighting profile for {entry.parent.name}.")
             spec = preset.lighting[entry.parent.name][axis]
             available = sorted(spec["choices"])
-            if axis not in limits and axis not in pins:
-                available = [name for name in available if name not in spec.get("task_only", ())]
             default = spec["default"]
         else:
             spec = preset.surfaces[axis]
@@ -175,6 +178,8 @@ def _room_options(entry, limits, pins, mode, seed, preset):
             palette = spec["by_room"].get(entry.parent.name)
             available = palette or sorted(spec["choices"])
             default = palette[0] if palette else spec["default"]
+        if axis in preset.task_only and axis not in limits and axis not in pins:
+            available = [name for name in available if name not in preset.task_only[axis]]
         allowed = limits.get(axis, available)
         requested = pins.get(axis)
         options = [name for name in allowed if name in available]

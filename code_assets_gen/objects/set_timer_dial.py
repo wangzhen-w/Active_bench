@@ -4,13 +4,15 @@ from itertools import product
 from math import cos, radians, sin
 
 from manifold3d import CrossSection
+from pxr import UsdGeom
 
 from .craft import inlay, smooth_turns
-from .instrument_parts import Assembly, NOTES, STOCK, bolts, disk, footplate, front, label, link
+from .instrument_parts import Assembly, NOTES, STOCK, bolts, disk, front, label, link
 from .model import box, plate, union
 
 FOLDER = "interval_timer"
-AXIS_Z = 93
+TILT_DEG = 35
+PIVOT = (0, -22, 105)
 REFERENCES = [
     "https://www.ia.omron.com/data_pdf/cat/h3cr_l084-e1_3_6_csm1013792.pdf?id=194#page=17",
     "https://www.ia.omron.com/support/guide/13/classifications.html",
@@ -37,33 +39,49 @@ def scale(m):
                 number = label(i*full_scale//6, 6.6, .2)
                 numbers.append(number.translate((57*sin(theta), 57*cos(theta), 0)))
             markers = union(ticks+numbers).translate((0, 0, 2.8))
-            m.part("Face", front(blanks-markers, 0, -45, AXIS_Z), "Ivory")
-            m.part("Markings", front(markers, 0, -45, AXIS_Z), "Ink")
+            m.part("Face", front(blanks-markers, 0, 0, 0), "Ivory")
+            m.part("Markings", front(markers, 0, 0, 0), "Ink")
     bezel = disk(0, 0, 2, 70, 4, 128) - disk(0, 0, 2, 66, 5, 128)
     rim = disk(0, 0, 4, 69.4, .4, 128) - disk(0, 0, 4, 68.6, 1, 128)
-    inlay(m, "Bezel", front(bezel, 0, -45, AXIS_Z), "Alloy",
-          "BezelLine", front(rim, 0, -45, AXIS_Z), "Charcoal")
-    m.convex_collider("Dial", front(disk(0, 0, 1.7, 70, 3.4), 0, -45, AXIS_Z), "Ivory")
+    inlay(m, "Bezel", front(bezel, 0, 0, 0), "Alloy",
+          "BezelLine", front(rim, 0, 0, 0), "Charcoal")
+    m.convex_collider("Dial", front(disk(0, 0, 1.7, 70, 3.4), 0, 0, 0), "Ivory")
 
 
 def frame():
     m = link(FOLDER, "Frame", ("Charcoal", "Steel", "Alloy", "Rubber", "Ivory", "Oxblood", "Ink"), brushed=True)
-    footplate(m, 172, 136, 13, "Charcoal")
-    housing = plate(0, 2, 93, 156, 94, 160, 8, 1.3)
-    cavity = plate(0, 2, 93, 150, 88, 154, 5)
-    bore = front(disk(0, 0, 0, 6.4, 8), 0, -44, AXIS_Z)
+
+    # Keep the feet level. Local Y is the spindle axis, so this inverse
+    # transform places the case and deck in the same frame as the scale.
+    def level(solid):
+        return solid.translate(tuple(-a for a in PIVOT)).rotate((TILT_DEG, 0, 0))
+
+    deck = level(plate(0, 0, 8.5, 172, 136, 9, 8, .9))
+    m.part("Deck", deck, "Charcoal")
+    m.convex_collider("Deck", deck, "Charcoal")
+    for i, (x, y) in enumerate(product((-71, 71), (-55, 55))):
+        pad = level(plate(x, y, 2, 22, 15, 4, 4, .6))
+        m.part(f"Pad{i}", pad, "Rubber")
+        m.convex_collider(f"Pad{i}", pad, "Rubber")
+
+    # Cut the front of the shell flush with the tilted bezel. Keep three
+    # millimetres of wall behind the scale and around the closed case.
+    housing = level(plate(0, -2.5, 93, 156, 125, 160, 8, 1.3)) ^ box(0, 100, 0, 180, 200, 300)
+    cavity = level(plate(0, -2.5, 93, 150, 119, 154, 5)) ^ box(0, 103, 0, 180, 200, 300)
+    bore = front(disk(0, 0, 0, 6.4, 8), 0, 1, 0)
     m.part("Housing", housing-cavity-bore, "Oxblood")
     m.convex_collider("Case", housing, "Oxblood")
     bushing = disk(0, 0, 0, 10, 15)-disk(0, 0, 0, 6.2, 16)
-    m.part("Bearing", front(bushing, 0, -34.5, AXIS_Z), "Steel")
-    bolts(m, "FaceScrews", [(x, -45, AXIS_Z+dz) for x, dz in product((-67, 67), (-70, 70))], facing=True)
-    # Cover seam, top identification and detent screws.
-    m.part("Gasket", plate(0, 2, 173.6, 154, 92, 1.2, 7), "Rubber")
-    lid = plate(0, 2, 175.7, 155, 93, 3, 7.5, .6)
+    m.part("Bearing", front(bushing, 0, 10.5, 0), "Steel")
+    bolts(m, "FaceScrews", [(x, 0, z) for x, z in product((-67, 67), (-70, 70))], facing=True)
+    m.part("Gasket", level(plate(0, 43, 173.6, 154, 33, 1.2, 6)), "Rubber")
+    lid = level(plate(0, 43, 175.7, 155, 34, 3, 7.5, .6))
     m.part("Cover", lid, "Charcoal")
-    m.convex_collider("Cover", plate(0, 2, 175.1, 155, 93, 4.2, 7), "Charcoal")
-    bolts(m, "TopScrews", [(x, y, 177.2) for x, y in product((-68, 68), (-35, 39))])
-    m.part("Identification", label("TIMER", 10).translate((0, 2, 177.2)), "Ivory")
+    m.convex_collider("Cover", lid, "Charcoal")
+    fastener = disk(0, 0, .75, 3.35, 1.5) - disk(0, 0, 1.5, 1.58, 1.9, 6)
+    screws = union(fastener.translate((x, y, 177.2)) for x, y in product((-68, 68), (34, 52)))
+    m.part("TopScrews", level(screws), "Steel")
+    m.part("Identification", level(label("TIMER", 10).translate((0, 43, 177.2))), "Ivory")
     scale(m)
     smooth_turns(m, "Bezel", "BezelLine", "Cover", "TopScrews", "FaceScrews", "Housing")
     m.export(NOTES + ["Three face plates marked in minutes. Equal-density ABS inlay keeps mass invariant.",
@@ -108,12 +126,16 @@ def build():
     frame()
     knob()
     assy = Assembly(FOLDER, "Timer")
-    base = assy.body("Frame")
-    rotor = assy.body("Knob", (0, -45, AXIS_Z))
-    assy.bearing("Spindle", base, rotor, "Y", (0, -45, AXIS_Z), (-108, 108), angular=True,
+    base = assy.body("Frame", PIVOT)
+    rotor = assy.body("Knob", PIVOT)
+    for part in (base, rotor):
+        UsdGeom.Xformable(part).AddRotateXOp().Set(-TILT_DEG)
+    UsdGeom.Xformable(rotor).AddRotateXYZOp().Set((0, 0, 0))
+    assy.bearing("Spindle", base, rotor, "Y", (0, 0, 0), (-108, 108), angular=True,
                  damping=.7, max_force=.016)
     assy.save([
         "Enlarged bench interval controller with selectable ranges, inspired by analogue timer relays.",
+        "The spindle and engraved plate face upward by 35 degrees on a level desk stand.",
         "Only the mechanical set point is evaluated. There is no countdown or electrical circuit.",
         "The rotary control resists motion with a 0.7 N m s/rad damper capped at 0.016 N m.",
         "The red pointer lies ahead of the scale. A positive Y rotation advances the time setting.",

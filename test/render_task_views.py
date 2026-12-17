@@ -39,22 +39,11 @@ def arrange(env, event):
         for name in ("Chest/Drawer", "TinA", "TinB", "TinC"):
             old = np.linalg.solve(frame, body_pose(body(env, name)))
             position(env, name, frame, old[:3, 3]*1000 + (0, -120, 0))
-    elif event == "case":
-        pivot = local_frame(env._task.objects["Case"], "Pivot")[:3, 3]*1000
+    elif event == "printer":
+        frame, lid = "Printer", "Cover"
+        pivot = local_frame(env._task.objects[frame], "Pivot")[:3, 3]*1000
         turn = Rotation.from_euler("y", 101., degrees=True).as_matrix()
-        position(env, "Lid", body_pose(body(env, "Case")), pivot-turn@pivot, turn)
-    elif event == "gate":
-        deck = body_pose(body(env, "Run"))
-        gate = np.linalg.solve(deck, body_pose(body(env, "Gate")))
-        position(env, "Gate", deck, gate[:3, 3]*1000+(0, 23., 0))
-        for _ in range(round(5/sim.settings.dt)):
-            sim.step(render=False)
-            ball = np.linalg.solve(body_pose(body(env, "Run")), body_pose(body(env, "Marble")))
-            # The louvres are skewed. At ball height the sight line intersects x = +3 mm.
-            if .001 < ball[0, 3] < .004:
-                print("Window position (mm)", ball[:3, 3]*1000, flush=True)
-                return
-        raise RuntimeError("Marble did not cross the inspection window.")
+        position(env, lid, body_pose(body(env, frame)), pivot-turn@pivot, turn)
     elif event == "poise":
         position(env, "Scale/Poise", body_pose(body(env, "Scale/Beam")), (103, 0, -17))
         for _ in range(round(1.35/sim.settings.dt)):

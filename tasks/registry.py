@@ -9,11 +9,38 @@ from .core.base_task import BaseTask
 
 _ROOT = Path(__file__).parent
 
+# Sample different reasons to change view without counting several variants of
+# the same dial-reading problem. New definitions always join "all" automatically.
+CORE_TASKS = (
+    "serve_breakfast",
+    "unplug_fan",
+    "fetch_spice_tin",
+    "aim_spotlight",
+    "rack_clean_plate",
+    "connect_monitor_power",
+    "clear_printer_jam",
+    "recover_remote",
+    "serve_tea_tin",
+    "balance_scale",
+    "build_card_house",
+    "complete_domino_chain",
+    "fit_clevis_pin",
+    "mark_surface_defect",
+)
 
-def list_tasks() -> list[str]:
+
+def list_tasks(suite: str = "all") -> list[str]:
     configs = {p.stem for p in (_ROOT / "config").glob("*.yaml") if p.is_file()}
     modules = {p.stem for p in (_ROOT / "definitions").glob("*.py") if p.is_file()}
-    return sorted(name for name in configs & modules if name.isidentifier())
+    available = {name for name in configs & modules if name.isidentifier()}
+    if suite == "all":
+        return sorted(available)
+    if suite != "core":
+        raise ValueError(f"Unknown suite {suite!r}. Choose 'core' or 'all'.")
+    missing = set(CORE_TASKS) - available
+    if missing:
+        raise FileNotFoundError(f"Incomplete core tasks: {', '.join(sorted(missing))}")
+    return list(CORE_TASKS)
 
 
 def load_task(name: str, *, check_assets=True) -> BaseTask:

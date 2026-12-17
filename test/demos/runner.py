@@ -10,7 +10,7 @@ from env.motion.control import joint_state
 from env.simulation.runtime import application
 from env.task_env import TaskEnv
 from tasks.registry import load_task
-from test.demos.catalog import CATALOG
+from test.demos.catalog import CATALOG, select_tasks
 from test.demos.driver import Pilot, EpisodeEnded, serial
 
 
@@ -136,7 +136,7 @@ def jobs(folder, cases, *, resume, standalone):
     return todo
 
 
-def render(folder, cases, *, mode, verbose, standalone):
+def render(folder, cases, *, mode, verbose, standalone, suite):
     import shutil
     import tempfile
 
@@ -162,7 +162,7 @@ def render(folder, cases, *, mode, verbose, standalone):
             print(f"Recorded {target}", flush=True)
         else:
             publish(take, folder)
-            build(folder, partial=True)
+            build(folder, partial=True, suite=suite)
             shutil.rmtree(take)
     if failed:
         raise RuntimeError(
@@ -173,7 +173,7 @@ def render(folder, cases, *, mode, verbose, standalone):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("output", type=Path)
-    parser.add_argument("tasks", nargs="*", help="Registered task names, default all")
+    parser.add_argument("tasks", nargs="*", help="Task names, core or all (default)")
     parser.add_argument(
         "--mode",
         choices=["record", "sample", "probe"],
@@ -187,15 +187,12 @@ def main():
     parser.add_argument("--log-phases", action="store_true", help="Log privileged waypoint diagnostics")
     parser.add_argument("--renderer-gpu", type=int, default=0)
     args = parser.parse_args()
-    tasks = args.tasks or ["all"]
-    if tasks == ["all"]:
-        tasks = list(CATALOG)
-    if len(set(tasks)) != len(tasks) or not set(tasks) <= CATALOG.keys():
-        parser.error("Choose all or unique names from " + ", ".join(CATALOG))
+    suite = "core" if args.tasks == ["core"] else "all"
     if args.resume and args.mode != "record":
         parser.error("--resume requires --mode record")
     standalone = args.seed is not None or args.all_layouts
     try:
+        tasks = select_tasks(args.tasks)
         cases = layouts(tasks, seed=args.seed, all_layouts=args.all_layouts)
     except ValueError as error:
         parser.error(str(error))
@@ -205,11 +202,11 @@ def main():
         cases = jobs(folder, cases, resume=args.resume, standalone=standalone)
     if cases:
         with application(args.renderer_gpu):
-            render(folder, cases, mode=args.mode, verbose=args.log_phases, standalone=standalone)
+            render(folder, cases, mode=args.mode, verbose=args.log_phases, standalone=standalone, suite=suite)
     elif not standalone:
         from test.demos.gallery import build
 
-        build(folder, partial=True)
+        build(folder, partial=True, suite=suite)
 
 
 if __name__ == "__main__":
