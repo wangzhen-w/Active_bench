@@ -2,12 +2,12 @@ instruction: Refill the holder with cork coasters until the top of the stack is 
 max_steps: 2250
 evaluation_seeds: [0, 2, 3, 5, 6, 13]
 objects:
-  Holder: {asset: coaster_caddy, position: [-0.134, 0.072, 0.76504], yaw: -25}
-  BaseA: {asset: cork_round, position: [-0.134, 0.072, 0.77908], yaw: 37}
-  BaseB: {asset: cork_round, position: [-0.134, 0.072, 0.78912], yaw: -83}
-  SpareA: {asset: cork_round, position: [-0.238, -0.127, 0.76504], yaw: 147}
-  SpareB: {asset: cork_round, position: [-0.135, -0.127, 0.76504], yaw: 32}
-  SpareC: {asset: cork_round, position: [-0.032, -0.127, 0.76504], yaw: -20}
+  Holder: {asset: coaster_caddy, position: [-0.163, 0.025, 0.76504], yaw: -90}
+  BaseA: {asset: cork_round, position: [-0.163, 0.025, 0.77908], yaw: 37}
+  BaseB: {asset: cork_round, position: [-0.163, 0.025, 0.78912], yaw: -83}
+  SpareA: {asset: cork_round, position: [-0.257, -0.139, 0.76504], yaw: 147}
+  SpareB: {asset: cork_round, position: [-0.155, -0.139, 0.76504], yaw: 32}
+  SpareC: {asset: cork_round, position: [-0.053, -0.139, 0.76504], yaw: -20}
 cue:
   kind: viewpoint
   description: How many layers separate the exposed cork rim from the green stripe on the nearer rail when viewed level?

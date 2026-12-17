@@ -1,0 +1,145 @@
+# One registered demonstration per task. Two timeline markers use [phase, frame offset, caption].
+build_card_house:
+  seed: 2
+  note: 稍向一侧偏头避开高光，照着图卡摆好门窗和烟囱。搭建时图卡一直留在视野里。
+  moments:
+    - ["build plan",-14,"绕开高光"]
+    - ["Roof over target",2,"屋顶对齐两面墙"]
+insert_usb:
+  seed: 1
+  note: 拿起 U 盘时看向机箱背板，找到带蓝色内舌的插口，跟着接头看它插到底。
+  moments:
+    - ["high",0,"找到背面插口"]
+    - ["seat",-24,"插入接口"]
+catch_marble:
+  seed: 1
+  note: 放闸后盯住斜窗。黄球经过一瞬间，右手随即把接杯滑到对应出口。
+  moments:
+    - ["at window",0,"黄球经过斜窗"]
+    - ["clear",-3,"接杯已移到位"]
+serve_tea_tin:
+  seed: 0
+  note: 拉开抽屉，俯身辨认罐身上的文字，再将薄荷茶放到碟子上并关好抽屉。
+  moments:
+    - ["compare labels",-14,"读出 MINT"]
+    - ["clear tea",0,"茶罐落在碟中"]
+mark_surface_defect:
+  seed: 2
+  note: 让条灯的倒影从左到右扫过三片样片，把标记放在有擦痕的 01 号前方。
+  moments:
+    - ["raking light",-10,"辨认划痕"]
+    - ["release Marker",2,"放下标记"]
+fit_clevis_pin:
+  seed: 0
+  note: 沿销轴观察，先把橙色滑块移到中线，再看孔内偏差微调。保持视线并将销推穿。
+  moments:
+    - ["inspect lug",-5,"辨认孔内偏差"]
+    - ["sight through",-9,"复查通孔"]
+set_audio_mix:
+  seed: 0
+  note: 避开面板上的白色反光，读出两个通道的目标值，分别移动推子。
+  moments:
+    - ["mixer targets",-13,"读数 2 和 8"]
+    - ["Music clear",0,"推子滑到 8"]
+reset_service_panel:
+  seed: 0
+  note: 查看遮檐下的通道号，只按住对应按键，随后松手。
+  moments:
+    - ["channel display",-12,"侧看通道号"]
+    - ["hold channel",-4,"按住 2 号键"]
+pack_spare_battery:
+  seed: 13
+  note: 换到能分辨电量条的位置，选出满电的电池放进旅行盒。
+  moments:
+    - ["charge bars",-13,"看清电量"]
+    - ["clear PackLeft",-12,"满电电池入盒"]
+balance_scale:
+  seed: 5
+  note: 先把游码推到中段，等红针停稳。根据偏转方向再推一次，直到红针回到绿带。
+  moments:
+    - ["read needle 0",-3,"松手看指针偏向"]
+    - ["trim 1 push",-4,"按指针偏向微调"]
+stamp_carton:
+  seed: 0
+  note: 侧看纸箱盖沿下的橙色撕口，按章顶箭头转腕，将箭头朝着撕口所在的一端压印一次。
+  moments:
+    - ["opening tab",-10,"确认撕口在右端"]
+    - ["press",-4,"压印箭头"]
+replenish_socket_case:
+  seed: 6
+  note: 翻开盒盖，核对空位的规格和备件尺寸，补齐后合盖。
+  moments:
+    - ["empty socket",-12,"读出缺失规格"]
+    - ["L home",-12,"10 号套筒入位"]
+replace_air_filter:
+  seed: 4
+  note: 绕到侧面看气流方向，取出旧滤芯放入回收位，再按箭头装入新的滤芯。
+  moments:
+    - ["airflow arrow",-12,"查看气流箭头"]
+    - ["carry Spare",-20,"对齐新滤芯箭头"]
+level_platform:
+  seed: 13
+  note: 从台板侧面查看支座，再比较三个垫块的厚度。抬起铰接面板放入合适的垫块。
+  moments:
+    - ["check seat",-11,"检查支座"]
+    - ["approach gap",0,"送入 36 mm 垫块"]
+quarantine_bottle:
+  seed: 3
+  note: 侧看三只瓶盖下的封环，夹起封环破损的瓶子，跟随瓶身看向红色隔离盒。
+  moments:
+    - ["check seals",-10,"找到封环缺口"]
+    - ["release BottleC",17,"移入隔离位"]
+mount_spool:
+  seed: 0
+  note: 从轮缘侧面核对绕线方向，再把匹配的卷筒套到支轴上。
+  moments:
+    - ["read hubs",-11,"查看绕线标记"]
+    - ["engage spindle",-3,"对准支轴"]
+shelve_tray:
+  seed: 2
+  note: 俯身确认下面两层已有盒子，再将橙色托盘送入顶层，手柄留在外面。
+  moments:
+    - ["vacant shelf",-10,"确认顶层空位"]
+    - ["enter shelf",-4,"送入层架"]
+hang_mug:
+  seed: 4
+  note: 从层板下辨别凸出的挂杆，用杯柄穿过杆端，再松手让杯子悬挂。
+  moments:
+    - ["right shelf",-12,"查看层板下的挂杆"]
+    - ["thread peg",0,"套过杆端"]
+restock_coasters:
+  seed: 6
+  note: 平视杯垫架上的绿线，补入两片杯垫，确认顶面与绿线齐平。
+  moments:
+    - ["level stripe",-9,"比较绿线"]
+    - ["over rack 1",-4,"放入第二片"]
+set_dosing_volume:
+  seed: 3
+  note: 观察凹槽里的指针与刻度关系，推动橙色活塞，将空量具设为 50 mL。
+  moments:
+    - ["millilitre scale",-10,"读初始刻度"]
+    - ["plunger push",-5,"推到 50 mL"]
+set_timer_dial:
+  seed: 8
+  note: 先看清表盘和指针，再转动旋钮，最后检查指针是否对准 20 分钟。
+  moments:
+    - ["read dial",-11,"对照表盘"]
+    - ["turn pointer",-4,"旋转指针"]
+set_length_stop:
+  seed: 5
+  note: 看清标尺和挡块的位置，将挡块推到 100 mm，再放入管材并贴紧挡块。
+  moments:
+    - ["stop scale",-9,"对照刻度"]
+    - ["seat tube",-3,"管端贴紧挡块"]
+route_parcel:
+  seed: 6
+  note: 从包裹顶面读出地址字母，低头看清遮檐下的格口标牌，将包裹放进 B 格。
+  moments:
+    - ["address slots",-11,"核对格口标牌"]
+    - ["clear Parcel",-12,"放入 B 格"]
+complete_domino_chain:
+  seed: 3377
+  note: 先从两侧看清缺口右端的四点和左端的五点，再从横排中选牌，转半圈后放入缺口。
+  moments:
+    - ["right pips",-10,"右端四点"]
+    - ["left pips",-10,"左端五点"]

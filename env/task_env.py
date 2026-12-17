@@ -12,8 +12,7 @@ from env.camera.observation import CameraObservations, vision_space
 from env.environment import Environment
 from env.motion.control import action_space, commands, joint_state
 from env.seed import new_seed
-from tasks.base import Outcome
-from tasks.task_register import load_task
+from tasks.registry import load_task
 
 
 class TaskEnv(gym.Env):
@@ -103,7 +102,6 @@ class TaskEnv(gym.Env):
                 sim.step()
             self._task.reset(sim)
             self._steps = 0
-            self._outcome = Outcome(False, {})
             self._head_travel = 0.
             self._head_rotation = 0.
             self._last_head = None
@@ -135,11 +133,11 @@ class TaskEnv(gym.Env):
             for arm, start, delta, velocity in plans:
                 arm.command(start + (tick / self._ticks) * delta, velocity)
             self._sim.step()
-            self._outcome = self._task.evaluate()
+            self._task.evaluate()
         self._steps += 1
         obs = self._observe()
         # Do not act as an oracle while a policy sweeps a dial or tries bins in succession.
-        if self._outcome.failure is None and self._steps < self.config.max_steps:
+        if self._task.outcome.failure is None and self._steps < self.config.max_steps:
             return obs, 0., False, False, {}
         info = self.finish()
         terminated = info["reason"] != "timeout"
@@ -150,8 +148,8 @@ class TaskEnv(gym.Env):
         if not self._running:
             raise gym.error.ResetNeeded("Call reset() before submitting a new episode")
         self._running = False
-        outcome = self._outcome
-        success = bool(outcome.success) and outcome.failure is None
+        outcome = self._task.outcome
+        success = self._task.check_success()
         reason = "timeout" if self._steps >= self.config.max_steps else "incomplete"
         return dict(success=success, reason="success" if success else outcome.failure or reason,
                     steps=self._steps, seconds=round(self._steps * self.dt, 9), metrics=outcome.metrics,

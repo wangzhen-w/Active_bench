@@ -2,10 +2,10 @@ instruction: Put the used filter in the USED slot. Fit the clean filter into the
 max_steps: 2000
 evaluation_seeds: [0, 2, 3, 4]
 objects:
-  Cleaner: {asset: air_cleaner, position: [-0.145, -0.085, 0.76504]}
-  Caddy: {asset: filter_caddy, position: [-0.135, 0.142, 0.76504]}
-  Used: {asset: spent_filter, position: [-0.145, -0.085, 0.78208]}
-  Spare: {asset: clean_filter, position: [-0.189, 0.142, 0.77508]}
+  Cleaner: {asset: air_cleaner, position: [-0.165, -0.060, 0.76504], yaw: -90}
+  Caddy: {asset: filter_caddy, position: [-0.145, 0.090, 0.76504]}
+  Used: {asset: spent_filter, position: [-0.165, -0.060, 0.78208], yaw: -90}
+  Spare: {asset: clean_filter, position: [-0.199, 0.090, 0.77508]}
 cue:
   kind: hidden
   description: Which way does the side airflow arrow point, and must the clean cartridge be turned around?

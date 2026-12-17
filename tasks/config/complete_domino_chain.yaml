@@ -9,11 +9,11 @@ evaluation_seeds: [
 ]
 
 objects:
-  Board: {asset: domino_board, position: [-0.135, 0, 0.76504]}
-  TileA: {asset: domino_tile, position: [-0.240, 0.200, 0.77304]}
-  TileB: {asset: domino_tile, position: [-0.168, 0.200, 0.77304]}
-  TileC: {asset: domino_tile, position: [-0.096, 0.200, 0.77304]}
-  TileD: {asset: domino_tile, position: [-0.024, 0.200, 0.77304]}
+  Board: {asset: domino_board, position: [-0.197, 0, 0.76504], yaw: -90}
+  TileA: {asset: domino_tile, position: [-0.197, 0.318, 0.77304]}
+  TileB: {asset: domino_tile, position: [-0.197, 0.214, 0.77304]}
+  TileC: {asset: domino_tile, position: [-0.197, -0.214, 0.77304]}
+  TileD: {asset: domino_tile, position: [-0.197, -0.318, 0.77304]}
 
 cue:
   kind: hidden

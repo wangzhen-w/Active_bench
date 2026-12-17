@@ -1,6 +1,27 @@
 # 录制和检查任务演示
 
-每个任务选取一个已注册的布局，在固定场景下从重置后的第一帧录到提交。24 段演示用于审查线索、相机运动、抓取接触与完成状态。演示脚本知晓布局，可以查询仿真物体位姿。它们与[正式评测](evaluation.md)中的模型分开运行。演示通过，只能说明这些具体布局上出现过满足判据的执行轨迹，不能据此估算 VLA 成功率、主动相机收益或其余布局的可解率。
+默认图册为每个任务选取一个已注册的布局，在固定场景下从重置后的第一帧录到提交。也可以单独指定种子或遍历所有布局。24 段演示用于审查线索、相机运动、抓取接触与完成状态。演示脚本知晓布局，可以查询仿真物体位姿。它们与[正式评测](evaluation.md)中的模型分开运行。演示通过，只能说明这些具体布局上出现过满足判据的执行轨迹，不能据此估算 VLA 成功率、主动相机收益或其余布局的可解率。
+
+## 专家与判分
+
+在[任务目录](task_ideas.md)点击类名，即可在同一文件中查看专家动作和物理判据。例如，对孔穿销的任务编号是 `fit_clevis_pin`，类名是 [`FitClevisPin`](../tasks/definitions/fit_clevis_pin.py)。
+
+- `play_once(self, p)` 编排观察、调整滑块、复查和推入销钉的全过程。
+- `readout(self, relative, contacts)` 测量内孔偏差、销头伸出量并检查操作顺序。[仪器任务基类](../tasks/core/instrument_task.py)检查松手与稳定。[任务配置](../tasks/config/fit_clevis_pin.yaml)列出指令、布局、物体位置和判据阈值。
+
+[演示程序](../test/demos/runner.py)在重置环境后创建 [`Pilot`](../test/demos/driver.py) 实例 `p`，调用 `env._task.play_once(p)`。正式评测不调用该方法。
+
+`p.move` 的位置用相对桌面的毫米数，`p.grip` 的参数是两指间距。`p.hold` 的单位为秒。`paths.json` 里带 `track` 的动作可以和接下来的手部轨迹同步，其他动作完成后会留出观察时间。`result.json` 的 `views` 记录每次观察的启动帧和名称。
+
+- [穿销](../tasks/definitions/fit_clevis_pin.py)只执行一次 `p.look("offset bore")`。初始时内孔可能完全藏在外孔后面。右手先将滑块移到工装中线，露出内孔，再按偏差微调。调整、复查和推入销钉期间镜头持续对准插口。
+- [表面检查](../tasks/definitions/mark_surface_defect.py)让条灯倒影依次经过三块黑色样片。所有布局的检查顺序相同，检查完再伸手取标记。
+- [配平天平](../tasks/definitions/balance_scale.py)在释放后根据横梁偏角修正游码。密封样品的质量不参与动作计算。
+- [积木搭建](../tasks/definitions/build_card_house.py)偏头避开图卡反光，装配区和散件仍在视野内。
+- [方向章](../tasks/definitions/stamp_carton.py)侧看纸箱撕口，用章顶标记定向。方柄允许从两对相对的平面中选择抓取方向。
+- [骨牌链](../tasks/definitions/complete_domino_chain.py)沿横排先看右端开口，再移向左端开口。读完两端才抬头比较四张备选牌，选牌和放牌时都能看到缺口。
+- [滚珠接取](../tasks/definitions/catch_marble.py)等待球实际到达斜窗，根据当时的球心横向位置移杯。直道和弯道的等待时间不同。
+
+每次控制步由 `TaskEnv` 调用任务的 `evaluate()` 更新判据。[基类](../tasks/core/base_task.py)的 `check_success()` 只读最近结果，多次查询不会改变保压或放稳时长。成功状态以提交时为准，脚本可在保持成功后撤手。模型端使用 `None` 提交，无法访问示范脚本、物体真值和中间判定。
 
 ## 怎样看视频
 
@@ -41,7 +62,29 @@ GPU=6 bash test/headless.sh -m test.demos.runner "$out" all --resume
 
 在显存有限的机器上，可分多批运行，命令行列出本批的任务名。进程中的每项任务都会重新创建场景。录制失败的临时目录保留在输出位置，便于排查。已经发布的条目默认不会被覆盖。`--resume` 检查文件、种子和相机轨迹后跳过完整条目。修改场景、动作或材质后要换一个空输出目录，避免复用旧视频。
 
-[演示清单](../test/demos/catalog.yaml)为每个任务指定布局种子、场景和两个中间时刻。`scene: null` 使用 `clean`，整数选择 `random` 模式对应的场景种子。清单的中间时刻写作“动作阶段、相对帧偏移、说明”，以本次执行的阶段记录定位。开发动作时可使用 `--mode probe` 跳过初始化之后的渲染，或使用 `--mode sample` 仅在阶段端点采样图片。两者只保存调试资料。`--log-phases` 会输出含物体真值的诊断，请将日志与模型隔离。
+[演示清单](../test/demos/catalog.yaml)指定每个任务用于录制的布局和两个中间时刻。清单按动作阶段和相对帧偏移定位，说明文字对应所选布局。演示统一用 `clean` 场景、矩形桌、白橡木桌面和固定室内环境。光照跟随任务约束，积木图卡使用偏轴圆灯。
+
+### 指定布局
+
+例如，单独录制方向章的第 7 号布局，检查两路视频，并在新环境中重放保存的关节指令。
+
+```bash
+GPU=6 bash test/headless.sh -m test.demos.runner "$out" stamp_carton --seed 7
+.venv/bin/python -B -m test.demos.check "$out/takes/stamp_carton/7" --seed 7
+GPU=6 bash test/headless.sh -m test.demos.replay "$out" stamp_carton --seed 7
+```
+
+显式选择 `--seed` 或 `--all-layouts` 时，每段录像写入 `takes/<任务>/<种子>/`。其中有 `head.mp4`、`four.mp4`、阶段原帧、动作、实测轨迹和判分结果，重放后会增加 `replay.json`。这些录像与图册分开保存，避免把图册布局的线索说明套到其他布局上。`--resume` 会按任务和种子检查已有录像。批量运行可以把上面的 `--seed 7` 换成 `--all-layouts`，检查单段录像时仍需指定对应种子。
+
+用 `--mode probe` 跑物理动作，或用 `--mode sample` 保留动作阶段的相机画面。两种模式都可以指定单个注册种子，或按配置遍历全部布局。每次运行创建独立目录。`--log-phases` 会输出物体真值，日志需要与模型隔离。
+
+```bash
+GPU=6 bash test/headless.sh -m test.demos.runner "$out/probes" fit_clevis_pin --mode sample --seed 0
+GPU=6 bash test/headless.sh -m test.demos.runner "$out/probes" balance_scale stamp_carton --mode probe --all-layouts
+GPU=6 bash test/headless.sh -m test.demos.runner "$out/probes" all --mode probe --all-layouts
+```
+
+### 生成图册和合辑
 
 如需兼容不带 H.264 解码器的浏览器，安装带 `libvpx-vp9` 的 FFmpeg。下列命令会补充 WebM 副本，并可选生成带章节的 1600 × 900 速览。`font` 指向支持简体中文的本地字体。只录制一部分任务时运行 `gallery` 加 `--partial`，可省略全册速览和全量检查。
 
@@ -82,7 +125,7 @@ GPU=6 bash test/headless.sh -m test.render_material_samples "$out/materials"
 | `7:13`、`13` | 右臂关节、右夹爪开度 | 弧度、0 闭合到 1 全开 |
 | `14:20` | 相机臂关节 | 弧度 |
 
-[相机路径](../test/demos/paths.json)由仿真相机臂的六个关节角描述。[执行器](../test/demos/views.py)用保形分段三次插值和缓入缓出控制起停，在动作阶段触发新的观察方向。接近机箱时沿侧面移动，接口清楚后一直保持到撤手。检查量具时降低镜头以控制视差，检查图卡时移出灯具的镜面反射区域。局部遮挡可通过同步腕部和旁观画面核对。
+[相机路径](../test/demos/paths.json)由仿真相机臂的六个关节角描述。[执行器](../test/demos/views.py)用保形分段三次插值和缓入缓出控制起停，在动作阶段触发新的观察方向。拿起 U 盘时看向机箱背板，保持插口在视野中，随接头移动。检查量具时降低镜头以控制视差，检查图卡时移出灯具的镜面反射区域。局部遮挡可通过同步腕部和旁观画面核对。
 
 ## 用录制动作在普通环境中重放
 

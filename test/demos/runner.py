@@ -1,0 +1,216 @@
+"""Run privileged demonstration scripts separately from the blind policy evaluator."""
+
+import argparse
+import json
+from pathlib import Path
+
+import numpy as np
+
+from env.motion.control import joint_state
+from env.simulation.runtime import application
+from env.task_env import TaskEnv
+from tasks.registry import load_task
+from test.demos.catalog import CATALOG
+from test.demos.driver import Pilot, EpisodeEnded, serial
+
+
+class Rehearsal(TaskEnv):
+    """Omit subsequent RGB frames during physics-only waypoint development."""
+
+    def reset(self, **kwargs):
+        self.fast = False
+        initial = super().reset(**kwargs)
+        self.fast = True
+        self.paint = self._sim.render
+        self._sim.render = lambda: None
+        return initial
+
+    def snapshot(self):
+        for _ in range(8):
+            self.paint()
+        return super()._observe()
+
+    def _observe(self):
+        if not self.fast:
+            return super()._observe()
+        return {"state": joint_state(self._arms)}
+
+
+def run_one(root, name, seed=None, mode="probe", verbose=True):
+    seed = CATALOG[name]["seed"] if seed is None else seed
+    root.mkdir(parents=True, exist_ok=True)
+    from test.demos.record import Filming
+
+    with (Filming if mode == "record" else Rehearsal)(
+        name, scene_mode="clean"
+    ) as env:
+        if seed not in env.config.evaluation_seeds:
+            raise ValueError("Use a registered layout for the demonstration")
+        obs, _ = env.reset(seed=seed)
+        if env._task.check_success():
+            raise RuntimeError(f"{name} seed {seed} was already solved at reset")
+        print("RESET", name, seed, env.scene["room"], env.scene["lamps"], flush=True)
+        recorder = None
+        if mode in ("record", "sample"):
+            from test.demos.record import Recorder
+
+            recorder = Recorder(root, mode, env.dt)
+        try:
+            p = Pilot(env, obs, recorder, verbose)
+            p.mark("initial")
+            try:
+                p.hold(0.4)
+                env._task.play_once(p)
+                if p.tracking:
+                    raise ValueError(f"{name}: camera is still moving at the end of play_once")
+                p.hold(0.72, "end")
+            except EpisodeEnded:
+                pass
+            result = p.info or env.finish()
+            if result["success"] != env._task.check_success():
+                raise RuntimeError(f"{name} seed {seed} has inconsistent task and environment verdicts")
+            print("RESULT", json.dumps(result, default=serial, ensure_ascii=False), flush=True)
+            record = dict(
+                task=name,
+                seed=seed,
+                scene=env.scene,
+                mode=mode,
+                instruction=obs["instruction"],
+                time_step=env.dt,
+                phases=p.notes,
+                views=p.view_starts,
+                result=result,
+            )
+            if recorder is not None:
+                record.update(recorder.details())
+            np.save(root / "actions.npy", np.asarray(p.history))
+            (root / "result.json").write_text(
+                json.dumps(record, default=serial, ensure_ascii=False, allow_nan=False, indent=2) + "\n"
+            )
+            return result
+        finally:
+            if recorder:
+                recorder.close()
+
+
+def layouts(tasks, *, seed=None, all_layouts=False):
+    """List registered layouts in deterministic order before starting Kit."""
+    if seed is not None and (len(tasks) != 1 or all_layouts):
+        raise ValueError("Choose one task when specifying a single seed")
+    result = []
+    for name in tasks:
+        registered = load_task(name).config.evaluation_seeds
+        selected = registered if all_layouts else [CATALOG[name]["seed"] if seed is None else seed]
+        for number in selected:
+            if number not in registered:
+                raise ValueError(f"{name} has no registered layout {number}")
+            result.append((name, number))
+    return result
+
+
+def take_dir(folder, task, seed):
+    """Keep explicitly selected layouts separate from the annotated gallery."""
+    return folder / "takes" / task / str(seed)
+
+
+def jobs(folder, cases, *, resume, standalone):
+    """Only skip matching, verified movies when resuming an interrupted run."""
+    from test.demos.check import check
+
+    todo = []
+    for task, seed in cases:
+        if standalone:
+            target = take_dir(folder, task, seed)
+            files = [target]
+        else:
+            target = folder / "episodes" / task
+            files = [target / "result.json", folder / (task + ".mp4"), folder / "multiview" / (task + ".mp4")]
+        if not any(path.exists() for path in files):
+            todo.append((task, seed))
+        elif not resume:
+            raise FileExistsError(f"{target} already exists. Use --resume or a new output folder.")
+        elif standalone:
+            check(target, layout=(task, seed))
+        elif check(target, gallery=folder)["task"] != task:
+            raise ValueError(f"Wrong capture in {target}")
+    return todo
+
+
+def render(folder, cases, *, mode, verbose, standalone):
+    import shutil
+    import tempfile
+
+    from test.demos.check import check, publish
+    from test.demos.gallery import build
+
+    failed = []
+    for task, seed in cases:
+        take = Path(tempfile.mkdtemp(prefix=f"{task}-{seed}-", dir=folder))
+        print(f"Running {task} seed {seed} in {take}", flush=True)
+        result = run_one(take, task, seed=seed, mode=mode, verbose=verbose)
+        if not result["success"]:
+            # Keep evidence for diagnosis. Never put a failed take in the index.
+            failed.append(f"{task} seed {seed}")
+            continue
+        if mode != "record":
+            continue
+        if standalone:
+            check(take, layout=(task, seed))
+            target = take_dir(folder, task, seed)
+            target.parent.mkdir(exist_ok=True, parents=True)
+            take.rename(target)
+            print(f"Recorded {target}", flush=True)
+        else:
+            publish(take, folder)
+            build(folder, partial=True)
+            shutil.rmtree(take)
+    if failed:
+        raise RuntimeError(
+            f"Unsuccessful demonstrations left for inspection in {folder}: {', '.join(failed)}"
+        )
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("output", type=Path)
+    parser.add_argument("tasks", nargs="*", help="Registered task names, default all")
+    parser.add_argument(
+        "--mode",
+        choices=["record", "sample", "probe"],
+        default="record",
+        help="Full video, rendered phase frames, or physics rehearsal",
+    )
+    selection = parser.add_mutually_exclusive_group()
+    selection.add_argument("--seed", type=int, help="Run a registered layout of one task")
+    selection.add_argument("--all-layouts", action="store_true", help="Run every registered layout")
+    parser.add_argument("--resume", action="store_true", help="Verify and reuse existing published movies")
+    parser.add_argument("--log-phases", action="store_true", help="Log privileged waypoint diagnostics")
+    parser.add_argument("--renderer-gpu", type=int, default=0)
+    args = parser.parse_args()
+    tasks = args.tasks or ["all"]
+    if tasks == ["all"]:
+        tasks = list(CATALOG)
+    if len(set(tasks)) != len(tasks) or not set(tasks) <= CATALOG.keys():
+        parser.error("Choose all or unique names from " + ", ".join(CATALOG))
+    if args.resume and args.mode != "record":
+        parser.error("--resume requires --mode record")
+    standalone = args.seed is not None or args.all_layouts
+    try:
+        cases = layouts(tasks, seed=args.seed, all_layouts=args.all_layouts)
+    except ValueError as error:
+        parser.error(str(error))
+    folder = args.output.resolve()
+    folder.mkdir(parents=True, exist_ok=True)
+    if args.mode == "record":
+        cases = jobs(folder, cases, resume=args.resume, standalone=standalone)
+    if cases:
+        with application(args.renderer_gpu):
+            render(folder, cases, mode=args.mode, verbose=args.log_phases, standalone=standalone)
+    elif not standalone:
+        from test.demos.gallery import build
+
+        build(folder, partial=True)
+
+
+if __name__ == "__main__":
+    main()

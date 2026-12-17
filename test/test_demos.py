@@ -1,0 +1,406 @@
+"""Offline checks on the demonstration catalogue and the assembled camera arm."""
+
+from inspect import signature
+import json
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from types import SimpleNamespace
+import unittest
+from unittest.mock import Mock, patch
+
+import numpy as np
+from scipy.spatial.transform import Rotation
+
+from tasks.definitions.balance_scale import BalanceScale
+from tasks.registry import list_tasks, load_task
+from test.demos.catalog import CATALOG, moments
+from test.demos.check import check, check_path, final_view, motion
+from test.demos.compilation import timecode, timeline
+from test.demos.driver import Pilot
+from test.demos.gallery import lens_series
+from test.demos.highlights import CLIPS, FOUR
+from test.demos.kinematics import TABLE_HEIGHT, offline_chains
+from test.demos.record import observer_pose
+from test.demos.runner import jobs, layouts, take_dir
+from test.demos.replay import command, measured
+from test.demos.verify import replay_evidence, viewing_guide
+from test.demos.views import samples, trajectory
+
+
+PATHS = json.loads((Path(__file__).parent / "demos" / "paths.json").read_text())
+
+
+class DemoTests(unittest.TestCase):
+    def test_catalog(self):
+        self.assertEqual(set(CATALOG), set(list_tasks()))
+        self.assertEqual(set(PATHS), set(CATALOG))
+        self.assertEqual(list(CLIPS), list(CATALOG))
+        self.assertTrue(FOUR <= set(CATALOG))
+        for name, entry in CATALOG.items():
+            with self.subTest(task=name):
+                task = load_task(name)
+                self.assertIn(entry["seed"], task.config.evaluation_seeds)
+                self.assertIn("play_once", vars(type(task)))
+                signature(task.play_once).bind(object())
+                self.assertEqual(len(entry["moments"]), 2)
+                self.assertTrue(entry["note"] and PATHS[name])
+                tags = [view["tag"] for view in PATHS[name]]
+                self.assertEqual(len(tags), len(set(tags)), "Two camera moves share the same name")
+                for label, offset, caption in entry["moments"]:
+                    self.assertTrue(label and caption)
+                    self.assertIsInstance(offset, int)
+                vantage = observer_pose(name)
+                self.assertGreater(vantage[2, 1], 0)
+                self.assertAlmostEqual(np.linalg.det(vantage[:3, :3]), 1.0)
+
+    def test_balance_scale_corrects_the_poise_using_the_released_beam(self):
+        task = load_task("balance_scale", check_assets=False)
+        self.assertIsInstance(task, BalanceScale)
+        pilot = Mock(spec=Pilot)
+        frame = np.eye(4)
+        beam = np.eye(4)
+        poise = np.eye(4)
+        poise[0, 3] = 28
+        pilot.pose.side_effect = {"Scale/Frame": frame, "Scale/Beam": beam, "Scale/Poise": poise}.__getitem__
+        # Read a positive deflection after the trial, then a level beam after correction.
+        readings = iter(((2., 65.), (0., 61.)))
+
+        def settle(seconds, tag):
+            angle, position = next(readings)
+            beam[:3, :3] = Rotation.from_euler("y", angle, degrees=True).as_matrix()
+            poise[:3, 3] = beam[:3, 0] * position
+
+        pilot.hold.side_effect = settle
+        task.play_once(pilot)
+        pilot.look.assert_called_once_with("poise and needle")
+        np.testing.assert_allclose([call.args[4] for call in pilot.slide.call_args_list], [37., -4.])
+        pilot.home.assert_called_once()
+
+    def test_experts_cover_the_registered_set_and_preserve_seed_zero(self):
+        expected = [(name, seed) for name in CATALOG for seed in load_task(name).config.evaluation_seeds]
+        self.assertEqual(layouts(list(CATALOG), all_layouts=True), expected)
+        self.assertEqual(layouts(["balance_scale"], seed=0), [("balance_scale", 0)])
+        self.assertEqual(layouts(["balance_scale"]), [("balance_scale", CATALOG["balance_scale"]["seed"])])
+        with self.assertRaisesRegex(ValueError, "no registered layout"):
+            layouts(["balance_scale"], seed=-1)
+        with self.assertRaisesRegex(ValueError, "one task"):
+            layouts(list(CATALOG), seed=0)
+
+    def test_standalone_resume_checks_existing_takes_and_preserves_the_gallery(self):
+        cases = [("balance_scale", 0), ("balance_scale", 1)]
+        with TemporaryDirectory() as tmp, patch("test.demos.check.check") as verify:
+            folder = Path(tmp)
+            (folder / "balance_scale.mp4").touch()
+            self.assertEqual(jobs(folder, cases, resume=False, standalone=True), cases)
+            take = take_dir(folder, *cases[0])
+            self.assertEqual(take, folder / "takes/balance_scale/0")
+            take.mkdir(parents=True)
+            with self.assertRaises(FileExistsError):
+                jobs(folder, cases, resume=False, standalone=True)
+            verify.assert_not_called()
+            self.assertEqual(jobs(folder, cases, resume=True, standalone=True), cases[1:])
+            verify.assert_called_once_with(take, layout=cases[0])
+            verify.side_effect = ValueError("wrong layout")
+            with self.assertRaisesRegex(ValueError, "wrong layout"):
+                jobs(folder, cases, resume=True, standalone=True)
+
+    def test_standalone_checks_are_independent_of_gallery_captions(self):
+        name = "stamp_carton"
+        spec = load_task(name).config
+        seed = next(s for s in spec.evaluation_seeds if s != CATALOG[name]["seed"])
+        record = dict(
+            task=name, mode="record", seed=seed, instruction=spec.instruction,
+            scene=dict(mode="clean", room="maker_workshop", table="rectangular_table",
+                       finish="white_oak", lamps="bench_key"),
+            result=dict(success=True, reason="success", steps=50, seconds=2),
+            frames=51, fps=25, time_step=0.04, phases=[[0, "initial"], [50, "end"]],
+        )
+        with TemporaryDirectory() as tmp, patch("test.demos.check.probe") as probe, patch(
+            "test.demos.check.check_trace", return_value=dict(roll_deg=1, camera_error_rad=0)
+        ):
+            root = Path(tmp)
+            path = root / "result.json"
+            path.write_text(json.dumps(record))
+            self.assertEqual(check(root, layout=(name, seed)), record)
+            self.assertEqual(probe.call_count, 2)
+            with self.assertRaisesRegex(ValueError, "layout"):
+                check(root)
+            record["scene"]["lamps"] = "card_spot"
+            path.write_text(json.dumps(record))
+            with self.assertRaisesRegex(ValueError, "scene"):
+                check(root, layout=(name, seed))
+
+    def test_phases_are_unambiguous_and_chronological(self):
+        name = next(iter(CATALOG))
+        (a, da, _), (b, db, _) = CATALOG[name]["moments"]
+        take = dict(task=name, phases=[[100 - da, a], [200 - db, b]], frames=301)
+        self.assertEqual([frame for _, frame, _ in moments(take)], [0, 100, 200, 300])
+        for phases in (
+            [[100 - da, a]],
+            [[100 - da, a], [110 - da, a], [200 - db, b]],
+            [[200 - da, a], [100 - db, b]],
+        ):
+            with self.assertRaises(ValueError):
+                moments(dict(take, phases=phases))
+
+    def test_reject_displaced_camera_targets(self):
+        name = "set_dosing_volume"
+        (segment,) = PATHS[name]
+        base = np.zeros((10, 6))
+        n = round(segment["t"] / 0.04)
+        actual = samples(np.array([base[0], *segment["q"]]), n)
+        end = 10 + n + round(segment["linger"] / 0.04)
+        record = dict(task=name, phases=[[end, segment["tag"]]], views=[[10, segment["tag"]]], time_step=0.04)
+        tail = np.repeat(actual[-1:], end + 3 - n - 10, axis=0)
+        commands = np.concatenate((base, actual, tail))
+        check_path(commands, record)
+        commands[-1, 0] += 0.01
+        with self.assertRaisesRegex(ValueError, "commands differ"):
+            check_path(commands, record)
+
+    def test_replay_command_order(self):
+        row = np.arange(20, dtype=float)
+        target = command(row)
+        self.assertEqual(list(target), ["left_arm", "right_arm", "camera_arm"])
+        self.assertEqual([len(q) for q in target.values()], [7, 7, 6])
+        self.assertEqual((target["left_arm"][6], target["right_arm"][6]), (6, 13))
+        np.testing.assert_array_equal(measured({"state": dict(reversed(list(target.items())))}), row)
+
+    def test_replay_reports_check_provenance_and_separate_metric_equality(self):
+        record = dict(
+            task="insert_usb", seed=1, scene=dict(seed=2), frames=6, result=dict(metrics={"depth_mm": 10.2})
+        )
+        evidence = dict(
+            task="insert_usb",
+            seed=1,
+            scene_seed=2,
+            actions_sha256="original",
+            recorded_steps=5,
+            replay_steps=5,
+            success=True,
+            reason="success",
+            max_joint_difference_rad=0.0,
+            max_opening_difference=0.0,
+            metrics={"depth_mm": 10.2},
+        )
+        with TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            self.assertIsNone(replay_evidence(folder, record, "original"))
+            (folder / "replay").mkdir()
+            path = folder / "replay/insert_usb.json"
+            path.write_text(json.dumps(evidence))
+            self.assertTrue(replay_evidence(folder, record, "original")["identical_metrics"])
+            with self.assertRaisesRegex(ValueError, "Stale"):
+                replay_evidence(folder, record, "rerun")
+            evidence["metrics"]["depth_mm"] += 0.0001
+            path.write_text(json.dumps(evidence))
+            self.assertFalse(replay_evidence(folder, record, "original")["identical_metrics"])
+            evidence["replay_steps"] -= 1
+            path.write_text(json.dumps(evidence))
+            with self.assertRaisesRegex(ValueError, "Inconsistent"):
+                replay_evidence(folder, record, "original")
+            evidence.update(success=False, reason="lost")
+            path.write_text(json.dumps(evidence))
+            self.assertFalse(replay_evidence(folder, record, "original")["success"])
+
+    def test_viewing_guide_uses_video_length_and_individual_replays(self):
+        row = dict(
+            number=1,
+            task="insert_usb",
+            title="插盘",
+            primary="insert_usb.mp4",
+            multiview="multiview/insert_usb.mp4",
+            moments=[{}, dict(frame=10, image="cue.png")],
+            fps=25,
+        )
+        stats = dict(
+            seed=2,
+            scene_seed=0,
+            frames=26,
+            roll_deg=1.25,
+            final_view=dict(duration_s=0.2),
+            replay=None,
+        )
+        gallery = dict(
+            episodes=[row],
+            fps=25,
+            highlights=False,
+            compilation=False,
+            overview=False,
+            rooms=False,
+            changes=False,
+            validation=True,
+            objects=False,
+            materials=True,
+        )
+        report = dict(
+            episodes=[stats],
+            tasks=1,
+            replayed=0,
+            replay_successes=0,
+            frames_per_stream=26,
+            video_seconds=1.04,
+        )
+        guide = viewing_guide(gallery, report)
+        self.assertIn("| 2 | 0 | [0.40 s](cue.png) | 1.04 s | 1.25° | 0.20 s | 未重放 |", guide)
+        self.assertNotIn("highlights.mp4", guide)
+        self.assertIn("(materials/index.html)", guide)
+        self.assertIn("(validation/index.html)", guide)
+        self.assertNotIn("changes/index.html", guide)
+        stats.update(replay=dict(success=False))
+        report["replayed"] = 1
+        self.assertIn("[未通过](replay/insert_usb.json)", viewing_guide(gallery, report))
+
+    def test_chapters_include_initial_and_final_frames(self):
+        entries = [
+            dict(
+                task=name,
+                title=title,
+                frames=n,
+                fps=25,
+                success=True,
+                moments=[dict(frame=i, text=str(i)) for i in (0, 3, n - 2, n - 1)],
+            )
+            for name, title, n in [("a", "接球", 41), ("b", "调节", 88)]
+        ]
+        chapters, captions = timeline(entries)
+        self.assertEqual([(x["start_ms"], x["end_ms"]) for x in chapters], [(0, 1640), (1640, 5160)])
+        self.assertIn("00:00:01,560 --> 00:00:01,640", captions)
+        self.assertIn("00:00:01,640 --> 00:00:01,760", captions)
+        self.assertEqual(timecode(3600120), "01:00:00,120")
+        entries[0]["success"] = False
+        with self.assertRaises(ValueError):
+            timeline(entries)
+
+    def test_all_interpolated_head_paths_are_upright(self):
+        try:
+            import pxr.Usd  # noqa: F401
+        except ImportError:
+            self.skipTest("Run with scripts/usd_python.sh for the assembled kinematics")
+        chains = offline_chains()
+        camera = chains["C"]
+        for name, segments in PATHS.items():
+            with self.subTest(task=name):
+                joints = [camera.home]
+                pilot = SimpleNamespace(
+                    chains=chains, env=SimpleNamespace(dt=0.04), current=lambda _: joints[-1]
+                )
+                for segment in segments:
+                    if segment.get("alternative"):
+                        joints = [camera.home]
+                    self.assertFalse(segment.get("shoulders") and segment.get("track"))
+                    for side, angle in segment.get("shoulders", {}).items():
+                        self.assertIn(side, ("L", "R"))
+                        self.assertTrue(chains[side].low[0] <= angle <= chains[side].high[0])
+                    joints.extend(trajectory(pilot, segment["q"], segment["t"]))
+                poses = np.stack([camera.fk(q) for q in joints])
+                poses[:, :3, 3] /= 1000
+                nominal = np.zeros((len(poses), 20))
+                nominal[:, 14:] = joints
+                stats = motion(nominal[1:], nominal, poses, 25)
+                self.assertGreater(stats["travel_m"], 0.01)
+                self.assertLess(stats["max_speed_m_s"], 0.35)
+                if name == "build_card_house":
+                    # A sideways glance must keep the camera above the work area.
+                    shift = poses[:, :3, 3] - poses[0, :3, 3]
+                    self.assertLess(stats["travel_m"], 0.20)
+                    self.assertLess(np.max(np.abs(shift[:, 2])), 0.12)
+                    self.assertGreater(abs(shift[-1, 1]), abs(shift[-1, 2]))
+                if name == "mark_surface_defect":
+                    # A pass over one plate can solve the catalogue example
+                    # while missing the scuff on either of the other two.
+                    hits = []
+                    for view in segments:
+                        if view.get("track"):
+                            continue
+                        frame = camera.fk(np.asarray(view["q"][-1]))
+                        eye, ray = frame[:3, 3], -frame[:3, 2]
+                        hits.append(eye + ray * ((29.0 - eye[2]) / ray[2]))
+                    for y in (74, 0, -74):
+                        centre = np.array([18, y, 29])
+                        self.assertTrue(any(np.linalg.norm(point - centre) < 20 for point in hits))
+
+    def test_domino_glances_expose_one_end_at_a_time(self):
+        try:
+            from pxr import Usd, UsdGeom
+        except ImportError:
+            self.skipTest("Run with scripts/usd_python.sh for the assembled kinematics")
+        import trimesh
+
+        name = "complete_domino_chain"
+        spec = load_task(name).config.objects["Board"]
+        stage = Usd.Stage.Open(str(spec.entry))
+        board = stage.GetDefaultPrim()
+        camera = offline_chains()["C"]
+        views = {item["tag"]: item["q"][-1] for item in PATHS[name]}
+
+        def mesh(part):
+            prim = UsdGeom.Mesh(board.GetChild("Visuals").GetChild(part))
+            return trimesh.Trimesh(
+                np.asarray(prim.GetPointsAttr().Get()),
+                np.asarray(prim.GetFaceVertexIndicesAttr().Get()).reshape(-1, 3),
+                process=False,
+            )
+
+        # The number five includes every possible dot centre on each half.
+        ends = {"Near": "left pips", "Far": "right pips"}
+        parts = ("Inner", "Outer", "RearWall", "Lid", "Trim")
+        covers = trimesh.util.concatenate([mesh(end + part) for end in ends for part in parts])
+        to_board = Rotation.from_euler("z", -spec.yaw, degrees=True)
+        for end, tag in ends.items():
+            board.GetVariantSet(end).SetVariantSelection("5")
+            dots = mesh(end + "Pips").split()
+            self.assertEqual(len(dots), 5)
+            points = np.array([dot.bounds.mean(axis=0) for dot in dots])
+            points[:, 2] = [dot.bounds[1, 2] for dot in dots]
+            for label, joints in {"initial": camera.home, **views}.items():
+                with self.subTest(end=end, pose=label):
+                    lens = camera.fk(np.asarray(joints))[:3, 3] + [0, 0, TABLE_HEIGHT]
+                    eye = to_board.apply(lens / 1000 - spec.position)
+                    blocked = covers.ray.intersects_any(points, eye - points)
+                    self.assertTrue(np.all(~blocked if label == tag else blocked))
+
+    def test_camera_plot_uses_displacement_and_signed_roll(self):
+        poses = np.tile(np.eye(4), (3, 1, 1))
+        poses[:, :3, :3] = (
+            Rotation.from_euler("x", 90, degrees=True).as_matrix()
+            @ Rotation.from_euler("z", [0, 1.53, -2.01], degrees=True).as_matrix()
+        )
+        poses[:, 0, 3] = [0.12, 0.45, 0.17]
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            np.savez(root / "trace.npz", world_from_lens_usd=poses)
+            trace = lens_series(root, 25)
+        self.assertEqual(trace["distance_mm"], [0, 330, 50])
+        self.assertEqual(trace["roll_deg"], [0, 1.53, -2.01])
+        self.assertEqual(trace["final_start"], 2)
+
+    def test_final_view_counts_only_the_last_contiguous_hold(self):
+        poses = np.tile(np.eye(4), (12, 1, 1))
+        self.assertEqual(final_view(poses, 25)["duration_s"], 11 / 25)
+        poses[2, 0, 3] = 0.00012
+        poses[6, :3, :3] = Rotation.from_euler("x", 0.09, degrees=True).as_matrix()
+        poses[8, 1, 3] = 0.00004
+        poses[9, :3, :3] = Rotation.from_euler("z", 0.02, degrees=True).as_matrix()
+        view = final_view(poses, 25)
+        self.assertEqual(view["first_frame"], 7)
+        self.assertEqual(view["duration_s"], 4 / 25)
+        self.assertAlmostEqual(view["max_distance_mm"], 0.04)
+        self.assertAlmostEqual(view["max_turn_deg"], 0.02)
+        poses[10, 2, 3] = 0.00011
+        self.assertEqual(final_view(poses, 25)["duration_s"], 0.0)
+
+    def test_rail_and_grip_errors_are_distinguished(self):
+        poses = np.repeat(np.eye(4)[None], 3, axis=0)
+        poses[:, :3, :3] = Rotation.from_euler("x", 90, degrees=True).as_matrix()
+        state = np.zeros((3, 20))
+        actions = np.zeros((2, 20))
+        state[:, [6, 13]] = 0.17  # Fingers stopped by the load.
+        self.assertEqual(motion(actions, state, poses, 25)["arm_error_rad"], 0.0)
+        state[-1, 18] = 0.052
+        with self.assertRaisesRegex(ValueError, "tracking"):
+            motion(actions, state, poses, 25)
+        state[-1, 18] = 0.0
+        poses[:, :3, :3] = Rotation.from_euler("x", -90, degrees=True).as_matrix()
+        with self.assertRaisesRegex(ValueError, "camera motion"):
+            motion(actions, state, poses, 25)

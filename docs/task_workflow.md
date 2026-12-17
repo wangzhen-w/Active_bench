@@ -13,6 +13,8 @@
 | 哪个决策会改变 | 插入位置 | 要抓的罐子 | 选哪一块垫块 |
 | 最后如何确认完成 | 真实插深、支撑、松手 | 目标罐落在碟中，其他罐归位，合上抽屉 | 垫块上下都承重，台面保持水平 |
 
+先检查人会怎样操作。若能直接看到握持工具上的方向标记，就不应要求把头伸到工具下方寻找同样的信息。盖章任务将需要侧看的信息放在纸箱撕口，转动印章无法解决目标朝向的歧义。对准时如果手在动、参照物仍可见，应保持参照物在视野内。
+
 比较最接近的已有任务。只替换物体外观、颜色或文字，通常不会产生新的观察决策。优先考虑不同的取证方式、操作约束、读数精度和反馈时机。若不论布局如何变化，一套相同的动作和终态总能成功，应调整题目。
 
 设计反光题时先判断高光掩盖信息还是提供信息。固定物体、光源和曝光，比较初始图、相机平移后的图和近看图。拼搭板的图样应能在避开高光后读清，检查擦痕则要让倒影经过样片。用实际灯具和材料产生反射，图文固定在物体表面。灯具限制写入 `cue.lamps`，同一任务的所有答案都用同一组候选灯具。详见[场景与光照](scenes.md)。
@@ -26,7 +28,7 @@
 - 指令只描述用户目标和必要的操作约束。模型从相机和机器人关节状态获取证据。把目标变体、物体位姿和接触力留给判分器，不把答案、读图位置、内部坐标或随机种子写进指令或观测。
 - 用 `from env.seed import sample_choice` 为每个随机因素取独立名称。比如 `sample_choice(seed, "filter.flow", ("positive", "negative"))` 与 `sample_choice(seed, "filter.tab", (0, 180))` 分开决定机身风向和新滤芯初向。
 - 在小型离散任务中尽量覆盖完整组合。固定可见因素，核对同一可见摆位下是否覆盖不同答案。换标签时不要让位置、颜色、握柄接缝、无关质量差异或可见零件顺序同步透露答案。
-- 例如[按图卡搭木屋](../tasks/tasks/build_card_house.py)分别抽取图中左墙颜色、烟囱方向、起始时左边的墙块颜色和屋顶起点。四个二选一因素组合成 16 个布局。对照[散件摆位相同的四种图样](active_perception.md)，核对墙块顺序和屋顶方向能否独立改变。
+- 例如[按图卡搭木屋](../tasks/definitions/build_card_house.py)分别抽取图中左墙颜色、烟囱方向、起始时左边的墙块颜色和屋顶起点。四个二选一因素组合成 16 个布局。对照[散件摆位相同的四种图样](active_perception.md)，核对墙块顺序和屋顶方向能否独立改变。
 - 将成功翻译成可观测的物理事实。明确首次按错、碰球或移走非目标件是否应立即失败，哪些状态允许修正。设定误差时对照尺寸与净空，给接触稳定留出时间。
 - 每回合步数按 25 Hz 的环境步计。对需要抓取、观察再投放的长任务预留操作时间。对滚动等动态过程，考虑仿真时间和模型每次返回的动作数。
 
@@ -48,31 +50,31 @@ assets/object/<asset_id>/
     └── roughness.png
 ```
 
-在[物体描述目录](../scripts/objects/descriptions.yaml)为每个物体和机构子件填写简短描述，键使用相对于 `assets/object/` 的目录名。生成器把描述写入 `properties.yaml` 和 USD 根节点。物体的几何、质量和接触参数要通过生成器修改。设计假设和参考资料保留在 USD 文件头。字段用途、颜色空间及接触材料设置见[材质说明](materials.md)。
+在[物体描述目录](../code_assets_gen/objects/descriptions.yaml)为每个物体和机构子件填写简短描述，键使用相对于 `assets/object/` 的目录名。生成器把描述写入 `properties.yaml` 和 USD 根节点。物体的几何、质量和接触参数要通过生成器修改。设计假设和参考资料保留在 USD 文件头。字段用途、颜色空间及接触材料设置见[材质说明](materials.md)。
 
-1. 把参数化源放到 [scripts/objects](../scripts/objects)。[Model](../scripts/objects/model.py) 用毫米建模，以米、千克、Z 向上导出。`material` 定义材质与密度，`finish` 规定微表面纹理尺寸，`part` 添加闭合实体，`frame` 建立装配基准。使用 `collider` 或 `convex_collider` 单独定义接触面。关键通孔、狭缝、挡板与承重面必须保留。
-2. 对照设计尺寸检查壁厚、圆角、功能细节与默认灯光下的外观。质量、质心和惯量由实体体积、密度和实际装配变换计算。改变装配位置的变体应重算惯量。等密度换色印刷可参考 [print_variants](../scripts/objects/craft.py)。多色覆膜可参考[拼搭图卡](../scripts/objects/card_house.py)，在同一层内分割色块并统一表面光泽，避免图案浮雕或接缝透露答案。检查实体重叠、悬空、预期接触和是否重复计重。
-3. 带滑轨、铰链、按钮的机构可参考 [Assembly](../scripts/objects/instrument_parts.py)。定义轴线、参考位、上下限和阻尼，检查极限位置。记录静摩擦、动摩擦、回弹与柔顺性，区分标称值和工程估算。无物理依据时不要用吸附、自动对准或隐藏驱动代替操作。
-4. 生成器提供 `build()` 和模块入口。把新生成器加入[整套重建入口](../scripts/objects/build.py)，或加入它已有的生成器组。重建前关闭正在使用同一资产的场景。既有房间、机器人、相机和材质环境仍来自本机资产目录。
+1. 把参数化源放到 [code_assets_gen/objects](../code_assets_gen/objects)。[Model](../code_assets_gen/objects/model.py) 用毫米建模，以米、千克、Z 向上导出。`material` 定义材质与密度，`finish` 规定微表面纹理尺寸，`part` 添加闭合实体，`frame` 建立装配基准。使用 `collider` 或 `convex_collider` 单独定义接触面。关键通孔、狭缝、挡板与承重面必须保留。
+2. 对照设计尺寸检查壁厚、圆角、功能细节与默认灯光下的外观。质量、质心和惯量由实体体积、密度和实际装配变换计算。改变装配位置的变体应重算惯量。等密度换色印刷可参考 [print_variants](../code_assets_gen/objects/craft.py)。多色覆膜可参考[拼搭图卡](../code_assets_gen/objects/card_house.py)，在同一层内分割色块并统一表面光泽，避免图案浮雕或接缝透露答案。检查实体重叠、悬空、预期接触和是否重复计重。
+3. 带滑轨、铰链、按钮的机构可参考 [Assembly](../code_assets_gen/objects/instrument_parts.py)。定义轴线、参考位、上下限和阻尼，检查极限位置。记录静摩擦、动摩擦、回弹与柔顺性，区分标称值和工程估算。无物理依据时不要用吸附、自动对准或隐藏驱动代替操作。
+4. 生成器提供 `build()` 和模块入口。把新生成器加入[整套重建入口](../code_assets_gen/objects/build.py)，或加入它已有的生成器组。重建前关闭正在使用同一资产的场景。既有房间、机器人、相机和材质环境仍来自本机资产目录。
 
 ```bash
-bash scripts/usd_python.sh -m scripts.objects.card_house
-bash scripts/usd_python.sh -m scripts.objects.build
+bash scripts/usd_python.sh -m code_assets_gen.objects.card_house
+bash scripts/usd_python.sh -m code_assets_gen.objects.build
 ```
 
-第一条只生成拼搭底板、两块墙和屋顶，第二条重建整套任务物体。项目的 Git 规则忽略本地资产和 `test/`。换机器时要同步测试与基础场景资产，任务物体可从建模源重建。不要改默认灯光、曝光或全局物理参数来掩盖局部建模问题。
+第一条只生成拼搭底板、两块墙和屋顶，第二条重建整套任务物体。Git 保留可复用的专家、录制工具与取景配置。换机器时需要同步本地测试与基础场景资产，任务物体可从建模源重建。不要改默认灯光、曝光或全局物理参数来掩盖局部建模问题。
 
 ## 4. 编写同名配置和任务代码
 
-[任务加载器](../tasks/task_register.py)按文件名自动发现配对文件，无需注册列表或额外的 `__init__.py`。从仓库根目录运行，使用 `from tasks.task_register import list_tasks, load_task`。建议用小写英文和下划线命名，`all` 用于整套命令。
+[任务加载器](../tasks/registry.py)按文件名自动发现配对文件，无需注册列表或额外的 `__init__.py`。从仓库根目录运行，使用 `from tasks.registry import list_tasks, load_task`。建议用小写英文和下划线命名，`all` 用于整套命令。
 
 ```text
 tasks/
 ├── config/<task_id>.yaml
-└── tasks/<task_id>.py
+└── definitions/<task_id>.py
 ```
 
-按 [TaskConfig](../tasks/base.py) 填写配置。任务特有规则放到自己的配置子类，声明字段类型与物理范围。
+按 [TaskConfig](../tasks/core/base_task.py) 填写配置。任务特有规则放到自己的配置子类，声明字段类型与物理范围。
 
 | 字段 | 内容 |
 | --- | --- |
@@ -89,18 +91,26 @@ tasks/
 
 ### 选择最接近的任务实现
 
-- 一般场景继承 [BaseTask](../tasks/base.py)。独立物体和多阶段操作可参考[取茶](../tasks/tasks/serve_tea_tin.py)、[补套筒](../tasks/tasks/replenish_socket_case.py)。
-- 多件堆叠需逐层检查支撑。参考[补杯垫](../tasks/tasks/restock_coasters.py)处理原有层序固定、备用件可互换的情形，参考[按图卡搭木屋](../tasks/tasks/build_card_house.py)处理两个支点同时承重。
-- 搬运、选件与放置可继承 [TransferTask](../tasks/handling.py)，实现相对于目标的 `placement`，参考[包裹分拣](../tasks/tasks/route_parcel.py)。
-- 带活动部件的仪器可继承 [InstrumentTask](../tasks/instruments.py)，实现 `readout`，参考[计时器](../tasks/tasks/set_timer_dial.py)或[定长挡块](../tasks/tasks/set_length_stop.py)。
+- 一般场景继承 [BaseTask](../tasks/core/base_task.py)。独立物体和多阶段操作可参考[取茶](../tasks/definitions/serve_tea_tin.py)、[补套筒](../tasks/definitions/replenish_socket_case.py)。
+- 多件堆叠需逐层检查支撑。参考[补杯垫](../tasks/definitions/restock_coasters.py)处理原有层序固定、备用件可互换的情形，参考[按图卡搭木屋](../tasks/definitions/build_card_house.py)处理两个支点同时承重。
+- 搬运、选件与放置可继承 [TransferTask](../tasks/core/transfer_task.py)，实现相对于目标的 `placement`，参考[包裹分拣](../tasks/definitions/route_parcel.py)。
+- 带活动部件的仪器可继承 [InstrumentTask](../tasks/core/instrument_task.py)，实现 `readout`，参考[计时器](../tasks/definitions/set_timer_dial.py)或[定长挡块](../tasks/definitions/set_length_stop.py)。
 
-每个模块导出 `Task`，在类上指定 `Config`。`setup(stage, *, seed)` 在启动物理前放置物体、选择变体、读取功能基准并为需要受力证据的刚体启用 `report_contacts`。`reset(simulation)` 在 0.4 s 落稳后绑定刚体，记录起点，清空历史与计时器。`evaluate()` 在每个控制步返回 `Outcome(success, metrics, failure=None)`。默认每个决策帧有 10 次控制步，环境采用帧末结果。到达成功状态不会通知模型，提交或用完预算时才确认当时是否成功。应保存瞬时事件和不可恢复的失败，诊断只使用可写入 JSON 的值。
+任务类名由文件名按下划线分词、各词首字母大写后拼接而成。例如 [balance_scale.py](../tasks/definitions/balance_scale.py) 定义 `BalanceScale`，[insert_usb.py](../tasks/definitions/insert_usb.py) 定义 `InsertUsb`。在类上指定 `Config`，并在同一个类中编写专家动作与判分逻辑。
 
-判分函数不能推进时间、改变物体动力学状态或根据得分给出视觉提示。若真实操作会留下可见结果，如[方向章的纸面印迹](../tasks/tasks/stamp_carton.py)，应由实际接触位置和朝向决定，即使方向错误也会留下印迹。
+`setup(stage, *, seed)` 在启动物理前放置物体、选择变体、读取功能基准并为需要受力证据的刚体启用 `report_contacts`。基类 `reset(simulation)` 在 0.4 s 落稳后清空判分结果，调用 `_reset(simulation)` 绑定刚体并重置历史。任务用 `_evaluate()` 返回 `Outcome(success, metrics, failure=None)`。基类 `evaluate()` 每个控制步保存一次结果。`check_success()` 可重复读取最近判定，无需触发物理步。默认每个决策帧有 10 次控制步，环境采用帧末结果。到达成功状态不会通知模型，提交或用完预算时才确认当时是否成功。应保存瞬时事件和不可恢复的失败，诊断只使用可写入 JSON 的值。
 
-在活动目标的当前局部坐标中判定几何关系。[Contacts](../tasks/contacts.py) 区分手指触碰、同一夹爪两指同时接触和机器人连杆释放。检查支撑的方向和承重面。物体休眠后可能停止报告接触力，只有先前测到支撑且仍处于正确放置关系时才能沿用证据。更换邻接物体、拿起或离座时清除旧状态。可用 [StableRelease](../tasks/base.py) 计连续静止时间。
+判分函数不能推进时间、改变物体动力学状态或根据得分给出视觉提示。若真实操作会留下可见结果，如[方向章的纸面印迹](../tasks/definitions/stamp_carton.py)，应由实际接触位置和朝向决定，即使方向错误也会留下印迹。
+
+在活动目标的当前局部坐标中判定几何关系。[Contacts](../tasks/core/contact_sensors.py) 区分手指触碰、同一夹爪两指同时接触和机器人连杆释放。检查支撑的方向和承重面。物体休眠后可能停止报告接触力，只有先前测到支撑且仍处于正确放置关系时才能沿用证据。更换邻接物体、拿起或离座时清除旧状态。可用 [StableRelease](../tasks/core/base_task.py) 计连续静止时间。
 
 拼搭任务要验证支撑关系。每块墙先由夹爪夹起，落下后各自受底板支撑。同一物理步内，两墙都要对屋顶施加向上的支撑力。不同时间的单侧接触不能相加。若重新碰到积木、积木离座或屋顶恢复为单侧承重，应重新确认相关支撑。三件都松手并稳定后再计成功。见[双侧承重和错误摆放测试](../test/test_card_house.py)。
+
+### 编写专家动作
+
+在任务类中实现 `play_once(self, p)`。[演示程序](../test/demos/runner.py) 在环境重置后传入 [Pilot](../test/demos/driver.py) 实例 `p`。任务通过 `p` 观察和操作，无需导入测试模块。正式评测不调用 `play_once`。
+
+在 [paths.json](../test/demos/paths.json) 和 [catalog.yaml](../test/demos/catalog.yaml) 中分别配置观察动作和演示布局。相机与夹爪的动作按实际操作先后编排。视线不受阻时保留当前视角，有跟踪需求时用 `track` 让相机与手同步。用真实接触完成操作。详见[专家与判分](demonstrations.md#专家与判分)。
 
 ## 5. 交付前检查
 

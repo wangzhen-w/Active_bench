@@ -18,7 +18,7 @@ from env.simulation.runtime import application
 from env.task_env import TaskEnv
 from scripts.episode_log import EpisodeLog
 from scripts.episode_plan import cases, episode_key, scene_pool, start
-from tasks.task_register import list_tasks, load_task
+from tasks.registry import list_tasks, load_task
 
 
 class Policy(Protocol):
@@ -192,7 +192,7 @@ def check(env, seeds=None, scene_seeds=None):
         action = {k: np.clip(q, env.action_space[k].low, env.action_space[k].high)
                   for k, q in obs["state"].items()}
         next_obs, reward, terminated, truncated, info = env.step(action)
-        if terminated or truncated or reward or info or env._outcome.success:
+        if terminated or truncated or reward or info or env._task.check_success():
             raise RuntimeError(f"{env.task_name} seed {seed} ended, succeeded or returned diagnostics on the first hold action")
         if not env.observation_space.contains(next_obs):
             raise RuntimeError(f"Invalid observation after one step for seed {seed}")

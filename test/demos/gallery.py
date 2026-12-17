@@ -1,0 +1,186 @@
+"""Build a self-contained local video index, using the captured H.264 files as the source."""
+
+import argparse
+import hashlib
+import json
+from pathlib import Path
+import subprocess
+import tempfile
+
+import numpy as np
+import yaml
+
+from tasks.registry import load_task
+from test.demos.catalog import CATALOG, moments
+from test.demos.check import check, final_view
+from test.demos.compat import digest
+
+
+HERE = Path(__file__).resolve().parent
+ROOMS = {"maker_workshop": "装配车间", "inspection_lab": "检验室", "pantry_studio": "茶水间"}
+CUES = {"hidden": "遮挡与隐藏", "viewpoint": "观察角度", "glare": "反光与材质"}
+
+
+def stills(movie, episode, labels):
+    """Decode indexed frames without adding captions, adjusting exposure or rotating the image."""
+    paths = [episode / (stem + ".png") for stem, _, _ in labels]
+    wanted = "+".join(f"eq(n\\,{frame})" for _, frame, _ in labels)
+    with movie.open("rb") as stream:
+        origin = hashlib.file_digest(stream, "sha256").hexdigest()
+    index = {"sha256": origin, "frames": {key: n for key, n, _ in labels}}
+    cache = episode / "frames.json"
+    if cache.is_file() and json.loads(cache.read_text()) == index and all(p.is_file() for p in paths):
+        return
+    with tempfile.TemporaryDirectory(dir=episode) as scratch:
+        subprocess.run(
+            [
+                "ffmpeg",
+                "-nostdin",
+                "-hide_banner",
+                "-v",
+                "error",
+                "-xerror",
+                "-threads",
+                "2",
+                "-i",
+                str(movie),
+                "-vf",
+                "select=" + wanted,
+                "-vsync",
+                "0",
+                "-frames:v",
+                str(len(labels)),
+                "-threads",
+                "1",
+                str(Path(scratch) / "%d.png"),
+            ],
+            check=True,
+        )
+        for i, path in enumerate(paths, 1):
+            (Path(scratch) / (str(i) + ".png")).replace(path)
+    cache.write_text(json.dumps(index, indent=2) + "\n")
+
+
+def lens_series(root, fps):
+    """Compact plotting data from the measured USD camera trace. One sample per frame."""
+    with np.load(root / "trace.npz", allow_pickle=False) as trace:
+        poses = trace["world_from_lens_usd"]
+    positions = poses[:, :3, 3]
+    distance = np.linalg.norm(positions - positions[0], axis=1)
+    roll = np.degrees(np.arctan2(poses[:, 2, 0], poses[:, 2, 1]))
+    return {
+        "distance_mm": (1000 * distance).round(1).tolist(),
+        "roll_deg": roll.round(2).tolist(),
+        "final_start": final_view(poses, fps)["first_frame"],
+    }
+
+
+def collect(folder, partial):
+    views = yaml.safe_load((HERE.parent / "task_views.yaml").read_text())
+    for number, (task, plan) in enumerate(CATALOG.items(), 1):
+        root = folder / "episodes" / task
+        record = root / "result.json"
+        movie = folder / (task + ".mp4")
+        four = folder / "multiview" / movie.name
+        if partial and not all(file.is_file() for file in (record, movie, four)):
+            continue
+        data = json.loads(record.read_text()) if partial else check(root, gallery=folder)
+        result = data["result"]
+        scene = data["scene"]
+        if data["task"] != task or not result["success"] or data["mode"] != "record":
+            raise ValueError(f"{task} needs a successful recording")
+        if data["seed"] != plan["seed"] or scene.get("seed") is not None:
+            raise ValueError(f"{task} was recorded on a different layout or scene")
+        labels = moments(data)
+        stills(movie, root, labels)
+        key = load_task(task).config.cue.kind
+        cache = root / "web.json"
+        hashes = json.loads(cache.read_text()) if cache.is_file() else {}
+        mirrors = {
+            stream: f"episodes/{task}/{stream}.webm"
+            for stream, path in (("head", movie), ("four", four))
+            if (root / (stream + ".webm")).is_file() and hashes.get(stream) == digest(path)
+        }
+        yield dict(
+            number=number,
+            task=task,
+            title=views[task]["title"],
+            goal=views[task]["goal"],
+            note=plan["note"],
+            instruction=data["instruction"],
+            category=CUES[key],
+            cue=key,
+            room=ROOMS[scene["room"]],
+            scene_seed=scene.get("seed"),
+            layout_seed=data["seed"],
+            light=scene["lamps"],
+            sky=scene["hdri"],
+            frames=data["frames"],
+            fps=data["fps"],
+            webm=mirrors,
+            seconds=result["seconds"],
+            roll_deg=round(data["max_abs_roll_deg"], 3),
+            camera_trace=lens_series(root, data["fps"]),
+            camera_path_m=round(result["head_travel_m"], 4),
+            success=result["success"],
+            metrics=result["metrics"],
+            replay=(folder / "replay" / (task + ".json")).is_file(),
+            primary=movie.name,
+            multiview="multiview/" + movie.name,
+            moments=[
+                dict(frame=n, text=text, image=f"episodes/{task}/{stem}.png") for stem, n, text in labels
+            ],
+        )
+
+
+def build(folder, *, partial=False):
+    rows = list(collect(folder, partial))
+    if not rows:
+        raise ValueError("No published demo pairs were found")
+    materials = folder / "materials"
+    has_samples = (materials / "samples.json").is_file()
+    if has_samples:
+        from test.material_gallery import assemble as material_gallery
+
+        for path in material_gallery(materials):
+            if not path.is_file():
+                raise FileNotFoundError(path)
+    payload = dict(
+        episodes=rows,
+        materials=has_samples,
+        fps=25,
+        tasks=len(rows),
+        frames=sum(r["frames"] for r in rows),
+        changes=(folder / "changes" / "index.html").is_file(),
+        validation=(folder / "validation" / "index.html").is_file(),
+        rooms=(folder / "rooms" / "index.html").is_file(),
+        objects=(folder / "objects" / "index.html").is_file(),
+        highlights=(folder / "highlights.mp4").is_file(),
+        overview=(folder / "overview.pdf").is_file(),
+        compilation=all(
+            (folder / "collections" / name).is_file()
+            for name in ("head.mp4", "four.mp4", "tasks.srt", "chapters.json")
+        ),
+        verified=(folder / "verification.json").is_file(),
+        highlights_webm=(folder / "highlights.webm").is_file(),
+    )
+    template = (HERE / "gallery.html").read_text(encoding="utf-8")
+    embed = json.dumps(payload, ensure_ascii=False, allow_nan=False).replace("<", "\\u003c")
+    for name, data in [
+        ("results.json", json.dumps(payload, indent=2, ensure_ascii=False) + "\n"),
+        ("index.html", template.replace("__FILMS__", embed)),
+    ]:
+        temp = folder / (name + ".part")
+        temp.write_text(data, encoding="utf-8")
+        temp.replace(folder / name)
+    print(f"{len(rows)} episodes, {payload['frames']} frames per stream in {folder}")
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("folder", type=Path)
+    parser.add_argument(
+        "--partial", action="store_true", help="Index already-checked pairs during production"
+    )
+    args = parser.parse_args()
+    build(args.folder, partial=args.partial)

@@ -28,7 +28,7 @@ Keep the [public policy interface](docs/evaluation.md) limited to instructions, 
 
 Keep temporary task policies, experiments, and machine-specific tuning separate from reusable code and benchmark defaults. Callers must opt in to temporary settings.
 
-Keep privileged [demonstrations](docs/demonstrations.md), their recording camera and the motion scripts in `test/demos/` separate from evaluated policies. Keep test code and test configuration under `test/`. Runtime code must never depend on tests. Do not add task-specific behavior to the runtime just to make a test pass.
+Define each task's `play_once(self, p)` and scoring logic together in its named class under `tasks/definitions/`. Keep the privileged [demonstration runner](docs/demonstrations.md), pilot, camera paths and recording tools in `test/demos/` separate from evaluated policies. The runner supplies the pilot. Keep test code and test configuration under `test/`. Runtime code must never depend on tests. Do not add task-specific behavior to the runtime just to make a test pass.
 
 ## Validation
 

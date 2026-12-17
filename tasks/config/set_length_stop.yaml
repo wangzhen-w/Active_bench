@@ -4,7 +4,7 @@ max_steps: 1500
 evaluation_seeds: [0, 3, 4, 5, 8, 9]
 
 objects:
-  Gauge: {asset: length_gauge, position: [-0.14, 0.060, 0.76504], yaw: -15}
+  Gauge: {asset: length_gauge, position: [-0.170, 0.045, 0.76504], yaw: -90}
 
 cue:
   kind: viewpoint

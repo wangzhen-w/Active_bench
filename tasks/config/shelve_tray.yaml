@@ -3,8 +3,8 @@ max_steps: 1500
 # All three vacant shelves at each starting offset of the tray.
 evaluation_seeds: [0, 1, 2, 3, 6, 7, 13, 18, 26]
 objects:
-  Rack: {asset: tray_rack, position: [-0.164, -0.015, 0.76504], yaw: -90}
-  Tray: {asset: handled_tray, position: [-0.164, -0.235, 0.76504], yaw: -90}
+  Rack: {asset: tray_rack, position: [0.030, -0.045, 0.76504], yaw: 180}
+  Tray: {asset: handled_tray, position: [-0.127, -0.215, 0.76504], yaw: 180}
 cue:
   kind: viewpoint
   description: Which shelf has room for the tray behind the shadowed front edges of the rack?

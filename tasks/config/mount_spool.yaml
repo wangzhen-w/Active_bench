@@ -3,8 +3,8 @@ max_steps: 1350
 # Two winding orders crossed with both feed directions.
 evaluation_seeds: [0, 1, 2, 8]
 objects:
-  ReelA: {asset: ribbon_reel, position: [-0.163, 0.108, 0.76504]}
-  ReelB: {asset: ribbon_reel, position: [-0.163, 0.238, 0.76504]}
+  ReelA: {asset: ribbon_reel, position: [-0.163, 0.108, 0.76504], yaw: -137}
+  ReelB: {asset: ribbon_reel, position: [-0.163, 0.238, 0.76504], yaw: -137}
   Stand: {asset: ribbon_stand, position: [-0.185, -0.056, 0.76504]}
 cue:
   kind: hidden

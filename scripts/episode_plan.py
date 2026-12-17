@@ -2,8 +2,8 @@
 
 import random
 
-# One workshop, lab and pantry. Distinct skies, benches and surfaces. Each is crossed
-# with every task layout so a background cannot predict the correct answer.
+# Cross the workshop, lab and pantry with every layout. Skies and surface
+# finishes may vary while the rectangular tabletop stays the same.
 REFERENCE_SCENES = (1, 24, 49)
 
 

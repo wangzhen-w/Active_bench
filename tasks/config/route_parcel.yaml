@@ -3,11 +3,11 @@ max_steps: 1200
 # Three addresses for each of the six possible bin orders.
 evaluation_seeds: [0, 2, 4, 5, 6, 8, 9, 10, 12, 14, 15, 18, 25, 26, 27, 28, 39, 47]
 objects:
-  Sorter: {asset: parcel_sorter, position: [-0.184, 0.025, 0.76504]}
+  Sorter: {asset: parcel_sorter, position: [-0.120, 0.026, 0.76504]}
   Parcel: {asset: addressed_parcel, position: [-0.175, 0.252, 0.76504]}
 cue:
   kind: hidden
-  description: Which of the three bin letters is printed on the parcel's far face?
+  description: Which bin has the matching letter on the front of the sorting rack?
 success:
   contact_n: 0.015
   lift_mm: 25

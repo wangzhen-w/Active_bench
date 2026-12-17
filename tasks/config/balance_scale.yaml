@@ -4,7 +4,7 @@ max_steps: 1250
 evaluation_seeds: [0, 2, 4, 5, 6, 14]
 
 objects:
-  Scale: {asset: beam_balance, position: [-0.18, 0.095, 0.76504]}
+  Scale: {asset: beam_balance, position: [-0.096, 0.058, 0.76504], yaw: -90}
 
 cue:
   kind: hidden

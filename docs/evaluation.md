@@ -11,7 +11,7 @@
 .venv/bin/python -m scripts.evaluate describe replace_air_filter
 ```
 
-`list` 每行依次给出任务编号、线索类别、模型指令和供评测者阅读的信息缺口。`describe` 校验配置和物体入口。若缺少任务物体，用 `bash scripts/usd_python.sh -m scripts.objects.build` 从源码重建。房间、基础材质、灯具与桌面的生成过程见[场景说明](scenes.md)。机器人、相机和 HDR 等原始文件仍需本地准备。
+`list` 每行依次给出任务编号、线索类别、模型指令和供评测者阅读的信息缺口。`describe` 校验配置和物体入口。若缺少任务物体，用 `bash scripts/usd_python.sh -m code_assets_gen.objects.build` 从源码重建。房间、基础材质、灯具与桌面的生成过程见[场景说明](scenes.md)。机器人、相机和 HDR 等原始文件仍需本地准备。
 
 ```bash
 .venv/bin/python -m scripts.evaluate check replace_air_filter --seeds 0
@@ -24,7 +24,7 @@
 
 ### 迁移到另一台机器
 
-项目的 Git 忽略规则不会收录大部分本地模型和 `test/`。复制实验时，同时保留 `assets/`、`test/` 下的源文件、`env/`、`env_cfg/`、`tasks/`、`scripts/`、`docs/` 和 `requirements.lock`。结果图册可单独存放。不要复制另一台机器的虚拟环境。
+Git 收录了 `code_assets_gen/` 中的生成代码、`tasks/definitions/` 中的任务类及其 `play_once` 方法、`test/demos/` 中的演示与录像工具，以及 `test/headless.sh`、`test/task_views.yaml`、[演示测试](../test/test_demos.py)和[评测接口测试](../test/test_evaluation.py)。迁移实验时，除仓库源码外还需复制本机的 `assets/` 模型库。若还要运行本地测试，请一并复制 `test/` 中未纳入 Git 的检查脚本和配置。结果图册可以单独存放。请按目标机器的条件重建虚拟环境。
 
 本版使用 Isaac Lab `3c6e67bb5c7ada942a6d1884ab69338f57596f77` 和 cuRobo `42498cf4e7d0d6fbd4ef9fbcec1243c00c888a83`，路径见 [Git 子模块配置](../.gitmodules)。在有 Git 历史的仓库中可运行 `git submodule update --init --recursive`。若使用已附带两个子模块源码的本地快照，可直接使用其中的目录。无 Git 元数据的快照在安装时可以设置 `SETUPTOOLS_SCM_PRETEND_VERSION_FOR_NVIDIA_CUROBO=0.9.0`，以便构建工具识别 cuRobo 的版本。详见 [setuptools-scm 的版本覆盖说明](https://setuptools-scm.readthedocs.io/en/latest/overrides/)。依赖安装需要兼容的 Python 3.11、Linux、CUDA 驱动和 Isaac Sim 运行条件。先按本页开头检查环境，再执行[场景装配测试](../test/check_scene_catalog.py)。
 
@@ -80,7 +80,7 @@ class Policy:
 | `--scene-mode random` | 各布局分别配对场景种子 1、24、49 | 732 回合 |
 | `--scene-mode random --scene-seeds 7 22` | 各布局分别配对自定义的两个背景 | 488 回合 |
 
-布局种子选择答案、初始摆位和机构变体。场景种子选择房间、桌型、表面和灯光，见[场景对照表](scenes.md)。反光任务限定灯具范围。完整扫描对每项任务单独洗牌，`--order-seed` 默认 0。指定 `--seeds` 后保留显式布局顺序，各背景依次执行该列表。主动和固定组建议使用相同的运行命令，只改变相机权限与输出路径。
+布局种子选择答案、初始摆位和机构变体。默认固定在白橡木矩形桌。开启随机模式后，场景种子选择房间、表面和灯光，见[场景对照表](scenes.md)。反光任务限定灯具范围。完整扫描对每项任务单独洗牌，`--order-seed` 默认 0。指定 `--seeds` 后保留显式布局顺序，各背景依次执行该列表。主动和固定组建议使用相同的运行命令，只改变相机权限与输出路径。
 
 `TaskEnv("insert_usb", scene_mode="random")` 支持 `reset(seed=0, options={"scene_seed": 24})`。手动调试未传 `scene_seed` 时，随机场景会沿用任务种子的整数值并使用独立采样流。小布局集会出现偶然相关，正式批次使用上表的交叉组合。`clean` 不接受场景种子。
 
@@ -159,9 +159,9 @@ with application(renderer_gpu=6):
 
 ### 补齐骨牌链任务
 
-[牌座](../tasks/tasks/complete_domino_chain.py)两端的遮檐朝向相反的开口，外侧三点与六点保持不变。四张候选牌为 1–2、1–5、4–2、4–5。任一端的点数都匹配两张牌。四组可见排布各自覆盖八种有序答案。可用 `--seeds 0 516 3377` 检查同一摆位下的选牌与转向。
+[牌座](../tasks/definitions/complete_domino_chain.py)与备选牌横向排成一行，两个遮檐的开口分别朝左、朝右，外侧三点与六点保持不变。四张候选牌为 1–2、1–5、4–2、4–5。任一端的点数都匹配两张牌。四组可见排布各自覆盖八种有序答案。可用 `--seeds 0 516 3377` 检查同一摆位下的选牌与转向。
 
-单次预算 1000 步，即 40 s。夹起后抬升超过 20 mm。整张牌的外接盒投影落在 86 × 46 mm 框内，中心高度误差不超过 0.6 mm，朝向误差不超过 4°。松开后朝上支撑至少 0.20 N，牌和牌座低速稳定至少 0.5 s。移动牌座超过 6 mm 或其他牌超过 10 mm 会提前失败。`metrics.ends` 按近端到远端记录答案，`slot` 标记目标牌的初始位置。
+单次预算 1000 步，即 40 s。夹起后抬升超过 20 mm。整张牌的外接盒投影落在 86 × 46 mm 框内，中心高度误差不超过 0.6 mm，朝向误差不超过 4°。松开后朝上支撑至少 0.20 N，牌和牌座低速稳定至少 0.5 s。移动牌座超过 6 mm 或其他牌超过 10 mm 会提前失败。`metrics.ends` 按机械臂所见的从左到右顺序记录答案，`slot` 标记目标牌的初始位置。
 
 ## 工程检查和物理假设
 
@@ -205,4 +205,4 @@ bash scripts/usd_python.sh -m test.check_scene_catalog
 
 打开输出目录里的 `index.html`，点“总览”或用左右方向键切换任务。每个任务目录的 `cam_head.png`、`cam_left_wrist.png`、`cam_right_wrist.png` 是 `reset` 的三路原始 RGB。画面为 640 × 480，使用默认房间、桌面和灯光，固定曝光 ISO 100、f/5、0.02 s，采样率 25 Hz。详细参数见[相机配置](../env_cfg/camera/default.yaml)和[渲染配置](../env_cfg/sim/default.yaml)。
 
-[展示脚本](../test/render_task_views.py)保存初始观测后才在临时图层改变头部相机位姿。线索图保留相同内参。取茶、补套筒、盖章、接滚珠和配平天平有脚本设置的展示状态，分别涉及开抽屉、开盖、抬章、放闸和移动游码。其余任务只换视角。相机位置用于看清细节，未测试机械臂到达这些位置的能力。`views.json` 中的位姿使用 USD 相机坐标（右为 +X、上为 +Y、前为 −Z），单位为米。线索图、位姿、说明与展示状态都不传给策略。
+[展示脚本](../test/render_task_views.py)保存初始观测后才在临时图层改变头部相机位姿。线索图保留相同内参。取茶、补套筒、接滚珠和配平天平有脚本设置的展示状态，分别涉及开抽屉、开盖、放闸和移动游码。其余任务只换视角。相机位置用于看清细节，未测试机械臂到达这些位置的能力。`views.json` 中的位姿使用 USD 相机坐标（右为 +X、上为 +Y、前为 −Z），单位为米。线索图、位姿、说明与展示状态都不传给策略。

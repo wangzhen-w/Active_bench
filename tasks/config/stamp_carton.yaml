@@ -1,14 +1,16 @@
-instruction: Press the arrow stamp once inside the square on the carton, pointing toward the handhold. Hold it down briefly, then lift it clear. Keep the carton in place.
+instruction: Stamp one arrow inside the square on the carton lid, pointing toward the end with the orange pull tab. Hold briefly and lift the stamp clear. Keep the carton in place.
 max_steps: 1400
-# Four die orientations for every orientation of the carton.
-evaluation_seeds: [0, 1, 2, 5, 6, 7, 8, 9, 10, 12, 15, 17, 19, 21, 32, 39]
+# Both opening ends occur at each position with all four stamp orientations.
+evaluation_seeds: [0, 1, 2, 4, 5, 7, 8, 9, 11, 13, 25, 28, 29, 33, 59, 65]
 objects:
-  Carton: {asset: carton_blank, position: [-0.163, 0.012, 0.76504]}
-  Pad: {asset: ink_pad, position: [-0.172, 0.219, 0.76504]}
-  Stamp: {asset: arrow_stamp, position: [-0.172, 0.219, 0.77508]}
+  Carton: {asset: shipping_carton, position: [-0.176, 0.026, 0.76504]}
+  Pad: {asset: ink_pad, position: [-0.186, 0.219, 0.76504]}
+  Stamp: {asset: arrow_stamp, position: [-0.186, 0.219, 0.77508]}
 cue:
   kind: hidden
-  description: Which way does the raised arrow on the underside of the stamp point after picking it up?
+  description: Which end of the carton has the orange pull tab tucked under the front lip?
+  paths: [/World/Carton/Pull/Visuals/EndTape]
+  min_pixels: 24
 success:
   contact_n: 0.025
   lift_mm: 20

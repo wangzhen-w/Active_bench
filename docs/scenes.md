@@ -4,23 +4,23 @@
 
 ## 房间和工作台
 
-[房间生成器](../scripts/rooms)将建筑和陈设写入各自的 `interior.usdc`，用 `room.usda` 装配桌型、灯具和天空。室内统一为米制，+X 指向工作区前方，+Y 向左，+Z 向上。地面在 z = 0，工作面在 z = 0.765 m。外圈的陈设是静态布景，任务涉及的可动机构由任务单独装配。
+[房间生成器](../code_assets_gen/rooms)将建筑和陈设写入各自的 `interior.usdc`，用 `room.usda` 装配桌型、灯具和天空。室内统一为米制，+X 指向工作区前方，+Y 向左，+Z 向上。地面在 z = 0，工作面在 z = 0.765 m。外圈的陈设是静态布景，任务涉及的可动机构由任务单独装配。
 
 | 房间 | 可辨别的结构与用途 | 层高 | 可选工作面 |
 | --- | --- | ---: | --- |
-| [装配车间](../scripts/rooms/workshop.py) `maker_workshop` | 卷帘门、卷管器、穿孔工具板、分类料盒和货架 | 3.45 m | 白橡木、白蜡木、深色层压板 |
-| [茶水间](../scripts/rooms/pantry.py) `pantry_studio` | 窗下水槽、挂巾、砧板、冰箱和带咖啡机的餐边柜 | 2.85 m | 胡桃木、白橡木、浅色层压板 |
-| [检验室](../scripts/rooms/lab.py) `inspection_lab` | 百叶窗、测量机、显示器、光学工作台和校准记录板 | 3.16 m | 浅色或深色层压板 |
+| [装配车间](../code_assets_gen/rooms/workshop.py) `maker_workshop` | 卷帘门、卷管器、穿孔工具板、分类料盒和货架 | 3.45 m | 白橡木、白蜡木、深色层压板 |
+| [茶水间](../code_assets_gen/rooms/pantry.py) `pantry_studio` | 窗下水槽、挂巾、砧板、冰箱和带咖啡机的餐边柜 | 2.85 m | 胡桃木、白橡木、浅色层压板 |
+| [检验室](../code_assets_gen/rooms/lab.py) `inspection_lab` | 百叶窗、测量机、显示器、光学工作台和校准记录板 | 3.16 m | 浅色或深色层压板 |
 
 房间各处按实物尺度设置纹理。例如条形木地板每 2 m 排 15 块木条，织物的经纬纹理每 160 mm 重复一次。细小印刷、表盘刻度和屏幕图形只影响外观。检验室屏幕显示测量机上固定样块的示意图，与当前任务及答案无关。
 
-[工作台](../assets/table)有矩形、圆形、半圆和带后侧缺口的半环形。半环内缘采用实际凹形静态碰撞面。切换材质时，[装配代码](../env/scene/composition.py)同时更换可见表面与碰撞体的接触材质。相机臂由 [250 mm 高的立柱](../scripts/pedestal.py)支撑，立柱外形有底板、槽和紧固件，碰撞用 120 × 120 mm 的保守包络。两台操作臂直接安装在桌上。
+[工作台](../assets/table)有矩形、圆形、半圆和带后侧缺口的半环形。半环内缘采用实际凹形静态碰撞面。切换材质时，[装配代码](../env/scene/composition.py)同时更换可见表面与碰撞体的接触材质。相机臂由 [250 mm 高的立柱](../code_assets_gen/pedestal.py)支撑，立柱外形有底板、槽和紧固件，碰撞用 120 × 120 mm 的保守包络。两台操作臂直接安装在桌上。
 
 ## 灯光怎样参与任务
 
-[照明](../scripts/lighting.py)由室外 HDR、两盏固定顶灯、随家具安装的局部灯和一组可更换的工作灯组成。顶灯色温分别为装配车间 5150 K、茶水间 4150 K、检验室 5750 K。工作灯固定在 z = 2.60 m 的吊轨上，灯壳、边框和透光面有独立几何。吊轨灯的发光面位于透光面前方 2 mm。矩形工作灯水平安装，发光面在 z = 2.48 m，长边沿 Y 轴。
+[照明](../code_assets_gen/lighting.py)由室外 HDR、两盏固定顶灯、随家具安装的局部灯和一组可更换的工作灯组成。顶灯色温分别为装配车间 5150 K、茶水间 4150 K、检验室 5750 K。工作灯固定在 z = 2.60 m 的吊轨上，灯壳、边框和透光面有独立几何。吊轨灯的发光面位于透光面前方 2 mm。矩形工作灯水平安装，发光面在 z = 2.48 m，长边沿 Y 轴。
 
-[局部灯](../scripts/rooms/geometry.py)的铝槽或喷涂外壳固定在工具板支架、层板和测量机横梁上。可见的矩形发光面位于扩散板下方 1 mm，朝 −Z 照射。它们随房间固定。切换眩光任务时只换吊轨灯。下表给出每盏灯的尺寸与设置，色温和强度是渲染设计值。
+[局部灯](../code_assets_gen/rooms/geometry.py)的铝槽或喷涂外壳固定在工具板支架、层板和测量机横梁上。可见的矩形发光面位于扩散板下方 1 mm，朝 −Z 照射。它们随房间固定。切换眩光任务时只换吊轨灯。下表给出每盏灯的尺寸与设置，色温和强度是渲染设计值。
 
 | 房间 | 安装位置 | 数量 | 发光面 | USD intensity | 色温 |
 | --- | --- | ---: | --- | ---: | ---: |
@@ -60,16 +60,16 @@
 
 ## 配对场景和种子
 
-[默认配置](../env_cfg/scene/default.yaml)为每个房间设置两种地板、两种墙面和两到三种工作面。房间、桌型、天空、灯组和各表面的选择分别使用[独立随机流](../env/seed.py)。普通任务有 1152 个场景组合，调音台、备用电池、表面检验各有 768 个，积木小屋有 384 个。这些是资源组合数，并未逐一做操控实验。先抽房间，再在该房间可用的表面中抽样，所以每个组合的概率未必相同。下表列出普通任务与三项条灯反光任务的灯组，积木小屋在四个场景中均用偏轴圆灯。
+[默认配置](../env_cfg/scene/default.yaml)为每个房间设置两种地板、两种墙面和两到三种工作面。房间、桌型、天空、灯组和各表面的选择分别使用[独立随机流](../env/seed.py)。默认只启用矩形桌。显式开启场景随机化后，普通任务有 288 个组合，调音台、备用电池、表面检验各有 192 个，积木小屋有 96 个。这些是资源组合数，并未逐一做操控实验。先抽房间，再在该房间可用的表面中抽样，所以每个组合的概率未必相同。下表列出普通任务与三项条灯反光任务的灯组，积木小屋在四个场景中均用偏轴圆灯。
 
 | 模式或场景种子 | 房间 | 桌型与饰面 | 地板与墙面 | 室外光 | 工作灯 |
 | --- | --- | --- | --- | --- | --- |
 | `clean` | 装配车间 | 矩形，白橡木 | 混凝土、冷灰漆 | 阴天 | 主辅灯 |
 | `random` 1 | 装配车间 | 矩形，白橡木 | 水磨石、冷灰漆 | 晴天 | 三条灯 |
-| `random` 24 | 检验室 | 半环形，深色层压板 | 水磨石、象牙白漆 | 多云 | 主辅灯 |
-| `random` 49 | 茶水间 | 半圆形，胡桃木 | 条形木地板、暖色灰泥 | 阴天 | 普通任务用柔光箱，条灯反光任务用三条灯 |
+| `random` 24 | 检验室 | 矩形，深色层压板 | 水磨石、象牙白漆 | 多云 | 主辅灯 |
+| `random` 49 | 茶水间 | 矩形，胡桃木 | 条形木地板、暖色灰泥 | 阴天 | 普通任务用柔光箱，条灯反光任务用三条灯 |
 
-[正式评测](../scripts/episode_plan.py)对每个任务布局分别复用以上三个场景种子。这样可防止背景预测物体答案。直接调用环境时，`env.reset(seed=0, options={"scene_seed": 24})` 表示布局 0、场景 24，需用 `scene_mode="random"` 构造环境。省略 `scene_seed` 时随机模式沿用布局种子，适合单次调试。切换桌面可能改变接触响应，见[材质实测](materials.md)。若只想比较光照，应固定表面、桌型、房间和布局。
+[正式评测](../scripts/episode_plan.py)默认固定在装配车间的白橡木矩形桌。显式指定 `--scene-mode random` 后，才对每个任务布局分别复用以上三个场景种子。这样可防止背景预测物体答案。直接调用环境时，`env.reset(seed=0, options={"scene_seed": 24})` 表示布局 0、场景 24，需用 `scene_mode="random"` 构造环境。省略 `scene_seed` 时随机模式沿用布局种子，适合单次调试。切换桌面可能改变接触响应，见[材质实测](materials.md)。若只想比较光照，应固定表面、桌型、房间和布局。
 
 ### 如何单独比较窗外光照
 
@@ -105,8 +105,8 @@ bash scripts/usd_python.sh -m test.object_gallery "$out/objects"
 bash scripts/usd_python.sh -m test.check_studio "$out"
 ```
 
-- `tasks` 中每题的 `cam_head.png` 和两张腕部图取自真实 `reset`。`cue_*.png` 在记录完初始观测后借用相同镜头自由取景。开抽屉、开盖、翻看印面、释放滚珠、拨动游码等状态由展示夹具设置，具体操作在[视角配置](../test/task_views.yaml)和[拍摄脚本](../test/render_task_views.py)中。它们说明线索位置，不证明某条机械臂轨迹可行。
-- `scenes` 中有 7 组房间照片，包含上述四组与场景 7、13、22，覆盖所有桌型与桌面饰面。全景和反向图采用自由机位。另有 4 项反光任务各 4 组[相机臂运动序列](../test/render_scene_views.py)。每段由相同任务的固定关节目标通过 `TaskEnv.step` 驱动，两只操作臂保持初始目标。第 0、36、100 帧分别记录初始、近似平移和近看，合计 101 帧。相机臂只执行观察动作，不完成物体操作。
+- `tasks` 中每题的 `cam_head.png` 和两张腕部图取自真实 `reset`。`cue_*.png` 在记录完初始观测后借用相同镜头自由取景。开抽屉、开盖、释放滚珠、拨动游码等状态由展示夹具设置，具体操作在[视角配置](../test/task_views.yaml)和[拍摄脚本](../test/render_task_views.py)中。它们说明线索位置，不证明某条机械臂轨迹可行。
+- `scenes` 中有 7 组房间照片，包含上述四组与场景 7、13、22，展示同一矩形桌在不同背景与饰面下的效果。全景和反向图采用自由机位。另有 4 项反光任务各 4 组[相机臂运动序列](../test/render_scene_views.py)。每段由相同任务的固定关节目标通过 `TaskEnv.step` 驱动，两只操作臂保持初始目标。第 0、36、100 帧分别记录初始、近似平移和近看，合计 101 帧。相机臂只执行观察动作，不完成物体操作。
 - 可选的第三个渲染命令生成[材质样片](../test/render_material_samples.py)和 `materials/samples.json`。该命令复用默认装配车间和相机参数，只在展示场景中加上检视台。打包时若有完整样片，首页会提供材质对照入口。详见[材质说明](materials.md)。
 - 可选的[物体目录导出命令](../test/object_gallery.py)读取任务实际引用的物体和着色器，复制原始贴图、材质图层与属性记录。打包后可按任务进入 `objects/index.html`，查看各物体、刚体部件和表面。更新任务资产后应重新导出。最后一步还会逐一核对这些文件和安装目录中的原件。
 - 每组任务和场景的 `views.json` 包含任务与场景记录、相机内参和 USD 镜头坐标变换。运动序列还包含逐帧关节目标与实测值。任务与场景的相机 PNG 为原始 RGB，视频有编码损失。测量像素时以 PNG 为准。
@@ -117,14 +117,14 @@ bash scripts/usd_python.sh -m test.check_studio "$out"
 需要本地机器人与相机、共享材质、原有圆桌源文件及 HDR。请先关闭正在使用相关资产的场景。以下前八条命令会重建资产，日常运行可直接使用已导出的 USD。`scripts/usd_python.sh` 载入项目环境内的 OpenUSD 与 PhysX 模式定义，不启动 Kit。
 
 ```bash
-bash scripts/usd_python.sh -m scripts.laminate
-bash scripts/usd_python.sh -m scripts.surface_details
-bash scripts/usd_python.sh -m scripts.scene_materials
-bash scripts/usd_python.sh -m scripts.tables
-bash scripts/usd_python.sh -m scripts.lighting
-bash scripts/usd_python.sh -m scripts.pedestal
-bash scripts/usd_python.sh -m scripts.rooms.build
-bash scripts/usd_python.sh -m scripts.objects.build
+bash scripts/usd_python.sh -m code_assets_gen.laminate
+bash scripts/usd_python.sh -m code_assets_gen.surface_details
+bash scripts/usd_python.sh -m code_assets_gen.scene_materials
+bash scripts/usd_python.sh -m code_assets_gen.tables
+bash scripts/usd_python.sh -m code_assets_gen.lighting
+bash scripts/usd_python.sh -m code_assets_gen.pedestal
+bash scripts/usd_python.sh -m code_assets_gen.rooms.build
+bash scripts/usd_python.sh -m code_assets_gen.objects.build
 
 bash scripts/usd_python.sh -m unittest discover -s test -p 'test_*.py'
 bash scripts/usd_python.sh -m test.check_scene_catalog

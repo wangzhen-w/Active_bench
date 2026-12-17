@@ -2,7 +2,7 @@
 
 ## 从一个物体看加载过程
 
-以 [U 盘](../assets/object/usb_drive/object.usda)为例。[任务配置](../tasks/config/insert_usb.yaml)给出物体名、初始位置和评测指令，[place_object](../tasks/base.py) 引用该目录的 `object.usda`。USD 再组合几何、着色器、碰撞体和物理参数。机构的入口还装配各刚体和关节，见[茶箱](../assets/object/tea_chest/object.usda)。
+以 [U 盘](../assets/object/usb_drive/object.usda)为例。[任务配置](../tasks/config/insert_usb.yaml)给出物体名、初始位置和评测指令，[place_object](../tasks/core/base_task.py) 引用该目录的 `object.usda`。USD 再组合几何、着色器、碰撞体和物理参数。机构的入口还装配各刚体和关节，见[茶箱](../assets/object/tea_chest/object.usda)。
 
 | 文件或字段 | 含义 | 对评测的作用 |
 | --- | --- | --- |
@@ -14,15 +14,15 @@
 | `links` | 装配件引用的子刚体名 | 子目录各有自己的属性记录 |
 | USD 文件头的 `doc` | 设计假设、简化、来源和参考链接 | 保留建模依据，便于审查和重建 |
 
-当前评测不读取 `properties.yaml`。手改其中的摩擦或质量不会改变仿真。要修改物体，编辑[对应生成器](../scripts/objects)并重新导出。过去的 `assumptions` 和 `references` 已移出属性表，设计依据保留在生成器和 USD 图层文档中。USD 的 `references` 负责组合几何及材质，需保留。
+当前评测不读取 `properties.yaml`。手改其中的摩擦或质量不会改变仿真。要修改物体，编辑[对应生成器](../code_assets_gen/objects)并重新导出。过去的 `assumptions` 和 `references` 已移出属性表，设计依据保留在生成器和 USD 图层文档中。USD 的 `references` 负责组合几何及材质，需保留。
 
-[物体描述目录](../scripts/objects/descriptions.yaml)以资产相对路径为键。55 个任务物体共包含 77 个刚体条目与 9 个机构装配条目。描述固定外观和用途，例如密封样品杯中的三种配重用同一句描述。不要将本回合的目标位置、通道、文字或配重答案写入通用描述。
+[物体描述目录](../code_assets_gen/objects/descriptions.yaml)以资产相对路径为键。55 个任务物体共包含 77 个刚体条目与 9 个机构装配条目。描述固定外观和用途，例如密封样品杯中的三种配重用同一句描述。不要将本回合的目标位置、通道、文字或配重答案写入通用描述。
 
 [TaskEnv](../env/task_env.py) 给策略的 `instruction` 来自任务，另外提供相机观测及关节状态。[配置](../tasks/config)里的 `cue.description` 说明需要观察什么，供人查阅。它与物体的 `description` 都不会自动追加给策略。新增语言模板可以离线利用物体描述，仍要保证同一条指令下的不同布局需要模型自行观察。
 
 ## 外观与接触各用哪些数据
 
-[material.usda](../assets/object/mini_pc/material/material.usda) 是一个可以直接阅读的 USD 图层，记录着色器、贴图相对路径、UV、色彩空间和参数连接。渲染时加载它引用的图片。当前任务物体合计有 424 张 PNG，包含 186 张底色、118 张法线、118 张粗糙度和两张用于[表面检测](../assets/object/inspection_tray/material)的磨损贴图。判断观感时要一起看纹理的物理尺度、轮廓和倒角、光源与观察方向。机箱拉丝、纸浆、木纹、软木、滤材、缎带、陶瓷釉面等使用[可重建纹理](../scripts/objects/surface.py)。同一表面的图样、微小起伏与光泽变化共用纹理坐标。`tile_mm` 控制重复一格的物理长度，种子固定，保持同一产品在不同回合的外观一致。
+[material.usda](../assets/object/mini_pc/material/material.usda) 是一个可以直接阅读的 USD 图层，记录着色器、贴图相对路径、UV、色彩空间和参数连接。渲染时加载它引用的图片。当前任务物体合计有 424 张 PNG，包含 186 张底色、118 张法线、118 张粗糙度和两张用于[表面检测](../assets/object/inspection_tray/material)的磨损贴图。判断观感时要一起看纹理的物理尺度、轮廓和倒角、光源与观察方向。机箱拉丝、纸浆、木纹、软木、滤材、缎带、陶瓷釉面等使用[可重建纹理](../code_assets_gen/objects/surface.py)。同一表面的图样、微小起伏与光泽变化共用纹理坐标。`tile_mm` 控制重复一格的物理长度，种子固定，保持同一产品在不同回合的外观一致。
 
 - `basecolor_*.png` 使用 sRGB 存储颜色，避免将高光或场景阴影烘进底色。
 - `normal*.png` 是切线空间法线，按 `raw` 读取并由 [0, 1] 映射至 [−1, 1]。
@@ -50,7 +50,7 @@
 
 ## 场景材料如何选值
 
-[脚本中的完整清单](../scripts/scene_materials.py)对应 `assets/material` 的 51 种共享材质。以下数值面向干燥、清洁的室内接触，属于工程估计。密度按实体材料、涂层基材或多孔材料的等效体积密度取值。静态地板和桌面不会因密度改变而运动。任务物体仍使用各自的建模密度和导出的质量、惯量。
+[脚本中的完整清单](../code_assets_gen/scene_materials.py)对应 `assets/material` 的 51 种共享材质。以下数值面向干燥、清洁的室内接触，属于工程估计。密度按实体材料、涂层基材或多孔材料的等效体积密度取值。静态地板和桌面不会因密度改变而运动。任务物体仍使用各自的建模密度和导出的质量、惯量。
 
 | 共享材质 | 静摩擦 | 动摩擦 | 恢复系数 | 密度 kg/m³ |
 | --- | ---: | ---: | ---: | ---: |
@@ -75,7 +75,7 @@
 
 ## 怎样检查同一材质的外观和参数
 
-[表面细节生成器](../scripts/surface_details.py)给 20 种纯色材料增加切线法线与粗糙度变化。钢和铝有同向的细磨痕，喷粉与搪瓷表面起伏尺度不同，织带则有经纬交错和线间遮蔽。保留色料参数，便于在房间中给同种涂层或织物配不同颜色。生成器从有长度单位的周期性高度场求梯度。纹理尺度按每米一个 UV 单元的家具约定给出，其他 UV 展开比例下纹理也会相应缩放。它描述表观起伏，不改变碰撞面。
+[表面细节生成器](../code_assets_gen/surface_details.py)给 20 种纯色材料增加切线法线与粗糙度变化。钢和铝有同向的细磨痕，喷粉与搪瓷表面起伏尺度不同，织带则有经纬交错和线间遮蔽。保留色料参数，便于在房间中给同种涂层或织物配不同颜色。生成器从有长度单位的周期性高度场求梯度。纹理尺度按每米一个 UV 单元的家具约定给出，其他 UV 展开比例下纹理也会相应缩放。它描述表观起伏，不改变碰撞面。
 
 按[场景复现步骤](scenes.md)生成样片后，打开 `materials/index.html` 选择 A、B 两种材质。页面列出各表面的参数与默认组合时的接触系数。样片图直接来自 Isaac RTX。左边是直径 92 mm 的球体，便于观察反射轮廓。右边是 144 × 136 × 18 mm 的圆角平板，底部衬黑白条纹，可观察透光和折射。标尺总长 50 mm，纹理在平面上的一格为 400 mm。球和平板只是对比外观的试样，例如薄窗玻璃在球面上仍按自己的薄片着色模型渲染。
 
@@ -106,8 +106,8 @@
 在仓库根目录运行。第一条更新共享材质中的物理属性，保留着色网络。第二条重建全部任务物体。若只更改一种资产，可以按[建模流程](task_workflow.md)单独重建对应物体。先关闭正在使用待改资产的场景。
 
 ```bash
-bash scripts/usd_python.sh -m scripts.scene_materials
-bash scripts/usd_python.sh -m scripts.objects.build
+bash scripts/usd_python.sh -m code_assets_gen.scene_materials
+bash scripts/usd_python.sh -m code_assets_gen.objects.build
 bash scripts/usd_python.sh -m unittest test.test_scene_materials test.test_objects
 GPU=6 bash test/headless.sh -m test.check_domino_physics
 GPU=6 bash test/headless.sh -m test.check_surface_physics

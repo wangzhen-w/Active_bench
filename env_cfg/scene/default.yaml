@@ -5,7 +5,7 @@ room:
 
 table:
   default: rectangular_table
-  include: [rectangular_table, circular_table, semicircular_table, annular_table]
+  include: [rectangular_table]
 
 # The first material of a room's palette is the default when that room is selected.
 floor:

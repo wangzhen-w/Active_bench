@@ -1,0 +1,311 @@
+# Camera targets and offsets use the named body's local frame, in mm.
+insert_usb:
+  title: 给机箱背面插 U 盘
+  seed: 0
+  goal: 拿起橙色 U 盘，插入机箱背面的 USB-A 接口后松手。
+  initial: 从上方能定位 U 盘和机箱。背板朝向桌子远端，看不到插口。
+  shots:
+    - anchor: MiniPC
+      target: [70, 0, 77]
+      offset: [99, -12, 16]
+      caption: 从背板看三个并排的槽位，辨认带蓝色内舌的 USB-A 接口和两块盲板。
+serve_tea_tin:
+  title: 从抽屉取薄荷茶
+  seed: 0
+  goal: 把薄荷茶罐直立放到茶碟上，再关好抽屉，保留另两罐的位置。
+  initial: 茶碟和抽屉把手都在画面里，茶罐的品名被柜体挡住。
+  shots:
+    - anchor: Chest/Drawer
+      target: [0, -8, 68]
+      offset: [4, -136, 146]
+      event: drawer
+      caption: 抽屉拉开 120 mm 后，比较三罐正面的 MINT、CHAI 和 ROSE 标签。
+replenish_socket_case:
+  title: 补齐套筒盒
+  seed: 18
+  goal: 从备用套筒中选出缺失的规格，六角口朝上放回对应凹槽，合上盒盖。
+  initial: 盒盖列出了三种规格，只有打开后才能看出缺哪一种。
+  shots:
+    - anchor: Case
+      target: [-4, 0, 28]
+      offset: [-73, 0, 115]
+      up: [1, 0, 0]
+      event: case
+      caption: 打开盒盖，查看内衬里的空位和对应的尺寸标记。
+    - anchor: Spare13
+      target: [0, 0, 25]
+      offset: [-89, 5, 52]
+      caption: 与盒外三只套筒的颜色环、数字和六角开口比对。
+stamp_carton:
+  title: 在纸箱上盖箭头章
+  seed: 0
+  highlight: 2
+  goal: 在箱盖方框内盖一次章，箭头指向橙色撕口所在的一端，短暂按住后提起。
+  initial: 箱盖的落印框和章顶的方向标记都朝上。撕口贴在檐口下方，俯视看不出在哪一端。
+  shots:
+    - anchor: Stamp
+      target: [0, 0, 55]
+      offset: [-42, 0, 103]
+      up: [1, 0, 0]
+      caption: 章顶白箭头与印面方向一致，拿起时就能确定需要怎样转腕。
+    - anchor: Carton
+      target: [-49, 0, 40]
+      offset: [-120, -61, 60]
+      caption: 降低视线看清橙色撕口在右端。让章顶箭头指向这一端，再对准箱盖压印。
+complete_domino_chain:
+  title: 补齐骨牌链
+  seed: 0
+  goal: 挑一张骨牌正面朝上填入缺口，让左右两端的点数都相配。
+  initial: 能看清备选骨牌，两端靠近缺口的点数藏在遮檐下。
+  shots:
+    - anchor: Board
+      target: [-70, 0, 26]
+      offset: [-102, -57, 124]
+      caption: 从左端遮檐的开口看向内侧，读取第一端的点数。
+    - anchor: Board
+      target: [70, 0, 26]
+      offset: [102, -57, 124]
+      caption: 从另一侧的开口读右端点数。两个端点的先后顺序决定选哪一张、怎样摆放。
+catch_marble:
+  title: 滑杯接滚珠
+  seed: 6
+  goal: 拉橙色把手放闸，再滑动蓝色把手，用杯子接住滚珠，全程不碰球。
+  initial: 顶板标出三个可能的出口。放闸前，滚珠还没有通过分岔口。
+  shots:
+    - anchor: Run
+      target: [-18, 0, 127]
+      offset: [-151, 0, 131]
+      event: gate
+      caption: 放闸后让滚珠靠重力滚动，经过观察窗时暂停，判断它会从哪个通道滚出。
+    - anchor: Run
+      target: [-18, -50, 127]
+      offset: [-101, 0, 87]
+      caption: 在同一瞬间靠近斜窗，沿着百叶之间的缝隙看黄色滚珠和下方的轨道。
+replace_air_filter:
+  title: 换净化器滤芯
+  seed: 0
+  goal: 旧滤芯放到 USED 槽，新滤芯按机身标识的气流方向装入。
+  initial: 可以区分净化器和滤芯架，机身侧面的气流箭头没有露出来。
+  shots:
+    - anchor: Cleaner
+      target: [67, 0, 54]
+      offset: [79, -5, 4]
+      caption: 绕到净化器侧面，读 AIR FLOW 标牌上的箭头。
+    - anchor: Caddy
+      target: [-18, 0, 61]
+      offset: [-18, -109, 119]
+      caption: 对照新滤芯提手上的箭头，并确认旧滤芯应放入的 USED 槽。
+fit_clevis_pin:
+  title: 对孔穿销
+  seed: 0
+  goal: 滑动橙色耳板对齐孔位，将定位销完全推过两侧支板。
+  initial: 从上方可见滑块和推销，无法沿销轴判断三个孔是否对齐。
+  shots:
+    - anchor: Clevis/Frame
+      target: [0, 0, 131]
+      offset: [0, 78, 0]
+      caption: 沿销轴观察两个孔的重叠部分。滑块里的偏心孔会挡住一部分通道。
+    - anchor: Clevis/Frame
+      target: [0, -9, 129]
+      offset: [99, 137, 88]
+      caption: 从斜上方看滑块与推销的相对位置，分清横移和推进两个动作。
+reset_service_panel:
+  title: 复位指定通道
+  seed: 0
+  goal: 只按显示器指定的通道，保持至少半秒后松开。
+  initial: 按钮朝上，指定通道的显示窗藏在面板前沿下方。
+  shots:
+    - anchor: Console/Frame
+      target: [0, -58, 40]
+      offset: [0, -98, 0]
+      caption: 从侧面平视遮檐内的通道编号，确认要操作的按键。
+    - anchor: Console/Frame
+      target: [0, 17, 77]
+      offset: [0, 31, 129]
+      up: [0, 1, 0]
+      caption: 从上方能辨认三个按钮的编号。
+level_platform:
+  title: 调平铰接工作台
+  seed: 1
+  goal: 抬起台面，在橙色支座上放一块合适的垫块，使台面松手后保持水平。
+  initial: 台面遮住了下方的支座。从上方看，三块垫块的轮廓相似。
+  shots:
+    - anchor: Bench/Frame
+      target: [8, 0, 43]
+      offset: [13, -156, 2]
+      caption: 平视铰链和橙色支座，估计台面抬到水平时支座上方的净空。
+    - anchor: Bench/Frame
+      target: [0, -194, 18]
+      offset: [0, -142, 38]
+      caption: 从侧面读三块垫块的厚度标记，比较它们的高度。
+route_parcel:
+  title: 分拣包裹
+  seed: 6
+  highlight: 2
+  goal: 读取包裹地址标签上的字母，把包裹直立放入对应分拣格。
+  initial: 包裹的地址朝上。分拣格依次排开，前沿的挡板遮住了下方的标牌。
+  shots:
+    - anchor: Parcel
+      target: [0, 0, 52]
+      offset: [-28, 0, 119]
+      up: [1, 0, 0]
+      caption: 包裹顶面的白色标签印着字母 B。
+    - anchor: Sorter
+      target: [-64, 0, 25]
+      offset: [-191, 0, 21]
+      caption: 平视格口标牌。本回合 B 在左侧，分拣时要按实际标牌确定位置。
+quarantine_bottle:
+  title: 挑出封环破损的瓶子
+  seed: 0
+  goal: 把橙色防拆环破损的瓶子直立放进红色回收盒，保留其余物品的位置。
+  initial: 三个蓝色瓶盖外形一致，封环被盖沿遮挡。
+  shots:
+    - anchor: BottleB
+      target: [0, 0, 74]
+      offset: [213, 20, 25]
+      caption: 从侧面比较三只瓶子的橙色防拆环，查看是否有缺口或下垂的断片。
+    - anchor: BottleB
+      target: [18, 0, 79]
+      offset: [47, 8, 3]
+      caption: 近看防拆环断开的位置和下移的环片。
+mount_spool:
+  title: 安装正确绕向的卷筒
+  seed: 0
+  goal: 选择绕向与底座弧形箭头一致的卷筒，白色轴套朝上装到立轴上。
+  initial: 从上方可以找到底座和白色轴套，卷筒侧面的绕向标记被挡住。
+  shots:
+    - anchor: ReelA
+      target: [-28, -47, 20]
+      offset: [188, 0, 22]
+      caption: 从侧面看两个卷筒，对比缎带上的切向箭头。
+    - anchor: Stand
+      target: [0, 0, 10]
+      offset: [-23, 0, 98]
+      caption: 从上方读立轴周围的弧形箭头，和卷筒的绕向对应。
+shelve_tray:
+  title: 托盘入层架
+  seed: 0
+  goal: 托盘开口朝上、把手朝外，完全推入唯一的空层。
+  initial: 层架顶板挡住内部隔层，难以判断入口和空层的高度。
+  shots:
+    - anchor: Rack
+      target: [31, 0, 78]
+      offset: [162, 9, 0]
+      caption: 从开口一侧平视层架，分辨哪层为空及托盘入口的实际高度。
+hang_mug:
+  title: 把杯子挂上架
+  seed: 0
+  goal: 将杯柄套到木架下方的挂杆上，使杯子能自由悬挂。
+  initial: 能看清杯柄朝向，挂杆的位置被上层木板遮住。
+  shots:
+    - anchor: Shelf
+      target: [0, 24, 112]
+      offset: [-51, -197, -14]
+      caption: 从层板下斜看横梁，比较伸出的挂杆和两个齐平的封帽。
+restock_coasters:
+  title: 按绿线补杯垫
+  seed: 0
+  goal: 在原有杯垫上逐片补放软木杯垫，直到顶面与绿线齐平。
+  initial: 俯视只能看到最上面的杯垫，难以比较堆叠高度与绿线。
+  shots:
+    - anchor: Holder
+      target: [0, -27, 41]
+      offset: [2, -97, 3]
+      caption: 从正面比较杯垫顶面和绿色补货线。左侧相邻两格相差一个杯垫的厚度。
+set_dosing_volume:
+  title: 将量具设到 50 mL
+  seed: 3
+  goal: 滑动橙色推杆，把空量具设到 50 mL 后松手。
+  initial: 能看到推杆和筒体，但从上方无法读出推杆对应的毫升数。
+  shots:
+    - anchor: Measure/Frame
+      target: [38, -44, 42]
+      offset: [0, -96, 0]
+      caption: 平视推杆的橙色指针和刻度，辨认当前容量和 50 mL 的位置。
+    - anchor: Measure/Frame
+      target: [44, -44, 41]
+      offset: [82, -93, 11]
+      caption: 同一读数的斜视对照。指针与刻度不在一个平面，斜着看会引入视差。
+set_timer_dial:
+  title: 把定时器调到 20 分钟
+  seed: 3
+  goal: 转动旋钮，将定时器的红色指针调到 20 分钟后松手。
+  initial: 能定位定时器和旋钮，从这里无法读清侧面表盘的量程。
+  shots:
+    - anchor: Timer/Frame
+      target: [0, -45, 93]
+      offset: [0, -114, 0]
+      caption: 正视表盘，先读量程和刻度，再确认红色指针与 20 分钟刻线的位置关系。
+set_length_stop:
+  title: 设置 100 mm 定长挡块
+  seed: 5
+  goal: 把游标设到 100 mm，再把方铝管放进白线之间，一端贴紧挡块。
+  initial: 俯视可以找到挡块和方铝管，刻尺在导轨的侧面。
+  shots:
+    - anchor: Gauge/Frame
+      target: [-61, -19, 42]
+      offset: [0, -117, 0]
+      caption: 对正红色游标，读出当前刻度，再找到尺上的 100 mm 位置。
+    - anchor: Gauge/Frame
+      target: [-56, 22, 63]
+      offset: [9, 91, 87]
+      caption: 从料床一侧查看挡块端面和白色导向线，确认方铝管的落座位置。
+balance_scale:
+  title: 移动游码配平天平
+  seed: 2
+  goal: 滑动橙色游码并松手，让红针稳定在绿色零位带内。
+  initial: 样品杯封闭，无法凭外观估计质量。要观察游码移动时的偏转方向。
+  shots:
+    - anchor: Scale/Frame
+      target: [145, -27, 95]
+      offset: [0, -78, 5]
+      caption: 从指针侧平视，比较红针与绿色零位带的位置。密封杯的外观不透露载荷。
+    - anchor: Scale/Frame
+      target: [145, -27, 95]
+      offset: [0, -78, 5]
+      event: poise
+      caption: 向右移动游码后从同一位置观察，红针已偏到绿色带下方。这里展示的是调整过头时的反馈。
+set_audio_mix:
+  title: 按提示卡调节双路音量
+  seed: 0
+  goal: 根据提示卡调好麦克风和音乐推子，用黑色标线对齐刻度后松手。
+  initial: 两个推子都在 5，窄条灯的亮斑恰好覆盖了提示卡上的两项目标。
+  shots:
+    - anchor: Mixer/Frame
+      target: [-25, 0, 64]
+      offset: [85, 45, 161]
+      up: [1, 0, 0]
+      caption: 绕开镜面高光后，提示卡显示麦克风调到 2，音乐调到 8。
+pack_spare_battery:
+  title: 挑出满电电池装入旅行盒
+  seed: 0
+  goal: 取出满电的电池，按触点方向放进收纳盒，保留另外两块的位置。
+  initial: 三块电池外观相同，充电座的状态窗在灯下反光，遮住了电量条。
+  shots:
+    - anchor: Charger
+      target: [0, 45, 43]
+      offset: [-45, 0, 211]
+      up: [1, 0, 0]
+      caption: 中间的电量图标有四格。收纳盒左侧的黄色条标明了触点方向。
+mark_surface_defect:
+  title: 借反光标记磨损样片
+  seed: 0
+  goal: 找出表面擦伤的黑色样片，把红色标记块白叉朝上放到它前方的凹槽中。
+  initial: 三片样片正面都很暗，黑色涂层上难以辨认局部的细小磨痕。
+  shots:
+    - anchor: Tray
+      target: [35, 0, 29]
+      offset: [-18, 0, 124]
+      up: [1, 0, 0]
+      caption: 让条灯倒影横过样片。02 号的亮带被数道斜向擦痕打断，标记块应放在中间的槽内。
+build_card_house:
+  title: 按反光图卡搭积木房子
+  seed: 2
+  goal: 按图卡把两面墙立在白框内，门窗朝前。让红屋顶搭在两面墙上，烟囱在图示的一侧，最后松手。
+  initial: 能看见散放的三块积木，灯光在覆膜图卡上形成亮斑，遮住了搭建顺序和烟囱的位置。
+  shots:
+    - anchor: Board
+      target: [50, 75, 53]
+      offset: [-117, 29, 480]
+      up: [1, 0, 0]
+      caption: 稍微偏头避开高光。蓝墙在左，黄墙在右，烟囱靠右。

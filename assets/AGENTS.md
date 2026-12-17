@@ -4,7 +4,7 @@ The runtime loads robots through `robot.usda`. For camera housings and mounting 
 
 ## Objects
 
-Store object models, materials, and textures in `object/`. Compare the loaded model with the real object. Keep editable product definitions under [scripts/objects](../scripts/objects). Describe the appearance and function of each product and rigid component in [descriptions.yaml](../scripts/objects/descriptions.yaml), without disclosing hidden episode choices.
+Store object models, materials, and textures in `object/`. Compare the loaded model with the real object. Keep editable product definitions under [code_assets_gen/objects](../code_assets_gen/objects). Describe the appearance and function of each product and rigid component in [descriptions.yaml](../code_assets_gen/objects/descriptions.yaml), without disclosing hidden episode choices.
 
 The simulator loads the composed USD. Keep contact properties and mass distributions there. Export `properties.yaml` as an inspection record. Put source references, assumptions and simplifications in the generator and USD documentation. Maintain filename-relative texture and geometry references. See [material conventions](../docs/materials.md).
 
@@ -85,7 +85,7 @@ Record the installed bracket in [camera/bracket_sources.yaml](camera/bracket_sou
 
 ## Scene assets
 
-Preserve the common support height, mounting locations, camera settings and room-specific palettes. Keep visible and collision surfaces in agreement. Register material estimates in [scene_materials.py](../scripts/scene_materials.py). When changing a lamp, check both reflection-dependent clues and ordinary labels at the benchmark exposure. See [scene assembly and rebuilds](../docs/scenes.md).
+Preserve the common support height, mounting locations, camera settings and room-specific palettes. Keep visible and collision surfaces in agreement. Register material estimates in [scene_materials.py](../code_assets_gen/scene_materials.py). When changing a lamp, check both reflection-dependent clues and ordinary labels at the benchmark exposure. See [scene assembly and rebuilds](../docs/scenes.md).
 
 | Directory | Contents |
 | --- | --- |

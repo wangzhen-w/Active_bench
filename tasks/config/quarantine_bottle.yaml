@@ -3,9 +3,9 @@ max_steps: 1200
 # Three row positions crossed with the identity of the damaged bottle.
 evaluation_seeds: [0, 1, 2, 3, 4, 5, 7, 15, 23]
 objects:
-  BottleA: {asset: inspection_bottle, position: [-0.172, -0.092, 0.76504]}
-  BottleB: {asset: inspection_bottle, position: [-0.172, 0, 0.76504]}
-  BottleC: {asset: inspection_bottle, position: [-0.172, 0.092, 0.76504]}
+  BottleA: {asset: inspection_bottle, position: [-0.172, -0.092, 0.76504], yaw: -125}
+  BottleB: {asset: inspection_bottle, position: [-0.172, 0, 0.76504], yaw: -125}
+  BottleC: {asset: inspection_bottle, position: [-0.172, 0.092, 0.76504], yaw: -125}
   RejectBin: {asset: reject_bin, position: [-0.212, 0.220, 0.76504]}
 cue:
   kind: hidden

@@ -5,8 +5,23 @@
 /assets/camera/*
 !/assets/camera/bracket_sources.yaml
 
-# Local tests and generated outputs
-/test/
+# Keep the demo runner, offline review tools and interface tests portable.
+# Machine-specific checks, experiments and generated media remain local.
+/test/*
+!/test/demos/
+!/test/headless.sh
+!/test/task_views.yaml
+!/test/material_gallery.py
+!/test/material_gallery.html
+!/test/material_labels.yaml
+!/test/object_gallery.py
+!/test/object_gallery.html
+!/test/object_labels.yaml
+!/test/render_material_samples.py
+!/test/render_scene_views.py
+!/test/render_task_views.py
+!/test/test_demos.py
+!/test/test_evaluation.py
 
 # Python environment and caches
 .venv/
