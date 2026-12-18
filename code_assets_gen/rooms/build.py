@@ -14,7 +14,7 @@ SETS = {
     "pantry_studio": "pantry",
     "inspection_lab": "lab",
 }
-TABLES = ("rectangular_table", "circular_table", "semicircular_table", "annular_table")
+TABLES = ("rectangular_table", "circular_table", "semicircular_table", "annular_table", "robot_island")
 
 
 def assemble(path, room):

@@ -45,7 +45,7 @@ def support_tests(ctx):
         select_variant(stage.GetPrimAtPath("/World/Mail"+key), "Address", key)
         cases["Mail"+key] = ("Sorter", (18, (i-1)*96, 6))
 
-    for i, z in enumerate((10, 57, 104)):
+    for i, z in enumerate((80, 127, 174)):
         sample(f"Rack{i}", "tray_rack", -320, 162*i-282, variant=("Vacancy", i))
         sample(f"Tray{i}", "handled_tray", -323, 162*i-282, z+5)
         cases[f"Tray{i}"] = (f"Rack{i}", (-3, 0, z))
@@ -94,11 +94,11 @@ def shelf_gauge(ctx):
         clamp = UsdPhysics.FixedJoint.Define(stage, f"/World/Clamp{i}")
         clamp.CreateBody1Rel().SetTargets([rack.GetPath()])
         clamp.CreateLocalPos0Attr(Gf.Vec3f(-.120, .001*y, .76504))
-        tray = add(stage, f"Tray{i}", "handled_tray", 5, y, 60.)
+        tray = add(stage, f"Tray{i}", "handled_tray", 5, y, 130.)
         guide = UsdPhysics.PrismaticJoint.Define(stage, f"/World/Guide{i}")
         guide.CreateBody1Rel().SetTargets([tray.GetPath()])
         guide.CreateAxisAttr("X")
-        guide.CreateLocalPos0Attr(Gf.Vec3f(.005, .001*y, .82504))
+        guide.CreateLocalPos0Attr(Gf.Vec3f(.005, .001*y, .89504))
         motor = UsdPhysics.DriveAPI.Apply(guide.GetPrim(), "linear")
         motor.CreateTypeAttr("force")
         motor.CreateMaxForceAttr(4.)

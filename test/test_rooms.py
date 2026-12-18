@@ -133,6 +133,26 @@ class RoomTests(unittest.TestCase):
                     self.assertTrue(np.all(hi[:2] < (1., 1.15)))
                     np.testing.assert_allclose([lo[2], hi[2]], [0., .765], atol=1e-6)
 
+    def test_island_keeps_the_space_ahead_clear(self):
+        from pxr import Usd, UsdGeom, UsdPhysics
+        from env.environment import Environment
+
+        env = Environment()
+        stage = env.compose(Usd.Stage.CreateInMemory(), limits={"table": ["robot_island"]})
+        mount = stage.GetPrimAtPath("/World/Table/island")
+        self.assertTrue(mount.HasAPI(UsdPhysics.CollisionAPI))
+        cache = UsdGeom.BBoxCache(0, ["default", "render", "guide"], False, True)
+        bounds = cache.ComputeWorldBound(mount).ComputeAlignedRange()
+        np.testing.assert_allclose(bounds.GetSize(), [.272, .740, .05], atol=1e-6)
+        self.assertAlmostEqual(bounds.GetMax()[2], .765, places=6)
+        for y in [-.300, 0., .300]:
+            self.assertTrue(bounds.Contains((-.450, y, .764)))
+        # Include guide meshes so an invisible worktop cannot close the gap.
+        for part in Usd.PrimRange(mount.GetParent()):
+            if part.HasAPI(UsdPhysics.CollisionAPI):
+                box = cache.ComputeWorldBound(part).ComputeAlignedRange()
+                self.assertLessEqual(box.GetMax()[0], -.313999, str(part.GetPath()))
+
     def test_circular_pedestal(self):
         """Follow the collision surfaces up through the flared plate to the work surface."""
         from pxr import Usd, UsdGeom, UsdPhysics, UsdShade

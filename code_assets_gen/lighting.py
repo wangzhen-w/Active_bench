@@ -1,6 +1,7 @@
 """Build room-specific daylight and luminaires with bash scripts/usd_python.sh -m code_assets_gen.lighting."""
 
 from dataclasses import dataclass
+from math import radians, sin
 
 from pxr import Gf, Sdf, Usd, UsdGeom, UsdLux
 
@@ -180,7 +181,10 @@ def card_spot():
     fill = Panel("Fill", -300, 280, 900, 9000, 5350)
     panel_case(rig, fill)
     # The origin is the centre of the emitter, 2 mm in front of the diffuser.
-    centre, pitch = (332.5, -9, -155), 15.75
+    # Aim the reflected disc at the card at x = -70 mm.
+    # The mirror image of the initial head is 525 mm below the card.
+    centre, pitch = (536, -9, -155), 20.35
+    pivot_x = centre[0] + 25*sin(radians(pitch))
 
     def tilted(solid):
         return solid.rotate((0, pitch, 0)).translate(centre)
@@ -199,12 +203,12 @@ def card_spot():
 
     sides = (-1, 1)
     arms = [centre[1] + s*202 for s in sides]
-    rig.part("Arms", union(plate(0, y, -49, 764, 48, 30, 7, 2) for y in arms), "frame")
-    rig.part("Yoke", union(plate(339, y, -107, 48, 12, 86, 4, 2) for y in arms), "frame")
+    rig.part("Arms", union(plate(110, y, -49, 956, 48, 30, 7, 2) for y in arms), "frame")
+    rig.part("Yoke", union(plate(pivot_x, y, -107, 48, 12, 86, 4, 2) for y in arms), "frame")
     pins = union(axle(s, 188, 12, 16) for s in sides) - case
     rig.part("Pivot", tilted(pins), "steel")
     rig.part("Locks", tilted(union(axle(s, 213, 16, 10, 12) for s in sides)), "steel")
-    studs = [cylinder(x, y, -32, 8, 4, 6) for x in (339, fill.x) for y in arms]
+    studs = [cylinder(x, y, -32, 8, 4, 6) for x in (pivot_x, fill.x) for y in arms]
     studs.extend(cylinder(fill.x + s*149, y, -119, 3, 2, 16) for y in (-450, 450) for s in sides)
     rig.part("Fasteners", union(studs), "steel")
 

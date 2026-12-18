@@ -1,0 +1,205 @@
+"""Copy stand, phone, movable task light and Bluetooth shutter release."""
+
+from pxr import Gf, Sdf, UsdGeom, UsdLux, UsdShade
+
+from code_assets_gen.lighting import radiance
+from . import worksheet
+from .craft import ABS, ALUMINIUM, ESTIMATES, STEEL, disk, lathe, smooth_turns, text_solid
+from .dispatch import SILICONE
+from .instrument_parts import Assembly, MATERIALS, NOTES, STOCK, link
+from .model import Model, box, plate, union
+
+
+def luminous(m, name, colour, gain):
+    m.material(name, tuple(v*.16 for v in colour), .4, 0., 1140)
+    shader = UsdShade.Shader.Get(m.looks, f"/Looks/{name}/Surface")
+    shader.CreateInput("emissiveColor", Sdf.ValueTypeNames.Color3f).Set(Gf.Vec3f(*colour)*gain)
+
+
+def phone():
+    m = Model("overhead_phone", "OverheadPhone")
+    for mat in ("Steel", "Alloy", "Charcoal", "Ink", "Rubber", "Ivory"):
+        m.material(mat, *MATERIALS[mat])
+    m.material("Cell", (.026, .07, .08), .36, .21, 1620)
+    m.material("Glass", (.012, .019, .032), .17, .28, 2410)
+    m.finish(["Alloy"], tile_mm=36, pattern="brushed")
+    m.finish(["Charcoal"], tile_mm=38, pattern="powder")
+    luminous(m, "Display", (.77, .89, 1.), .53)
+    luminous(m, "Ready", (.13, 1., .47), .65)
+
+    foot = plate(-91, 190, 11, 123, 94, 16, 14, 2)
+    mat = plate(-91, 190, 1.5, 117, 88, 3, 12)
+    m.part("Ballast", foot, "Steel")
+    m.part("Pad", mat, "Rubber")
+    m.convex_collider("Ballast", foot, "Steel")
+    m.convex_collider("Pad", mat, "Rubber")
+    post = disk(-91, 190, 131, 10, 224)
+    m.part("Post", post - disk(-91, 190, 130, 8, 225), "Alloy")
+    m.convex_collider("Post", post, "Alloy")
+    collar = disk(-91, 190, 221, 17, 29)
+    m.part("Collar", collar - post, "Charcoal")
+    m.convex_collider("Collar", collar, "Charcoal")
+    knob = disk(0, 0, 0, 10, 12).rotate((90, 0, 0)).translate((-91, 212, 221))
+    m.part("ThumbNut", knob, "Ink")
+    m.convex_collider("ThumbNut", knob, "Ink")
+    boom = plate(-91, 93, 221, 21, 164, 14, 3, .8)
+    m.part("Boom", boom - collar - box(-91, 93, 221, 17, 165, 10), "Charcoal")
+    m.convex_collider("Boom", boom, "Charcoal")
+    sole = plate(-91, -25, 226, 27, 92, 8, 5, 1)
+    m.part("Clamp", sole - boom, "Ink")
+    m.convex_collider("Clamp", sole, "Ink")
+    m.part("Liner", plate(-91, -25, 231, 25, 72, 2, 2), "Rubber")
+    for i, y in enumerate((-66.5, 16.5)):
+        jaw = plate(-91, y, 236, 26, 9, 12, 2, .6)
+        m.part(f"Clip{i}", jaw, "Charcoal")
+        m.convex_collider(f"Clip{i}", jaw, "Charcoal")
+        m.part(f"Grip{i}", plate(-91, -61.5 if not i else 11.5, 236, 24, 1, 9, .4), "Rubber")
+
+    case = plate(-63, -25, 236.25, 154, 72, 8.5, 9, 1.35)
+    glass = plate(-63, -25, 240.15, 150, 68, .7, 8, .15)
+    cell = plate(-63, -25, 236.25, 151, 69, 6.7, 8.5)
+    m.part("Rim", case - cell - glass, "Alloy")
+    m.part("Electronics", cell, "Cell")
+    m.part("Screen", glass, "Glass")
+    m.convex_collider("Phone", case, "Alloy")
+    bump = plate(-7, -8, 230.8, 34, 35, 2.4, 7, .45)
+    m.part("CameraBlock", bump, "Cell")
+    m.convex_collider("CameraBlock", bump, "Ink")
+    for i, (x, y) in enumerate(((0, 0), (-15, -15))):
+        lens = disk(x, y, 228.8, 6.8, 1.6)
+        window = disk(x, y, 228.3, 5.7, .6)
+        m.part(f"Ring{i}", lens-window, "Charcoal")
+        m.part(f"Glass{i}", window, "Glass")
+        m.convex_collider(f"Lens{i}", lens, "Charcoal")
+    m.part("Flash", disk(-15, 0, 229.45, 2.7, .3), "Ivory")
+    # Remote shutter mode. Keep the display free of a fabricated preview image.
+    def word(text, h, x, y=-25):
+        return text_solid(text, h, .05).rotate((0, 0, -90)).translate((x, y, 240.5))
+
+    ring = disk(-117, -25, 240.525, 9.5, .05) - disk(-117, -25, 240.525, 8.4, .09)
+    m.part("Status", union([ring, disk(-117, -25, 240.525, 6.9, .05),
+                            word("REMOTE", 4.1, -54), word("4 : 3    JPG", 2.3, -63),
+                            word("1x", 2.6, -86), word("PHOTO", 2.3, -99)]), "Display")
+    m.part("Online", disk(-40, -25, 240.53, 1.6, .06), "Ready")
+    m.part("Notch", plate(5, -25, 240.54, 3.7, 13, .08, 1.8), "Ink")
+    smooth_turns(m, "Collar", "Post", "ThumbNut", "Ring0", "Ring1", "Rim")
+    # The optional evaluation camera shares the rear lens' entrance pupil.
+    lens = UsdGeom.Camera.Define(m.geometry, "/OverheadPhone/Lens")
+    lens.AddTranslateOp().Set(Gf.Vec3d(0, 0, .2279))
+    lens.AddRotateZOp().Set(-90)
+    lens.CreateHorizontalApertureAttr(7.2)
+    lens.CreateVerticalApertureAttr(9.6)
+    lens.CreateFocalLengthAttr(9.)
+    lens.CreateClippingRangeAttr(Gf.Vec2f(.0005, 4.))
+    m.export([
+        "154 x 72 x 8.5 mm phone on a desktop copy stand. The clamp and collar are locked.",
+        "The rear camera covers a 4:3 image, 178 x 237 mm at the sheet. No image enters the policy.",
+        "The phone core represents battery and circuitry at 1620 kg/m³. Cover glass estimated at 2410 kg/m³.",
+        "Rubber linings share the clamp's collision envelope. Buttons and internal wiring omitted.", ESTIMATES,
+    ], [STEEL, ALUMINIUM, ABS, SILICONE])
+
+
+def lamp():
+    folder = "swing_desk_lamp"
+    base = link(folder, "Base", ("Charcoal", "Steel", "Rubber"), brushed=True)
+    foot = disk(0, 0, 1.5, 79, 3)
+    steel = disk(0, 0, 10, 79, 14)
+    edge = lathe([(0, 17), (79, 17), (79, 3), (82, 3), (82, 17), (79, 20),
+                  (32, 20), (30, 23), (30, 30), (0, 30)])
+    base.part("Pad", foot, "Rubber")
+    base.part("Weight", steel, "Steel")
+    base.part("Cap", edge, "Charcoal")
+    base.convex_collider("Pad", foot, "Rubber")
+    base.convex_collider("Base", disk(0, 0, 11.5, 82, 17), "Charcoal")
+    base.convex_collider("Seat", disk(0, 0, 25, 30, 10), "Charcoal")
+    smooth_turns(base, "Pad", "Cap")
+    base.export(["Desk lamp with a solid steel ballast and high-friction foot."]+NOTES, STOCK)
+
+    m = link(folder, "Boom", ("Alloy", "Charcoal", "Rubber", "Brass", "Ivory"), brushed=True)
+    drum = disk(0, 0, 15, 25, 30)
+    upright = disk(0, 0, 237, 9, 414)
+    m.part("Drum", drum - disk(0, 0, 14, 21, 28), "Charcoal")
+    m.part("Tube", upright - disk(0, 0, 237, 7.6, 416), "Alloy")
+    m.convex_collider("Drum", drum, "Charcoal")
+    m.convex_collider("Tube", upright, "Alloy")
+    hinge = disk(0, 0, 0, 17, 31).rotate((0, 90, 0)).translate((0, 0, 444))
+    m.part("Elbow", hinge - upright, "Charcoal")
+    m.convex_collider("Elbow", hinge, "Charcoal")
+    stay = plate(0, 174, 444, 20, 326, 13, 4, .8)
+    m.part("Boom", stay - hinge - box(0, 174, 444, 17, 329, 10), "Alloy")
+    m.convex_collider("Beam", stay, "Alloy")
+    knuckle = disk(0, 337, 441, 14, 15)
+    m.part("Knuckle", knuckle - stay, "Charcoal")
+    m.convex_collider("Knuckle", knuckle, "Charcoal")
+    shell = lathe([(0, 431), (31, 431), (31, 425), (35, 425), (35, 429),
+                   (33, 432), (25, 433.5), (0, 433.5)]).translate((0, 337, 0))
+    luminous(m, "Opal", (1., .947, .86), 2.5)
+    m.part("Shade", shell, "Charcoal")
+    m.part("Diffuser", disk(0, 337, 428, 31, 6), "Opal")
+    m.convex_collider("Shade", disk(0, 337, 429.25, 35, 8.5), "Charcoal")
+    emitter = UsdLux.DiskLight.Define(m.geometry, "/Boom/Diffuser")
+    # Leave 2 mm to the optical face so shadow rays clear the diffuser.
+    emitter.AddTranslateOp().Set(Gf.Vec3d(0, .337, .423))
+    emitter.CreateRadiusAttr(.030)
+    radiance(emitter, 285_000, 4850)
+
+    # A low pan lever moves the entire light source along a horizontal arc.
+    lever = plate(-64, 0, 16, 84, 13, 9, 5.5, .8)
+    grip = plate(-99, 0, 35, 23, 20, 29, 5, 1.4)
+    m.part("Lever", lever - drum, "Charcoal")
+    m.part("Grip", grip, "Ivory")
+    m.part("Trim", plate(-99, 0, 50, 20, 17, 1, 4), "Brass")
+    m.convex_collider("Lever", lever, "Charcoal")
+    m.convex_collider("Grip", grip, "Ivory")
+    m.frame("Handle", (-99, 0, 37))
+    smooth_turns(m, "Drum", "Tube", "Elbow", "Knuckle", "Shade", "Diffuser")
+    m.export(["337 mm swivel arm with a 60 mm opal LED emitter 455 mm above the desk.",
+              "The tilt joint is locked. Emitter luminance is an indoor rendering estimate."]+NOTES, STOCK)
+    lamp = Assembly(folder, "SwingDeskLamp")
+    base = lamp.body("Base")
+    top = lamp.body("Boom", (0, 0, 30))
+    lamp.bearing("Swivel", base, top, "Z", (0, 0, 30), (-36, 36), angular=True, damping=.21)
+    lamp.save(["Passive pan bearing with end stops. The task never commands the light."], [])
+
+
+def remote():
+    folder = "camera_remote"
+    m = link(folder, "Case", ("Ink", "Rubber", "Steel", "Green"))
+    m.finish(["Ink"], tile_mm=32)
+    shell = plate(0, 0, 7.5, 62, 40, 11, 18, 2.4)
+    pad = plate(0, 0, 1, 56, 34, 2, 16)
+    cell = disk(16, 0, 7, 10, 4)
+    m.part("Battery", cell, "Steel")
+    m.part("Shell", shell - disk(-9, 0, 12, 14, 10) - cell, "Ink")
+    m.part("Pad", pad, "Rubber")
+    m.part("Indicator", disk(17, 0, 13.12, 1.35, .24), "Green")
+    m.convex_collider("Shell", shell, "Ink")
+    m.convex_collider("Pad", pad, "Rubber")
+    m.export(["A battery-powered camera shutter. The guided button travels inside the case hull."],
+             [ABS, STEEL, SILICONE])
+    m = link(folder, "Button", ("Ivory", "Ink"))
+    button = disk(0, 0, 0, 13.5, 7)
+    m.part("Key", button, "Ivory")
+    m.convex_collider("Key", button, "Ivory")
+    icon = plate(0, 0, 3.55, 10, 14, .1, 1.7) + plate(4.5, 0, 3.55, 4, 7, .1, 1)
+    hole = disk(0, 0, 3.55, 3.6, .3) - disk(0, 0, 3.55, 2.4, .4)
+    m.part("Camera", icon - hole, "Ink")
+    smooth_turns(m, "Key")
+    m.export(["27 mm circular key with a raised camera symbol."], [ABS])
+    remote = Assembly(folder, "CameraRemote")
+    case = remote.body("Case")
+    button = remote.body("Button", (-9, 0, 13.4))
+    remote.bearing("Plunger", case, button, "Z", (-9, 0, 13.4), (-2.5, 0),
+                   stiffness=720., damping=2.4, target=.2)
+    remote.save(["Spring return with 2.5 mm travel. Button may be pressed more than once."], [])
+
+
+def build():
+    worksheet.build()
+    phone()
+    lamp()
+    remote()
+
+
+if __name__ == "__main__":
+    build()

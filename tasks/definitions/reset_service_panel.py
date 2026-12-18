@@ -23,6 +23,7 @@ class PanelLimits(Limits):
 
 class PanelConfig(InstrumentConfig):
     device = "Console"
+    on_riser = True
     success: PanelLimits
 
 
@@ -60,13 +61,14 @@ class ResetServicePanel(InstrumentTask):
         channel = self.channel
         x, y, z = p.pose(f"Console/Key{channel}")[:3, 3]
         arm = "L" if y >= 0 else "R"
-        # Keep the approach relative to the cap. A higher vertical approach
-        # folds the wrist against its lower limit on the nearest button.
+        # Reach over the higher console with an inclined wrist. The two
+        # closed fingertips travel vertically together on the selected cap.
+        rot = p.rotation("y", -36) @ p.vertical(0)
         clearance = z + 40
-        p.move(arm, (x, y, clearance), gap=3.0, t=2.36, tag="above channel")
-        p.move(arm, (x, y, z + 28), t=0.64, linear=True, tag="align button")
-        p.move(arm, (x, y, z + 15.7), t=0.64, wait=0.88, linear=True, tag="hold channel")
-        p.move(arm, (x, y, clearance), t=0.64, linear=True, tag="release button")
+        p.move(arm, (x, y, clearance), rot=rot, gap=3.0, t=2.36, tag="above channel")
+        p.move(arm, (x, y, z + 28), rot=rot, t=0.64, linear=True, tag="align button")
+        p.move(arm, (x, y, z + 15.7), rot=rot, t=0.64, wait=0.88, linear=True, tag="hold channel")
+        p.move(arm, (x, y, clearance), rot=rot, t=0.64, linear=True, tag="release button")
         p.home(arm, t=2.24)
 
     def readout(self, relative, contacts):

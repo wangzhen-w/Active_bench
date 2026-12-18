@@ -51,6 +51,14 @@ video,.screen>img{display:block;width:100%;height:100%;object-fit:contain;backgr
 .shot div{position:relative}.shot time,.thumb time{position:absolute;bottom:5px;right:6px;background:#111d;color:#fff;border-radius:3px;padding:1px 5px;font-size:11px;line-height:1.5}
 .shot span{display:block;margin-top:6px;font-size:13px;font-weight:550;line-height:1.45}
 .shot:hover img,.shot.on img{outline:3px solid var(--amber);outline-offset:-3px}.shot.on span{color:var(--rust)}
+#phone{margin-top:18px;padding-top:15px;border-top:1px solid var(--hair)}
+#phone h2{font-size:16px}
+#phone p{color:var(--muted);font-size:13px;line-height:1.6;margin:5px 0 12px}
+#photos{display:grid;gap:12px;grid-template-columns:repeat(3,minmax(0,1fr))}
+#photos a{display:grid;gap:6px;text-decoration:none;font-size:13px;line-height:1.4}
+#photos img{width:100%;aspect-ratio:3/4;border-radius:7px}
+#photos a:hover img,#photos a:focus-visible img{outline:3px solid var(--amber)}
+#photos time{color:var(--muted);font:12px var(--mono)}
 #motion{margin-top:16px;border-top:1px solid var(--hair);font-size:13px}
 #motion summary{font-weight:600;cursor:pointer;padding:11px 0}
 #motion summary span{color:var(--muted);font-size:12px;font-weight:400;margin-left:12px}
@@ -162,6 +170,11 @@ footer{font-size:13px;line-height:1.9;color:var(--muted);padding:20px 0 44px}foo
         </div>
       </div>
       <div id="moments" class="moments"></div>
+      <section id="phone" hidden>
+        <h2>手机镜头里的作业</h2>
+        <p>看纸张四角和正文上的阴影。点图查看原帧，也可以打开<a id="phoneMovie" target="_blank" rel="noopener">手机取景录像 ↗</a>。模型收不到这路画面。</p>
+        <div id="photos"></div>
+      </section>
       <details id="motion">
         <summary>相机运动<span>展开后可拖动曲线定位</span></summary>
         <div class="chart">
@@ -234,6 +247,7 @@ $("allFiles").hidden=!(data.compilation||data.verified||data.overview||data.mate
 $("verify").hidden=!data.verified;
 document.querySelectorAll("[data-set]").forEach(a=>a.hidden=!data.compilation);
 if(data.highlights_webm&&!v.canPlayType('video/mp4; codecs="avc1.64001F"'))$("highlights").href="highlights.webm";
+if(!films.some(r=>r.core)||films.every(r=>r.core))$("filter").querySelectorAll('option[value="core"],option[value="extra"]').forEach(opt=>opt.remove());
 for(const label of new Set(films.map(r=>r.category))) $("filter").add(new Option(label,label));
 function list(reveal=false){
   const q=$("search").value.trim().toLowerCase(), kind=$("filter").value;
@@ -398,6 +412,17 @@ function activate(row,reveal=false){
     make("span","",(row.core?"核心任务":"补充任务")+" · "+row.category),make("span","","布局 "+row.layout_seed+" · "+(row.scene_seed===null?"固定场景":"场景 "+row.scene_seed)),
     make("span","","最大侧倾 "+row.roll_deg.toFixed(1)+"°"));
   const root="episodes/"+row.task+"/";
+  const labels={initial:"初始取景",shadow:"纸张摆正",exposure:"按下快门"};
+  const photos=Object.entries(row.phone_frames).map(([key,n])=>{
+    const link=make("a"),title=labels[key];
+    link.href=root+"phone_"+key+".png";link.target="_blank";link.rel="noopener";
+    link.append(pic(link.href,title),make("span","",title+" ↗"),make("time","",(n/row.fps).toFixed(2)+" s"));
+    return link;
+  });
+  $("phone").hidden=photos.length===0;
+  if(photos.length)$("phoneMovie").href=row.webm.phone&&!v.canPlayType('video/mp4; codecs="avc1.64001F"')?row.webm.phone:root+"phone.mp4";
+  else $("phoneMovie").removeAttribute("href");
+  $("photos").replaceChildren(...photos);
   $("file").href=row.primary;$("multi").href=row.multiview;
   $("result").href=root+"result.json";$("moves").href=root+"actions.npy";$("trace").href=root+"trace.npz";
   for(const section of ["objects","changes","validation"]){

@@ -13,7 +13,7 @@ import yaml
 from tasks.registry import CORE_TASKS, load_task
 from test.demos.catalog import CATALOG, moments, select_tasks
 from test.demos.check import check, final_view
-from test.demos.compat import digest
+from test.demos.compat import digest, video_sources
 
 
 HERE = Path(__file__).resolve().parent
@@ -77,7 +77,8 @@ def lens_series(root, fps):
 
 def collect(folder, partial, suite):
     views = yaml.safe_load((HERE.parent / "task_views.yaml").read_text())
-    for number, task in enumerate(select_tasks([suite]), 1):
+    number = 0
+    for task in select_tasks([suite]):
         plan = CATALOG[task]
         root = folder / "episodes" / task
         record = root / "result.json"
@@ -85,6 +86,7 @@ def collect(folder, partial, suite):
         four = folder / "multiview" / movie.name
         if partial and not all(file.is_file() for file in (record, movie, four)):
             continue
+        number += 1
         data = json.loads(record.read_text()) if partial else check(root, gallery=folder)
         result = data["result"]
         scene = data["scene"]
@@ -99,7 +101,7 @@ def collect(folder, partial, suite):
         hashes = json.loads(cache.read_text()) if cache.is_file() else {}
         mirrors = {
             stream: f"episodes/{task}/{stream}.webm"
-            for stream, path in (("head", movie), ("four", four))
+            for stream, (path, _, _) in video_sources(folder, data).items()
             if (root / (stream + ".webm")).is_file() and hashes.get(stream) == digest(path)
         }
         yield dict(
@@ -126,6 +128,7 @@ def collect(folder, partial, suite):
             camera_path_m=round(result["head_travel_m"], 4),
             success=result["success"],
             metrics=result["metrics"],
+            phone_frames=data.get("phone_frames", {}),
             replay=(folder / "replay" / (task + ".json")).is_file(),
             primary=movie.name,
             multiview="multiview/" + movie.name,

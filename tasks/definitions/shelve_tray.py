@@ -26,7 +26,7 @@ class ShelfConfig(WorkstationConfig):
 class ShelveTray(TransferTask):
     Config = ShelfConfig
     station, item = "Rack", "Tray"
-    station_mm = (104, 104, 151)
+    station_mm = (104, 104, 221)
 
     def setup(self, stage, *, seed):
         super().setup(stage, seed=seed)
@@ -43,6 +43,7 @@ class ShelveTray(TransferTask):
     def play_once(self, p):
         """Find the open bay and guide the tray in by its exposed handle."""
         p.look("vacant shelf")
+        p.look("tray and shelf")
         # The handle points toward -X. Keep the jaws on its two silicone pads,
         # outside the rack even at full depth.
         side, item = "R", "Tray"
@@ -56,9 +57,12 @@ class ShelveTray(TransferTask):
         p.guide(side, item, bay, (0, 0, 9), 1.12, "insert Tray")
         p.guide(side, item, bay, (0, 0, 2), 0.56, "seat Tray")
         p.grip(side, 42.0, t=0.4, wait=0.24, tag="release Tray")
-        point = bay[:3, 3] + (-handle, 0, height + 21)
+        # Withdraw along the cabinet opening, clear of both uprights.
+        axes = bay[:3, :3]
+        rot = axes @ p.rotation("z", 180) @ rot
+        point = bay[:3, 3] + axes @ (handle, 0, height + 21)
         p.move(side, point, rot=rot, t=0.68, linear=True, tag="clear Tray")
-        p.move(side, point + (-92, 0, 0), rot=rot, t=1.2, linear=True, tag="withdraw")
+        p.move(side, point + 92 * axes[:, 0], rot=rot, t=1.2, linear=True, tag="withdraw")
         p.home(side, t=2.44)
 
     def placement(self, relative):

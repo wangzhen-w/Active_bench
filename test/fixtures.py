@@ -88,7 +88,8 @@ class Episode:
                       for p in stage.Traverse() if p.HasAPI(UsdPhysics.RigidBodyAPI)}
         self.bodies = {k: Body(v) for k, v in self.start.items()}
         self.sim = SimpleNamespace(physics_steps=0, settings=SimpleNamespace(decimation=1, dt=.004),
-                                   scene=SimpleNamespace(rigid_objects={"/World/"+k: b for k, b in self.bodies.items()}))
+                                   scene=SimpleNamespace(articulations={},
+                                                         rigid_objects={"/World/"+k: b for k, b in self.bodies.items()}))
         self.fingers, self.loads = {}, {}
 
         def bind(view, sim, path, *supports):

@@ -84,14 +84,15 @@ def gap(ctx):
     board = task.config.objects["Board"]
     tile = task.config.objects["TileA"]
     # A glancing hit can tip the tile back into the gap. Measure the impact itself.
-    drops = [(0., 0.), (.017, .29), (.070, -.29)]
+    drops = [(0., 0., 0.), (0., .052, .30), (-.021, .084, -.30)]
     radians = np.deg2rad(board.yaw)
     along = np.array([np.cos(radians), np.sin(radians), 0.])
     across = np.array([-along[1], along[0], 0.])
-    for i, (offset, lateral) in enumerate(drops):
+    for i, (x, offset, lateral) in enumerate(drops):
         pos = np.array([0., 0., board.position[2]]) + across * lateral
         place_object(stage, f"Board{i}", board.model_copy(update={"position": pos}))
-        spec = tile.model_copy(update={"position": pos + along * offset + [0., 0., .09], "yaw": board.yaw})
+        start = pos + along * x + across * offset + [0., 0., .09]
+        spec = tile.model_copy(update={"position": start, "yaw": board.yaw})
         report_contacts(place_object(stage, f"Tile{i}", spec))
     sim = SimulationRuntime.create(SimulationSettings())
     try:
@@ -127,7 +128,7 @@ def gap(ctx):
         step_mm = np.sqrt(2 * 9.81 * (82. - expected) * .001) * sim.settings.dt * 1000
         assert np.all(np.abs(hits - expected) <= step_mm + .25), hits
         np.testing.assert_allclose(results[0], [0., 0., 18.], atol=.35)
-        np.testing.assert_allclose(results[2], [70., 0., 68.], atol=.35)
+        np.testing.assert_allclose(results[2], [-21., 84., 68.], atol=.35)
     finally:
         sim.stop()
 

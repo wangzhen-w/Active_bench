@@ -174,6 +174,27 @@ def check_trace(root, record):
     return stats
 
 
+def check_phone(root, record):
+    """The phone is a filming device. Only the shutter task publishes its images."""
+    from PIL import Image
+
+    phone = record.get("phone_frames", {})
+    phases = {tag: frame for frame, tag in record["phases"]}
+    if not (
+        {"shadow", "ready", "take photo"} <= phases.keys()
+        and set(phone) == {"initial", "shadow", "exposure"}
+        and all(type(frame) is int for frame in phone.values())
+        and phone["initial"] == 0 < phone["shadow"] == phases["shadow"]
+        and phone["shadow"] < phases["ready"] < phone["exposure"] <= phases["take photo"]
+    ):
+        raise ValueError("Phone images do not match the shutter sequence")
+    for tag in phone:
+        with Image.open(root / f"phone_{tag}.png") as still:
+            if still.mode != "RGB" or still.size != (900, 1200):
+                raise ValueError(f"Unexpected phone image at {tag}")
+            still.verify()
+
+
 def check(root, *, gallery=None, layout=None):
     """Only the published gallery uses layout-specific captions and cue frames."""
     record = json.loads((root / "result.json").read_text())
@@ -215,6 +236,11 @@ def check(root, *, gallery=None, layout=None):
         raise ValueError(f"{task}: incomplete or inconsistent timeline")
     if layout is None:
         moments(record)
+    if task == "photograph_homework":
+        check_phone(root, record)
+        probe(root / "phone.mp4", 900, 1200, n, fps)
+    elif record.get("phone_frames"):
+        raise ValueError(f"{task} does not have a phone camera")
     stats = check_trace(root, record)
     primary = root / "head.mp4" if gallery is None else gallery / (task + ".mp4")
     secondary = root / "four.mp4" if gallery is None else gallery / "multiview" / (task + ".mp4")
@@ -238,7 +264,11 @@ def publish(root, out):
         temp = folder / (task + ".part")
         shutil.copyfile(root / (stream + ".mp4"), temp)
         temp.replace(folder / (task + ".mp4"))
-    for file in ("actions.npy", "trace.npz", "result.json"):
+    photos = []
+    if record.get("phone_frames"):
+        photos.append("phone.mp4")
+        photos.extend(f"phone_{tag}.png" for tag in record["phone_frames"])
+    for file in ("actions.npy", "trace.npz", *photos, "result.json"):
         temp = episode / (file + ".part")
         shutil.copy2(root / file, temp)
         temp.replace(episode / file)

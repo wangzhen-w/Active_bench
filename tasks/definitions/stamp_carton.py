@@ -133,7 +133,7 @@ class StampCarton(BaseTask):
         x, y, z = stamp[:3, 3]
         cx, cy, lid = target[:3, 3]
         tcp = 33.4
-        high = lid + tcp + 35
+        high = lid + tcp + 22
         p.move("L", (x, y, high), start, gap=43, t=2.52, tag="find handle")
         p.move("L", (x, y, z + tcp), start, t=1.04, linear=True, tag="gripper at stem")
         p.grip("L", 24.5, t=0.36, tag="pinch stamp")

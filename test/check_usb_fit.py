@@ -66,7 +66,7 @@ def gauge(stage, lateral=0., inverted=False):
     UsdGeom.SetStageUpAxis(stage, "Z")
     case = place_object(stage, "MiniPC", ObjectConfig(asset="mini_pc", position=(0., 0., 0.)))
     UsdPhysics.FixedJoint.Define(stage, "/World/Fixture").CreateBody1Rel().SetTargets([case.GetPath()])
-    # The physical rail follows the inclined socket. The drive tip is 36 mm
+    # The physical rail follows the socket axis. The drive tip is 36 mm
     # beyond its origin, so leave a 1 mm air gap and 95 µm vertical clearance.
     mouth = UsdGeom.Xformable(case.GetChild("Port")).GetLocalTransformation()
     origin = mouth.Transform(Gf.Vec3d(.037, lateral, -.000095))

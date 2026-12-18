@@ -1,0 +1,14 @@
+fetch_spice_tin:
+  title: 转动香料架取辣椒罐
+  seed: 0
+  goal: 把红盖辣椒罐转到最低处，抽出来直立放在木垫上。
+  initial: 正面能看到把手和下半圈香料罐。最上方的两个罐盖在三个相机的初始视野之外。
+  shots:
+    - anchor: Wheel/Stand
+      target: [-68, 0, 556]
+      offset: [-315, 0, 30]
+      caption: 抬头辨认最上方两个盖子的颜色和图案。这一轮辣椒罐在左上方。
+    - anchor: Wheel/Stand
+      target: [-68, 0, 128]
+      offset: [-310, -70, 56]
+      caption: 下方黄铜箭头标出取罐的位置。转动时留意哪一个罐子经过这里。

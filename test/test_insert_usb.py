@@ -122,16 +122,16 @@ class ObjectTests(unittest.TestCase):
                 self.assertTrue(UsdGeom.Gprim.Get(stage, path), path)
             drive = UsdGeom.Xformable(stage.GetPrimAtPath("/World/USBDrive"))
             start = drive.GetLocalTransformation().ExtractTranslation()
-            offset = round((start[1] - .365) * 1000)
+            offset = round((start[1] - .390) * 1000)
             self.assertEqual(offset, task.drive_offset_mm)
-            np.testing.assert_allclose(start, [-.043, .365 + offset / 1000, .76986])
+            np.testing.assert_allclose(start, [-.043, .390 + offset / 1000, .76986])
             y = task._mouth[1, 3]
             pairs.append((round(y * 1000), offset))
             if seed in (0, 1, 2):
                 self.assertEqual(pairs[-1], ((-26, 0, 26)[seed], 0))
             y = {"negative_y": -.026, "center": 0., "positive_y": .026}[task.layout]
-            np.testing.assert_allclose(task._mouth[:3, 3], [.084, y, .120])
-            panel = Rotation.from_euler("y", -35, degrees=True).as_matrix()
+            np.testing.assert_allclose(task._mouth[:3, 3], [.070, y, .104])
+            panel = np.eye(3)
             np.testing.assert_allclose(task._mouth[:3, :3], panel, atol=1e-7)
             np.testing.assert_allclose(task._tip[:3, 3], [-.036, 0., 0.])
             self.assertTrue(stage.GetPrimAtPath("/World/USBDrive/Visuals/Shield"))
@@ -140,7 +140,7 @@ class ObjectTests(unittest.TestCase):
                        for p in ("Port", "BlankA", "BlankB")]
             for module in modules:
                 np.testing.assert_allclose(module[:3, :3], panel, atol=1e-7)
-                np.testing.assert_allclose(module[[0, 2], 3], [.084, .120])
+                np.testing.assert_allclose(module[[0, 2], 3], [.070, .104])
             np.testing.assert_allclose(sorted(m[1, 3] for m in modules), [-.026, 0., .026])
         self.assertEqual(pairs[0], pairs[-1])
         self.assertCountEqual(pairs[:-1], product((-26, 0, 26), (-30, 0, 30)))

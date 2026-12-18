@@ -45,11 +45,11 @@ def _ring(w, d, r, z, thickness, width):
             - plate(0, 0, z, w-2*width, d-2*width, thickness+1, r-width))
 
 
-def _inlay(m, name, x, z, values):
-    panel = plate(x, 0, z-.5, 32, 33, 1, 2)
+def _inlay(m, name, x, y, z, values):
+    panel = plate(x, y, z-.5, 32, 33, 1, 2)
 
     def insert(value):
-        dots = union(_disc(x+9.6*a, 9.8*b, z-.5, 4.32, 1) for a, b in DOTS[value])
+        dots = union(_disc(x+9.6*a, y+9.8*b, z-.5, 4.32, 1) for a, b in DOTS[value])
         m.part(name+"Face", panel-dots, "Ivory")
         m.part(name+"Pips", dots, "Ebony")
 
@@ -65,19 +65,25 @@ def _inlay(m, name, x, z, values):
     return panel
 
 
-def _tile(m, prefix, x, z, first, second):
-    m.part(prefix+"Back", plate(x, 0, z-6.5, 80, 40, 3, 3.5, .55), "Mulberry")
-    m.part(prefix+"Band", plate(x, 0, z-4.75, 79.9, 39.9, .5, 3.45), "Brass")
-    cap = plate(x, 0, z+1.75, 80, 40, 12.5, 3.5, .8)
-    pin_cut = _disc(x, 0, z+8, 2.25, 3.2)
-    line_cut = plate(x, 0, z+8, 1.4, 36, 1.6, .65)
-    m.part(prefix+"Pin", _disc(x, 0, z+7.2, 2.25, 1.6), "Brass")
-    m.part(prefix+"Divider", plate(x, 0, z+7.6, 1.4, 36, .8, .65)-pin_cut, "Ebony")
-    left = _inlay(m, first[0], x-20, z+8, first[1])
-    right = _inlay(m, second[0], x+20, z+8, second[1])
-    m.part(prefix+"Body", cap-pin_cut-line_cut-left-right, "Ivory")
+def _tile(m, prefix, y, z, first, second):
+    m.part(prefix+"Back", plate(0, y, z-6.5, 80, 40, 3, 3.5, .55), "Mulberry")
+    m.part(prefix+"Band", plate(0, y, z-4.75, 79.9, 39.9, .5, 3.45), "Brass")
+    cap = plate(0, y, z+1.75, 80, 40, 12.5, 3.5, .8)
+    pin_cut = _disc(0, y, z+8, 2.25, 3.2)
+    # Leave a narrow ivory border around the brass centre pin so the
+    # divider never cuts through its circular pocket.
+    def divider(height, thickness):
+        return union(plate(0, y+dy, z+height, 1.4, 15, thickness, .65) for dy in (-10.5, 10.5))
+
+    # Extend the cutter above the top face to avoid a coplanar skin.
+    line_cut = divider(8, 1.6)
+    m.part(prefix+"Pin", _disc(0, y, z+7.2, 2.25, 1.6), "Brass")
+    m.part(prefix+"Divider", divider(7.6, .8), "Ebony")
+    near = _inlay(m, first[0], -20, y, z+8, first[1])
+    far = _inlay(m, second[0], 20, y, z+8, second[1])
+    m.part(prefix+"Body", cap-pin_cut-line_cut-near-far, "Ivory")
     smooth_turns(m, prefix+"Body", prefix+"Back", prefix+"Band", prefix+"Pin")
-    m.convex_collider(prefix+"Tile", plate(x, 0, z, 80, 40, 16, 3.5, .8), "Ivory")
+    m.convex_collider(prefix+"Tile", plate(0, y, z, 80, 40, 16, 3.5, .8), "Ivory")
 
 
 def build_tile():
@@ -103,26 +109,29 @@ def _pads(m, points, w, d):
         m.convex_collider(f"Pad{i}", foot, "Rubber")
 
 
-def _window(m, name, start, end, sill):
-    # Both sleeves open towards the player (-X). The far back panel bridges
-    # the complete tile, the near one sits in the space just beyond its end.
+def _window(m, name, y, start, end, sill):
+    # The openings face the player (-X). The left window covers the near
+    # half of its tile and the right window covers the far half of its tile.
     x = (start + end) / 2
     length = end - start
     roof = 55
+    # Cantilever the first 16 mm of the cap. Its side posts otherwise hide
+    # a corner pip from a player looking into both openings at once.
+    overhang = 16
     for sign, edge in ((-1, "Right"), (1, "Left")):
-        leg = plate(x, 34*sign, 32.5, length, 5, 45, 1.4)
+        leg = plate(x+overhang/2, y+34*sign, 32.5, length-overhang, 5, 45, 1.4)
         m.part(name+edge, leg, "Beech")
         m.convex_collider(name+edge, leg, "Beech")
     # A low stop retains the tile while letting room light into the sleeve.
-    back = plate(end-2, 0, (sill+31)/2, 4, 63, 31-sill, .7)
+    back = plate(end-2, y, (sill+31)/2, 4, 63, 31-sill, .7)
     m.part(name+"BackPanel", back, "Beech")
     m.convex_collider(name+"BackPanel", back, "Beech")
 
     # A rounded cap, with a brass lip around the viewing opening. Screws
     # seat in recesses in the wood, leaving the entire centre slot free.
-    lid = plate(x, 0, roof+2.5, length, 76, 5, 4.5, .8)
-    holes, heads = slot_screws([(xx, yy, roof+5) for xx in (start+7, end-7) for yy in (-34, 34)])
-    lip = box(start+1.8, 0, roof+2.5, 1.6, 80, 8) ^ lid
+    lid = plate(x, y, roof+2.5, length, 76, 5, 4.5, .8)
+    holes, heads = slot_screws([(xx, y+yy, roof+5) for xx in (start+overhang+6, end-6) for yy in (-34, 34)])
+    lip = box(start+1.8, y, roof+2.5, 1.6, 80, 8) ^ lid
     m.part(name+"Cap", lid-lip-holes, "Beech")
     m.part(name+"Trim", lip+heads, "Brass")
     m.convex_collider(name+"Cap", lid, "Beech")
@@ -134,25 +143,28 @@ def build_board():
     _woodwork(m)
     m.material("Baize", (.018, .143, .098), .81, 0, 340, (.57, .43), .07)
     m.finish(["Baize"], tile_mm=32, pattern="felt")
-    deck = plate(0, 0, 5.5, 300, 96, 9, 13, 1.25)
-    cloth = plate(0, 0, 9.4, 279, 78, 1.2, 7)
-    rim = _ring(287, 86, 9, 9.75, .5, 1.)
+    deck = plate(0, 0, 5.5, 118, 272, 9, 13, 1.25)
+    cloth = plate(0, 0, 9.4, 100, 254, 1.2, 7)
+    rim = _ring(108, 262, 9, 9.75, .5, 1.)
     target = _ring(86, 46, 5, 9.6, .8, 1.6)
     m.part("Plinth", deck-rim-cloth, "Beech")
-    m.part("Field", cloth-target, "Baize")
+    # A short rule links each hidden half to the matching row in the middle.
+    guides = union(plate(x, y, 9.6, 1.8, 35, .8, .8) for x, y in ((-20, 43), (20, -43)))
+    m.part("Field", cloth-target-guides, "Baize")
+    m.part("Guides", guides, "Ivory")
     m.part("Outline", target, "Ivory")
     m.part("Marquetry", rim, "Brass")
     m.convex_collider("Deck", deck, "Baize")
-    _pads(m, [(-118, 0), (118, 0)], 22, 72)
+    _pads(m, [(0, -111), (0, 111)], 92, 20)
     values = (1, 2, 4, 5)
-    _tile(m, "Near", -90, 18, ("Three", (3,)), ("Near", values))
-    _tile(m, "Far", 90, 18, ("Far", values), ("Six", (6,)))
-    _window(m, "Near", -89, -44, 10)
-    _window(m, "Far", 43, 89, 26)
+    _tile(m, "Near", 84, 18, ("Near", values), ("Three", (3,)))
+    _tile(m, "Far", -84, 18, ("Six", (6,)), ("Far", values))
+    _window(m, "Near", 84, -46, 4, 26)
+    _window(m, "Far", -84, -6, 46, 10)
     smooth_turns(m, "Plinth", "Field", "Marquetry", "NearCap", "FarCap")
     m.frame("Gap", (0, 0, 18))
     m.export(NOTES + [
-        "Original 300 x 96 x 60 mm travelling domino puzzle with two captive clues.",
+        "Original 118 x 272 x 60 mm domino puzzle. Three parallel tiles in one left-to-right row.",
         "Two brass-edged sleeves face -X. Independent flush PMMA number inserts.",
         "Baize is a rigid contact layer on the deck. Flush piping and screw heads share the parent hulls.",
         "Estimated felt density. 1 mm silicone strips treated as rigid pads.",

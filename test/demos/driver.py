@@ -170,6 +170,23 @@ class Pilot:
             self.step(**{side: target})
         self.hold(wait, tag)
 
+    def pair(self, left, right, *, t, tag, wait=.12):
+        """Translate both TCPs on a common clock, preserving grip and orientation."""
+        ends = {"L": np.asarray(left), "R": np.asarray(right)}
+        start = {k: self.chains[k].fk(self.current(k)[:6]) for k in ends}
+        n = max(1, round(t / self.dt))
+        for u in smoothstep(np.arange(1, n + 1) / n):
+            goals = {}
+            for k, end in ends.items():
+                xyz = (1-u)*start[k][:3, 3] + u*end
+                previous = self.current(k)
+                q = self.chains[k].solve(xyz, seed=previous[:6], rot=start[k][:3, :3], continuous=True)
+                if np.any(abs(q-previous[:6]) > self.dt*self.chains[k].rate):
+                    raise ValueError(f"Joint speed limit for {k} at {xyz} in {tag}")
+                goals[k] = np.r_[q, previous[6]]
+            self.step(**goals)
+        self.hold(wait, tag)
+
     def fixture(self, name, frame):
         """Transform a fixture's local reference in metres to a table pose in millimetres."""
         local = frame.copy()
@@ -250,7 +267,7 @@ class Pilot:
         self.move(arm, dest, yaw, rot=rot, t=0.28, wait=0.04, linear=True, tag=name + " release")
         self.move(arm, dest + up, yaw, rot=rot, t=gap_time, linear=True, tag=name + " clear")
 
-    def swing(self, side, hinge, delta, seconds, tag, *, swivel=False):
+    def swing(self, side, hinge, delta, seconds, tag, *, swivel=False, axis="y"):
         """Follow the hinge with the grip centre. The lid tab can turn between the pads."""
         chain = self.chains[side]
         current = self.current(side)
@@ -259,7 +276,7 @@ class Pilot:
         pad = start[:3, 3] + 5.0 * start[:3, 2]
         steps = round(seconds / self.dt)
         for u in smoothstep(np.arange(1, steps + 1) / steps):
-            turn = self.rotation("y", delta * u)
+            turn = self.rotation(axis, delta * u)
             rot = start[:3, :3] if swivel else turn @ start[:3, :3]
             xyz = hinge + turn @ (pad - hinge) - 5.0 * rot[:, 2]
             q = chain.solve(xyz, seed=q, rot=rot, continuous=True)

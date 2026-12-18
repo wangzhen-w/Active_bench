@@ -30,10 +30,11 @@ class ObjectTests(unittest.TestCase):
         from pxr import Usd, UsdGeom
 
         for name, dimensions in (
-            # Including the front button and the folded rear I/O recess.
-            ("mini_pc", [161.235, 120, 140.055]),
+            # Including the front button. The I/O modules sit flush with the rear.
+            ("mini_pc", [140.88, 120, 140.055]),
             ("usb_drive", [60, 19, 9.646]),
-            ("domino_board", [300, 96, 60]),
+            ("domino_board", [118, 272, 60]),
+            ("monitor_riser", [246, 420, 90]),
             ("domino_rack", [70, 176, 65.03]),
             ("domino_tile", [80, 40, 16]),
         ):
@@ -87,7 +88,10 @@ class ObjectTests(unittest.TestCase):
                 variants, = [v for v in sets if set(v.GetVariantNames()) == set(data["bodies"])]
                 self.assertTrue(variants.SetVariantSelection(variant))
             api = UsdPhysics.MassAPI(root)
-            self.assertAlmostEqual(api.GetMassAttr().Get()*1000, total, delta=.0002)
+            # USD stores kilograms in a float32. At appliance scale half an ULP
+            # alone exceeds the gram tolerance used for rounded part metadata.
+            rounding_g = float(np.spacing(np.float32(total / 1000))) * 500
+            self.assertAlmostEqual(api.GetMassAttr().Get()*1000, total, delta=.0002 + rounding_g)
             self.assertAlmostEqual(props["mass_g"], total, delta=.0001)
             np.testing.assert_allclose(np.array(api.GetCenterOfMassAttr().Get())*1000, props["com_mm"], atol=1e-5)
             quat = api.GetPrincipalAxesAttr().Get()

@@ -1,0 +1,21 @@
+instruction: Take a photo of the whole worksheet with the mounted phone. Keep shadows off the writing. Use the small wireless shutter.
+max_steps: 1475
+evaluation_seeds: [0, 1, 2, 3, 4, 5, 6, 13, 17, 18, 20, 31, 35, 36, 42, 62]
+objects:
+  Board: {asset: homework_clipboard, position: [-0.016, 0, 0.76504]}
+  Phone: {asset: overhead_phone, position: [-0.016, 0, 0.76504]}
+  Lamp: {asset: swing_desk_lamp, position: [-0.016, -0.337, 0.76504]}
+  Remote: {asset: camera_remote, position: [-0.196, 0.247, 0.76504]}
+cue:
+  kind: viewpoint
+  description: Which page corners are outside the camera frame, and where will the phone cast its shadow as the desk light moves?
+success:
+  contact_n: 0.02
+  shutter_travel_mm: 1.5
+  minimum_fill: 0.6
+  light_visible: 0.8
+  relative_irradiance: 0.28
+  stand_tilt_deg: 6
+  linear_mm_s: 2
+  angular_rad_s: 0.025
+  stable_s: 0.45

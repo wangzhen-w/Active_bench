@@ -23,13 +23,20 @@ class Limits(Config):
 
 class InstrumentConfig(TaskConfig):
     device: ClassVar[str]
+    on_riser: ClassVar[bool] = False
     success: Limits
 
     @field_validator("objects")
     @classmethod
     def single_assembly(cls, objects):
-        if set(objects) != {cls.device}:
-            raise ValueError(f"Expected a single {cls.device} assembly")
+        expected = {cls.device}
+        if cls.on_riser:
+            expected.add("Riser")
+        if set(objects) != expected:
+            support = " and a monitor riser" if cls.on_riser else ""
+            raise ValueError(f"Expected a single {cls.device} assembly{support}")
+        if cls.on_riser and objects["Riser"].asset != "monitor_riser":
+            raise ValueError("Riser must use the monitor_riser asset")
         return objects
 
 

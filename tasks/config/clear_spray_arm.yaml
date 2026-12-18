@@ -1,0 +1,22 @@
+instruction: Rearrange the utensils in the cutlery basket so the spray arm can turn freely. Slide the rack back in.
+max_steps: 2000
+evaluation_seeds: [0, 1, 2, 5, 6, 7, 10, 12]
+table: robot_island
+objects:
+  Washer: {asset: compact_dishwasher, position: [0, 0, 0]}
+  Spatula: {asset: baking_spatula, position: [0.105, 0, 0.70506]}
+  Jar: {asset: jar_spatula, position: [0.105, 0, 0.70506]}
+  Scraper: {asset: silicone_scraper, position: [0.105, 0, 0.70506]}
+  BowlA: {asset: rice_bowl, position: [0.287, -0.091, 0.70106]}
+  BowlB: {asset: rice_bowl, position: [0.287, 0.091, 0.70106]}
+cue:
+  kind: hidden
+  description: Which handle is both tall enough and close enough to the hub to stop the spray arm?
+success:
+  clearance_mm: 3
+  closed_mm: 3
+  contact_n: 0.02
+  support_n: 0.15
+  linear_mm_s: 2.5
+  angular_rad_s: 0.07
+  stable_s: 0.55

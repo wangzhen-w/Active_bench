@@ -42,6 +42,18 @@ def validate(path, width, height, record):
         raise ValueError(f"{path}: timestamps or frame count differ from MP4")
 
 
+def video_sources(folder, record):
+    """Resolve each published recording to its original file and native dimensions."""
+    task = record["task"]
+    sources = {
+        "head": (folder / (task + ".mp4"), 640, 480),
+        "four": (folder / "multiview" / (task + ".mp4"), 1280, 960),
+    }
+    if record.get("phone_frames"):
+        sources["phone"] = (folder / "episodes" / task / "phone.mp4", 900, 1200)
+    return sources
+
+
 def encode(folder, task):
     episode = folder / "episodes" / task
     result = episode / "result.json"
@@ -50,8 +62,7 @@ def encode(folder, task):
     data = json.loads(result.read_text())
     cache = episode / "web.json"
     hashes = json.loads(cache.read_text()) if cache.exists() else {}
-    for name, base, scale in (("head", folder, 1), ("four", folder / "multiview", 2)):
-        movie = base / (task + ".mp4")
+    for name, (movie, width, height) in video_sources(folder, data).items():
         dest = episode / (name + ".webm")
         src_hash = digest(movie)
         if hashes.get(name) == src_hash and dest.is_file():
@@ -95,7 +106,7 @@ def encode(folder, task):
             ],
             check=True,
         )
-        validate(temp, 640 * scale, 480 * scale, data)
+        validate(temp, width, height, data)
         if digest(movie) != src_hash:
             raise ValueError(f"The source {movie} changed during encoding")
         temp.replace(dest)

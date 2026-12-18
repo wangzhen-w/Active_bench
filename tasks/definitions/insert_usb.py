@@ -96,36 +96,35 @@ class InsertUsb(BaseTask):
         self._release = StableRelease(simulation, self.config.success, self._case, self._drive)
 
     def play_once(self, p):
-        """Keep the rear port in view while aligning, seating and releasing the drive."""
+        """Look over the case, then bring the plug round its left side."""
+        # All three bays fit in one close view, before the wrist reaches the case.
+        p.look("back panel")
         p.look("drive and chassis")
         x, y, _ = p.pose("USBDrive")[:3, 3]
-        x += 1.1
-        p.move("L", (x, y, 69), gap=31.68, t=2.72, tag="over drive")
-        p.move("L", (x, y, 14), t=0.88, wait=0.16, linear=True, tag="descend")
-        p.look("back panel")
+        # Grasp the tail, leaving space between the wrist and the flat back panel.
+        x += 16.4
+        rot = p.rotation("y", -31.3) @ p.vertical(0)
+        p.move("L", (x, y, 69), rot=rot, gap=31.68, t=2.72, tag="over drive")
+        p.move("L", (x, y, 17.25), rot=rot, t=0.88, wait=0.16, linear=True, tag="descend")
         p.grip("L", 14.96, t=0.36, wait=0.16, tag="grasp")
-        p.move("L", (x, y, 59), t=0.84, wait=0.2, linear=True, tag="lift")
-        p.move("L", (x, y, 112), t=1.0, wait=0.24, linear=True, tag="high")
-        p.look("scan bays")
-        p.look("last bay")
+        p.move("L", (x, y, 59), rot=rot, t=0.84, wait=0.2, linear=True, tag="lift")
+        p.move("L", (x, y, 115), rot=rot, t=1.0, wait=0.24, linear=True, tag="high")
         p.look("follow connector")
-        case = p.pose("MiniPC")
-        axes = case[:3, :3] @ self._mouth[:3, :3]
-        port = case[:3, 3] + case[:3, :3] @ (1000 * self._mouth[:3, 3])
-        angle = np.rad2deg(np.arctan2(axes[1, 0], axes[0, 0]))
-        rot = axes @ p.vertical(0)
-        tcp = port + axes @ [37.0, -0.02, 9.045]
-        # Pitch the drive clear of the recessed I/O panel before advancing axially.
-        p.move("L", (-162, 12, 132), -76, t=1.88, tag="round chassis")
-        p.move("L", tcp + 26 * axes[:, 0], angle, rot=rot, t=1.76, wait=0.32, tag="carry")
-        p.move("L", tcp + axes[:, 0], angle, rot=rot, t=1.12, wait=0.20, linear=True, tag="align")
-        p.move("L", tcp - 11.95 * axes[:, 0], angle, rot=rot, t=2.36, wait=0.32, linear=True, tag="seat")
-        # Let the spring-loaded fingers unload before clearing the body. Excess
-        # pressure against the hard stop can eject the plug as the grip opens.
+        # Align the actual tip frame, allowing for settling inside the fingers.
+        target = p.fixture("MiniPC", self._mouth)
+        target[:3, 3] -= target[:3, :3] @ (1000 * self._tip[:3, 3])
+        p.move("L", (target[0, 3] + 21.4, 294, 115), rot=rot, t=2., tag="round chassis")
+        p.guide("L", "USBDrive", target, (4.0, 0., 0.), 2., "carry")
+        p.guide("L", "USBDrive", target, (0.4, 0., 0.), 0.8, "align")
+        p.guide("L", "USBDrive", target, (-5.35, 0., 0.), 1.16, "engage")
+        # As the connector enters the guide, straighten the wrist a few
+        # degrees to clear the top edge. Unload the grip before withdrawing.
+        end = p.rotation("y", -27.5) @ p.vertical(0)
+        p.move("L", target[:3, 3] + [4.45, 0.0, 12.8], rot=end, t=1.28, wait=.20, linear=True, tag="seat")
         p.grip("L", 18.8, t=0.44, wait=0.16, tag="ease grip")
         p.grip("L", 31.68, t=0.52, wait=0.48, tag="release")
-        p.move("L", tcp + axes @ [-10, 0, 20], angle, rot=rot, t=0.88, wait=0.2, linear=True, tag="clear")
-        p.move("L", tcp + axes @ [-5, 46, 26], angle, rot=rot, t=0.96, tag="withdraw")
+        p.move("L", target[:3, 3] + [7.45, 0., 32.], rot=rot, t=0.88, wait=0.2, linear=True, tag="clear")
+        p.move("L", target[:3, 3] + [6.4, 100., 43.], rot=rot, t=1.44, tag="withdraw")
 
     def _evaluate(self):
         limits = self.config.success

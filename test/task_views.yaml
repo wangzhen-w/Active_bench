@@ -17,12 +17,12 @@ insert_usb:
   title: 给机箱背面插 U 盘
   seed: 0
   goal: 拿起橙色 U 盘，插入机箱背面的 USB-A 接口后松手。
-  initial: 从上方能定位 U 盘和机箱。背板朝向桌侧，俯视时看不清哪个槽位有插口。
+  initial: 机箱位于桌心偏左，背板朝向桌子远端。顶盖挡住了三个槽位。
   shots:
     - anchor: MiniPC
-      target: [84, 0, 120]
-      offset: [95.8, 0, 67.1]
-      caption: 正对背板上沿的三个槽位，辨认带蓝色内舌的 USB-A 接口和两块盲板。
+      target: [70, 0, 104]
+      offset: [110, 0, 0]
+      caption: 从机箱背面辨认三个槽位中的蓝色 USB-A 插口和两块盲板。
 serve_tea_tin:
   title: 从抽屉取薄荷茶
   seed: 0
@@ -57,13 +57,13 @@ stamp_carton:
 complete_domino_chain:
   title: 补齐骨牌链
   seed: 3377
-  goal: 从牌架取一张骨牌，正面朝上填入缺口，让前后两端的点数都相配。
-  initial: 两侧牌架各有两张立起的骨牌。前后端靠近缺口的点数都在木套内。
+  goal: 将骨牌正面朝上填入中间，近端点数与左窗相同，远端点数与右窗相同。
+  initial: 牌座横向排开，左右两张竖牌各有半面藏在木套里。两侧牌架上各有两张候选牌。
   shots:
     - anchor: Board
-      target: [-22, 0, 26]
-      offset: [-185, -38, 122]
-      caption: 两扇窗口朝向机器人。顺着牌链看进去，近端五点，远端四点。
+      target: [0, 0, 26]
+      offset: [-210, 0, 119]
+      caption: 两扇窗口都朝向机器人。左窗五点，对应中间牌的近端。右窗四点，对应远端。
     - anchor: LeftRack
       target: [0, 0, 53]
       offset: [-168, 0, 77]
@@ -71,13 +71,13 @@ complete_domino_chain:
 fit_clevis_pin:
   title: 对孔穿销
   seed: 0
-  goal: 滑动橙色耳板对齐孔位，将定位销完全推过两侧支板。
-  initial: 从上方可见滑块和推销，无法沿销轴判断三个孔是否对齐。
+  goal: 移动橙色手柄，看到完整的亮圆后，用蓝色手柄把销推到底并松开。
+  initial: 桌心的滑块完全挡住了常亮的销尖。从上方看，难以判断内孔偏向哪一侧。
   shots:
     - anchor: Clevis/Frame
       target: [0, 0, 163]
-      offset: [0, 78, 0]
-      caption: 沿销轴正视衬套。初始时耳板完全挡住通道，先把滑块移到中线，才能看出偏心孔的位置。
+      offset: [0, 145, 0]
+      caption: 沿销轴看，初始孔内全暗。横移滑块时先出现一弯白光，对齐后可以看见完整的亮圆。
     - anchor: Clevis/Frame
       target: [0, -9, 161]
       offset: [99, 137, 88]
@@ -117,10 +117,10 @@ shelve_tray:
   title: 托盘入层架
   seed: 0
   goal: 托盘开口朝上、把手朝外，完全推入唯一的空层。
-  initial: 层架顶板挡住内部隔层，难以判断入口和空层的高度。
+  initial: 加高的三层柜斜向摆放，顶板和侧板遮住了部分入口。
   shots:
     - anchor: Rack
-      target: [31, 0, 78]
+      target: [31, 0, 148]
       offset: [162, 9, 0]
       caption: 从开口一侧平视层架，分辨哪层为空及托盘入口的实际高度。
 set_dosing_volume:
@@ -255,20 +255,6 @@ serve_breakfast:
       target: [0, 0, 75]
       offset: [-100, 241, 265]
       caption: 右边柜台的两瓶果汁，选橙色的一瓶。
-fetch_spice_tin:
-  title: 转动香料架取辣椒罐
-  seed: 0
-  goal: 把红盖辣椒罐转到最低处，抽出来直立放在木垫上。
-  initial: 正面能看到把手和下半圈香料罐。最上方的两个罐盖在三个相机的初始视野之外。
-  shots:
-    - anchor: Wheel/Stand
-      target: [-68, 0, 556]
-      offset: [-315, 0, 30]
-      caption: 抬头辨认最上方两个盖子的颜色和图案。这一轮辣椒罐在左上方。
-    - anchor: Wheel/Stand
-      target: [-68, 0, 128]
-      offset: [-310, -70, 56]
-      caption: 下方黄铜箭头标出取罐的位置。转动时留意哪一个罐子经过这里。
 rack_clean_plate:
   title: 把洗好的餐盘放入沥水架
   seed: 2
@@ -301,3 +287,97 @@ unplug_fan:
       target: [0, 0, 34]
       offset: [-134, 0, 370]
       caption: 沿左侧的电线回到电源，这次风扇连着近处的插头。
+align_dual_monitors:
+  title: 把两块显示器调齐
+  seed: 6
+  goal: 左屏不动，调节右屏的高度、前后位置和转角，让两块屏幕在同一平面。
+  initial: 显示器分别装在落地双屏支架上。从上方能看到伸缩臂，屏幕里的画面缩成了窄条。
+  shots:
+    - anchor: Stand/Frame
+      target: [-110, 0, 766]
+      offset: [-315, 0, 40]
+      caption: 看两块屏幕中间的山脊线和上沿，左屏略高。
+    - anchor: Stand/Frame
+      target: [-110, 0, 812]
+      offset: [-128, 146, 154]
+      caption: 从左上方看内沿与外沿的前后错位，分辨右屏离得更近还是转了角度。
+sweep_coffee_beans:
+  title: 清扫咖啡豆
+  seed: 1
+  goal: 用木刷把撒在桌上的咖啡豆都扫进簸箕，提起簸箕，不能把豆子扫到地上。
+  initial: 木刷前方有几粒咖啡豆，簸箕斜面下的桌面被挡住。
+  shots:
+    - anchor: Pan
+      target: [53, 69, 4]
+      offset: [184, -30, 10]
+      caption: 从侧面可以看到，簸箕底部与桌面之间还藏着一粒咖啡豆。
+untwist_bag_strap:
+  title: 理顺背包肩带
+  seed: 14
+  goal: 理顺松开的肩带，把金属扣扣回黄铜圆头钉上。背包留在原位。
+  initial: 背包正面朝下，一侧肩带已扣好，另一侧的皮拉片露在包沿外。
+  shots:
+    - anchor: Bag/Pack
+      target: [171, 89, 192]
+      offset: [-35, -154, 102]
+      caption: 沿浅色织边从肩垫看到扣头，辨认两处半扭是同向还是反向。
+    - anchor: Bag/Pack
+      target: [26, 93, 180]
+      offset: [-19, -58, 143]
+      caption: 两处半扭同向，需要分两次翻回一整圈。把大孔套上圆头，向肩垫推，让钉杆进入窄槽。
+clear_spray_arm:
+  title: 让洗碗机喷淋臂转动自如
+  seed: 2
+  goal: 调整餐具在筷笼里的位置，让喷淋臂能完整旋转一圈。把碗篮推回去。
+  initial: 洗碗机的门已打开。上方的面板挡住了喷淋臂的转轴，从高处很难看出哪把刮刀会卡住叶片。
+  shots:
+    - anchor: Washer/Spray
+      target: [-95, 0, -8]
+      offset: [-300, -45, 0]
+      caption: 从正面看，右边靠内的长柄刮刀伸进了喷淋臂扫过的区域。
+    - anchor: Washer/Rack
+      target: [45, 0, 105]
+      offset: [-355, -25, 90]
+      caption: 右边靠外的空槽在喷淋臂旋转范围以外，可以安放长柄刮刀。
+steady_monitor_riser:
+  title: 把显示器增高架垫稳
+  seed: 3
+  goal: 用桌上的橙色楔垫垫稳架子。显示器要留在架上，松手后四脚都得有支撑。
+  initial: 从上面能看到显示器和橙色楔垫，木板挡住了几只脚。
+  shots:
+    - anchor: Riser
+      target: [-75, 167, 26]
+      offset: [-172, -96, 49]
+      caption: 轻压左前角再松开，观察脚垫下重新出现的缝。
+    - anchor: Wedge
+      target: [52, 0, 6]
+      offset: [-60, -180, 59]
+      caption: 薄端先进，根据缝隙大小决定要插入多深。
+photograph_homework:
+  title: 拍清整页作业
+  seed: 0
+  goal: 用支架上的手机拍整页作业。四角都要入镜，不让阴影盖住字，再按桌上的快门。
+  initial: 作业纸有一部分在手机取景范围外，灯和支架挡住了从上面看纸的视线。
+  shots:
+    - anchor: Phone
+      target: [-44, 0, 112]
+      offset: [-82, -246, 21]
+      caption: 从侧面看手机底下的镜头，纸张中心偏向金属夹这一端。
+    - anchor: Lamp/Base
+      target: [0, 336, 5]
+      offset: [-264, 4, 169]
+      caption: 纸面右侧的阴影盖住了第 2、3 题。推好纸板后，转动灯臂让光线绕过手机。
+hang_picture:
+  title: 双手把画挂正
+  seed: 0
+  goal: 把搁板上的装饰画挂到墙上两个钩子上，松手后保持水平。
+  initial: 从正面能看到墙上的两只黄铜钩，画背面的挂件位置看不清。
+  shots:
+    - anchor: Picture
+      target: [28, 123, 94]
+      offset: [34, -33, 152]
+      caption: 从上方查看背面钢挂件与画框边沿的距离。
+    - anchor: Wall/RightHook
+      target: [-11, 0, 0]
+      offset: [-96, -147, 81]
+      caption: 要先把两只挂件抬过钩尖，再一起放入钩槽。

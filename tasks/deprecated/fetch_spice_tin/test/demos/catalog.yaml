@@ -1,0 +1,6 @@
+fetch_spice_tin:
+  seed: 0
+  note: 抬头找出红盖辣椒罐。握住中央把手，把它转到底部的黄铜箭头处，沿套筒取出后立在木垫上。
+  moments:
+    - ["top of the wheel",-10,"找到上方的红盖辣椒罐"]
+    - ["extract chilli",-10,"从最下方抽出辣椒罐"]

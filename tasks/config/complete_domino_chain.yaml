@@ -1,4 +1,4 @@
-instruction: Take one domino from a rack and lay it face up in the gap so the dots match at both ends. Leave everything else in place.
+instruction: Take one domino from a rack and lay it face up in the middle. Match the covered half on the left in the near row and the one on the right in the far row. Leave everything else in place.
 max_steps: 1000
 # Four visible arrangements, each paired with all eight ordered answers.
 evaluation_seeds: [
@@ -10,17 +10,17 @@ evaluation_seeds: [
 
 objects:
   Board: {asset: domino_board, position: [-0.110, 0, 0.76504]}
-  LeftRack: {asset: domino_rack, position: [-0.080, 0.195, 0.76504], yaw: 45}
-  RightRack: {asset: domino_rack, position: [-0.080, -0.195, 0.76504], yaw: -45}
+  LeftRack: {asset: domino_rack, position: [0.020, 0.235, 0.76504], yaw: 55}
+  RightRack: {asset: domino_rack, position: [0.020, -0.235, 0.76504], yaw: -55}
   # Each pair rests on the 65 degree rail, facing the player.
-  TileA: {asset: domino_tile, position: [-0.114, 0.229, 0.81812], yaw: 45}
-  TileB: {asset: domino_tile, position: [-0.046, 0.161, 0.81812], yaw: 45}
-  TileC: {asset: domino_tile, position: [-0.046, -0.161, 0.81812], yaw: -45}
-  TileD: {asset: domino_tile, position: [-0.114, -0.229, 0.81812], yaw: -45}
+  TileA: {asset: domino_tile, position: [-0.0193875, 0.2625794, 0.81812], yaw: 55}
+  TileB: {asset: domino_tile, position: [0.0593875, 0.2074206, 0.81812], yaw: 55}
+  TileC: {asset: domino_tile, position: [0.0593875, -0.2074206, 0.81812], yaw: -55}
+  TileD: {asset: domino_tile, position: [-0.0193875, -0.2625794, 0.81812], yaw: -55}
 
 cue:
   kind: hidden
-  description: What numbers face the gap under the two covers?
+  description: Which numbers are under the left and right covers?
   paths:
     - /World/Board/Visuals/NearPips
     - /World/Board/Visuals/FarPips

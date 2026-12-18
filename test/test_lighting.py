@@ -171,9 +171,11 @@ class LightingTests(unittest.TestCase):
         pose = frame.GetLocalToWorldTransform(lamp.GetPrim())
         centre = pose.ExtractTranslation()
         axis = pose.TransformDir(-Gf.Vec3d.ZAxis())
-        self.assertTrue(Gf.IsClose(centre, Gf.Vec3d(.3325, -.009, 2.445), 1e-6))
-        self.assertLess(axis[0], 0.)
-        self.assertLess(axis[2], -.95)
+        self.assertTrue(Gf.IsClose(centre, Gf.Vec3d(.536, -.009, 2.445), 1e-6))
+        # The card moved 50 mm toward the far edge. Its light follows
+        # the reflection of the home camera about the card plane.
+        target = Gf.Vec3d(-.070, 0., .840)
+        self.assertGreater(Gf.Dot(axis, (target - centre).GetNormalized()), .9999)
         diffuser = UsdGeom.Mesh.Get(stage, "/World/Lights/CeilingMount/Fixture/Diffuser")
         relative = frame.GetLocalToWorldTransform(diffuser.GetPrim()) * pose.GetInverse()
         points = [relative.Transform(Gf.Vec3d(p)) for p in diffuser.GetPointsAttr().Get()]
@@ -186,7 +188,7 @@ class LightingTests(unittest.TestCase):
             image = Gf.Vec3d(-.26817 + advance, .003, 2*.840 - 1.365)
             for x in (-.014, .014):
                 for y in (-.025, .025):
-                    point = Gf.Vec3d(-.120 + x, y, .840)
+                    point = Gf.Vec3d(-.070 + x, y, .840)
                     ray = point - image
                     hit = point + ray * (Gf.Dot(axis, centre - point) / Gf.Dot(axis, ray))
                     self.assertEqual((hit - centre).GetLength() < radius, advance == 0.)

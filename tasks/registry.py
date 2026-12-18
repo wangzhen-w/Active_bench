@@ -14,7 +14,6 @@ _ROOT = Path(__file__).parent
 CORE_TASKS = (
     "serve_breakfast",
     "unplug_fan",
-    "fetch_spice_tin",
     "aim_spotlight",
     "rack_clean_plate",
     "connect_monitor_power",

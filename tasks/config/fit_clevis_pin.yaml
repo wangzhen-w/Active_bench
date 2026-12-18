@@ -1,8 +1,8 @@
-instruction: Slide the orange lug into alignment and push the captive pin fully through both cheeks. Release the controls and leave the fixture in place.
+instruction: Move the orange handle until the bright circle fills the sight hole. Use the blue handle to push the pin all the way through, then let go.
 max_steps: 1600
 evaluation_seeds: [0, 1, 2, 3, 5, 12]
 objects:
-  Clevis: {asset: clevis_fixture, position: [-0.216, -0.116, 0.76504], yaw: 90}
+  Clevis: {asset: clevis_fixture, position: [0, 0, 0.76504], yaw: 90}
 cue:
   kind: viewpoint
   description: Do the lug's offset bore and the fixed bushings line up when sighted along the pin axis?

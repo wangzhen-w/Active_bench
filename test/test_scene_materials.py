@@ -129,7 +129,11 @@ class ContactMaterials(unittest.TestCase):
                                           mode="random", seed=0, room="maker_workshop",
                                           finish="black_rubber", floor="slate", wall="warm_plaster")
                     self.verify_contacts(stage)
-                    for path, name in (("/World/Table/tabletop", "black_rubber"), ("/World/Ground", "slate")):
+                    surfaces = ["/World/Table/island"] if table == "robot_island" else ["/World/Table/tabletop"]
+                    if table == "annular_table":
+                        surfaces.append("/World/Table/island")
+                    checks = [(path, "black_rubber") for path in surfaces] + [("/World/Ground", "slate")]
+                    for path, name in checks:
                         prim = stage.GetPrimAtPath(path)
                         material = UsdShade.MaterialBindingAPI(prim).ComputeBoundMaterial("physics")[0]
                         self.assertAlmostEqual(UsdPhysics.MaterialAPI(material.GetPrim()).GetDynamicFrictionAttr().Get(),

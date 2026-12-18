@@ -1,0 +1,20 @@
+instruction: Use the wedge to stop the monitor stand from rocking. Leave the monitor on the stand.
+max_steps: 1400
+# Each adjustable foot, two amounts of play and two positions of the load.
+evaluation_seeds: [0, 2, 3, 4, 5, 6, 7, 11, 14, 15, 16, 18, 23, 26, 30, 37]
+objects:
+  Riser: {asset: adjustable_shelf, position: [-0.038, 0, 0.76504]}
+  Monitor: {asset: portable_display, position: [-0.002, 0, 0.87908]}
+  Wedge: {asset: furniture_wedge, position: [-0.233, 0, 0.76504]}
+cue:
+  kind: viewpoint
+  description: As the shelf rocks under light pressure, which feet lift and how far should the taper go under one of them?
+success:
+  contact_n: 0.02
+  play_mm: 0.55
+  tilt_deg: 3.6
+  riser_shift_mm: 14
+  load_shift_mm: 23
+  linear_mm_s: 2
+  angular_rad_s: 0.024
+  stable_s: 0.8

@@ -4,7 +4,7 @@ from .craft import disk, inlay, smooth_turns
 from .dispatch import ALUMINIUM, CONTACT, POLYMERS, SILICONE, feet, silicone, trim
 from .model import Model, box, face, plate, union
 
-FLOORS = (10, 57, 104)
+FLOORS = (80, 127, 174)
 
 
 def rack():
@@ -21,21 +21,30 @@ def rack():
     deck = plate(0, 0, 6, 104, 104, 8, 3.5, .65)
     m.part("Deck", deck, "Slate")
     m.convex_collider("Deck", deck, "Slate")
+    # The lower drawer is closed. Its recessed pull and the open shelving
+    # share the same front plane so an inserted tray can sit flush.
+    drawer = plate(-3, 0, 41.75, 90, 94, 63.5, 3, .7)
+    m.part("Drawer", drawer - box(-3, 0, 45, 85, 89, 65), "Alloy")
+    fascia = face(47, 0, 42, 10, 94, 62, 4, 1)
+    pull = face(48, 0, 50, 12, 58, 19, 6)
+    m.part("DrawerFront", fascia - pull, "Slate")
+    m.part("Recess", face(43, 0, 50, 2, 58, 19, 6), "Denim")
+    # The recess is only 8 mm deep. The convex front approximates the relief.
+    m.convex_collider("DrawerFront", fascia, "Slate")
     for i, sign in enumerate((-1, 1)):
-        side = plate(0, 50*sign, 78.5, 104, 4, 137, 1.6)
+        side = plate(0, 50*sign, 113.5, 104, 4, 207, 1.6)
         m.part(f"Upright{i}", side, "Slate")
-        m.collider(f"Upright{i}", (0, 50*sign, 78.5), (104, 4, 137), "Slate")
-    m.part("Back", box(-50, 0, 78.5, 4, 96, 137), "Slate")
-    m.collider("Back", (-50, 0, 78.5), (4, 96, 137), "Slate")
+        m.collider(f"Upright{i}", (0, 50*sign, 113.5), (104, 4, 207), "Slate")
+    m.part("Back", box(-50, 0, 113.5, 4, 96, 207), "Slate")
+    m.collider("Back", (-50, 0, 113.5), (4, 96, 207), "Slate")
     for index, h in enumerate(FLOORS):
         m.frame(f"Bay{index}", (-3, 0, h))
-        if index:
-            panel = plate(2, 0, h-2, 100, 96, 4, 1.5, .5)
-            m.part(f"Shelf{index}", panel, "Alloy")
-            m.convex_collider(f"Shelf{index}", panel, "Alloy")
-    cover = plate(0, 0, 149, 104, 104, 4, 3.5, .75)
-    bosses = union(disk(x, y, 150.5, 2.8, 1) for x in (-43, 43) for y in (-47.5, 47.5))
-    slots = union(box(x, y, 150.8, .65, 4.2, .4) for x in (-43, 43) for y in (-47.5, 47.5))
+        panel = plate(2, 0, h-2, 100, 96, 4, 1.5, .5)
+        m.part(f"Shelf{index}", panel, "Alloy")
+        m.convex_collider(f"Shelf{index}", panel, "Alloy")
+    cover = plate(0, 0, 219, 104, 104, 4, 3.5, .75)
+    bosses = union(disk(x, y, 220.5, 2.8, 1) for x in (-43, 43) for y in (-47.5, 47.5))
+    slots = union(box(x, y, 220.8, .65, 4.2, .4) for x in (-43, 43) for y in (-47.5, 47.5))
     m.part("Cover", cover - bosses, "Slate")
     m.part("FlushFasteners", bosses - slots, "Alloy")
     m.convex_collider("Cover", cover, "Slate")
@@ -51,13 +60,15 @@ def rack():
         inlay(m, "Label", stripe, "Ivory", "Rules", rules, "Denim", group)
         m.convex_collider("Cassette", outside, "Denim", group)
 
-    smooth_turns(m, "Deck", "Cover", "FlushFasteners", "Shelf1", "Shelf2", "Cassette", "Label")
+    smooth_turns(m, "Deck", "Cover", "DrawerFront", "FlushFasteners", "Shelf0", "Shelf1",
+                 "Shelf2", "Cassette", "Label")
     options = {}
     for vacancy in range(3):
         occupied = [z for level, z in enumerate(FLOORS) if level != vacancy]
         options[str(vacancy)] = {"LowerLoad": (-14, 0, occupied[0]), "UpperLoad": (-14, 0, occupied[1])}
     m.export([
         "Original aluminium rack. Clear 96 x 43 mm openings face +X. Shelf pitch 47 mm.",
+        "Fixed lower parts drawer with a shallow pull. Its contact hull spans the 8 mm relief.",
         "The two hollow ABS cassettes are docked to their shelves and move with the rack.",
         "Collision panels preserve each opening. Closed cassettes have bevelled contact hulls.",
         CONTACT,

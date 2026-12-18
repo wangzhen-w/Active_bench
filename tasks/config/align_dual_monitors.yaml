@@ -1,0 +1,20 @@
+instruction: Adjust the right monitor so the screens sit side by side, level and flush. Leave the left monitor in place.
+max_steps: 1250
+evaluation_seeds: [0, 1, 2, 6, 12, 14, 15, 23]
+table: robot_island
+objects:
+  Stand: {asset: dual_monitors, position: [0, -0.106, 0.00004]}
+cue:
+  kind: viewpoint
+  description: Is the right screen ahead of or behind the left one, and do both ends need the same correction?
+success:
+  contact_n: 0.025
+  base_motion_mm: 4
+  base_rotation_deg: 0.8
+  reference_motion_mm: 4
+  level_mm: 2.5
+  flush_mm: 3.5
+  seam_mm: 2
+  linear_mm_s: 2
+  angular_rad_s: 0.03
+  stable_s: 0.72

@@ -15,6 +15,7 @@ class VolumeLimits(Limits):
 
 class MeasureConfig(InstrumentConfig):
     device = "Measure"
+    on_riser = True
     success: VolumeLimits
 
 
@@ -57,7 +58,7 @@ class SetDosingVolume(InstrumentTask):
         target = self._end_x_mm + 113 + 50000 / (pi * 17**2)
         travel = target - axis @ ([x, y, z] - frame[:3, 3])
         p.slide(
-            "L", "plunger", (x, y, z + 32), axis, travel, 22, 0, tilt=43, extra=1.5, duration=1.32
+            "L", "plunger", (x, y, z + 32), axis, travel, 22, 0, tilt=57, height=28, extra=1.5, duration=1.32
         )
         p.home("L", t=2.28)
 

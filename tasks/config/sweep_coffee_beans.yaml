@@ -1,0 +1,25 @@
+instruction: Sweep all the spilled coffee beans into the dustpan with the brush. Lift the dustpan with the beans inside. Don't drop any off the table.
+max_steps: 1500
+evaluation_seeds: [0, 1, 2, 3, 4, 5, 7, 9, 10, 11, 12, 17]
+objects:
+  Pan: {asset: crumb_pan, position: [-0.165, -0.008, 0.76504]}
+  Brush: {asset: crumb_brush, position: [-0.165, -0.193, 0.76504]}
+  Bean1: {asset: coffee_bean, position: [-0.195, -0.076, 0.76504], yaw: 12}
+  Bean2: {asset: coffee_bean, position: [-0.181, -0.119, 0.76504], yaw: 38}
+  Bean3: {asset: coffee_bean, position: [-0.165, -0.055, 0.76504], yaw: -5}
+  Bean4: {asset: coffee_bean, position: [-0.151, -0.102, 0.76504], yaw: -36}
+  Bean5: {asset: coffee_bean, position: [-0.135, -0.136, 0.76504], yaw: 33}
+  Bean6: {asset: coffee_bean, position: [-0.165, 0.061, 0.76504], yaw: 43}
+cue:
+  kind: hidden
+  description: Where on the counter is the bean left under the raised dustpan floor when the first sweep is finished?
+  paths: [/World/Bean6/Visuals/Bean]
+  min_pixels: 24
+success:
+  grasp_n: 0.015
+  contact_n: 0.00012
+  stroke_mm: 8
+  lift_mm: 20
+  settled_mm: 0.9
+  tilt_deg: 12
+  stable_s: 0.45

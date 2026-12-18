@@ -14,7 +14,8 @@ from scipy.spatial.transform import Rotation
 from tasks.definitions.balance_scale import BalanceScale
 from tasks.registry import list_tasks, load_task
 from test.demos.catalog import CATALOG, moments, select_tasks
-from test.demos.check import check, check_path, final_view, motion
+from test.demos.check import check, check_path, check_phone, final_view, motion
+from test.demos.compat import video_sources
 from test.demos.compilation import timecode, timeline
 from test.demos.driver import Pilot
 from test.demos.gallery import complete_gallery, lens_series
@@ -23,7 +24,7 @@ from test.demos.kinematics import TABLE_HEIGHT, offline_chains
 from test.demos.record import observer_pose
 from test.demos.runner import jobs, layouts, take_dir
 from test.demos.replay import command, measured
-from test.demos.verify import replay_evidence, viewing_guide
+from test.demos.verify import phone_stills, replay_evidence, viewing_guide
 from test.demos.views import samples, trajectory
 
 
@@ -153,6 +154,46 @@ class DemoTests(unittest.TestCase):
             path.write_text(json.dumps(record))
             with self.assertRaisesRegex(ValueError, "scene"):
                 check(root, layout=(name, seed))
+
+    def test_phone_stills_match_framing_and_shutter(self):
+        from PIL import Image
+
+        phone = dict(initial=0, shadow=15, exposure=39)
+        phases = [[0, "initial"], [15, "shadow"], [31, "ready"], [43, "take photo"], [52, "end"]]
+        record = dict(phases=phases, phone_frames=phone)
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            for tag in phone:
+                Image.new("RGB", (900, 1200), "white").save(root / f"phone_{tag}.png")
+            check_phone(root, record)
+            for bad in (dict(shadow=14), dict(exposure=31), dict(exposure=44), dict(exposure=38.5)):
+                with self.assertRaisesRegex(ValueError, "shutter"):
+                    check_phone(root, dict(record, phone_frames=phone | bad))
+            with self.assertRaisesRegex(ValueError, "shutter"):
+                check_phone(root, dict(record, phases=phases[:3]))
+            Image.new("RGB", (640, 480), "white").save(root / "phone_exposure.png")
+            with self.assertRaisesRegex(ValueError, "Unexpected phone image"):
+                check_phone(root, record)
+
+    def test_phone_movie_is_recorded_separately_and_agrees_with_its_stills(self):
+        from PIL import Image
+
+        record = dict(task="photograph_homework", phone_frames=dict(initial=0, shadow=8, exposure=20))
+        with TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            root = folder / "episodes" / record["task"]
+            root.mkdir(parents=True)
+            self.assertEqual(video_sources(folder, record)["phone"], (root / "phone.mp4", 900, 1200))
+            self.assertEqual(set(video_sources(folder, {"task": "hang_picture"})), {"head", "four"})
+            for tag, value in zip(record["phone_frames"], (20, 100, 200)):
+                Image.new("RGB", (8, 12), (value,) * 3).save(root / f"phone_{tag}.png")
+            frames = np.array([np.full((12, 8, 3), n, np.uint8) for n in (21, 102, 198)])
+            with patch("test.demos.verify.read_stills", return_value=frames) as reader:
+                self.assertGreater(min(phone_stills(root, record).values()), 40)
+                self.assertEqual([item[1] for item in reader.call_args.args[1]], [0, 8, 20])
+                reader.return_value = frames[::-1]
+                with self.assertRaisesRegex(ValueError, "Phone image and video disagree"):
+                    phone_stills(root, record)
 
     def test_phases_are_unambiguous_and_chronological(self):
         name = next(iter(CATALOG))

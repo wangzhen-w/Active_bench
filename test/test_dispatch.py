@@ -282,7 +282,7 @@ class AssetTests(unittest.TestCase):
                 elif name == "shelve_tray":
                     occupied = {round(local_frame(objects["Rack"], part)[2, 3] * 1000)
                                 for part in ("LowerLoad", "UpperLoad")}
-                    self.assertEqual({10, 57, 104} - occupied, {round(task._bay[2, 3] * 1000)})
+                    self.assertEqual({80, 127, 174} - occupied, {round(task._bay[2, 3] * 1000)})
 
     def test_labels_do_not_have_a_coplanar_skin_over_the_ink(self):
         from pxr import Usd, UsdGeom

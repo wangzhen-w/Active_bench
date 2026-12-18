@@ -134,8 +134,15 @@ def trial(ctx, index, wrong):
     for name, (x, y) in DEVICES.items():
         task = tasks[name] = load_task(name)
         seed = task.config.evaluation_seeds[index]
-        spec = task.config.objects[task.config.device]
-        spec.position = (x, y, spec.position[2])
+        # The three independent fixtures share a stage in this test. Move
+        # each stand with its device and give it a distinct prim path.
+        objects = task.config.objects
+        dx, dy, _ = objects[task.config.device].position
+        if task.config.on_riser:
+            objects[task.config.device + "Riser"] = objects.pop("Riser")
+        for spec in objects.values():
+            px, py, pz = spec.position
+            spec.position = (px + x - dx, py + y - dy, pz)
         task.setup(stage, seed=seed)
     drives = gauges(tasks, wrong)
     sim = SimulationRuntime.create(SimulationSettings())

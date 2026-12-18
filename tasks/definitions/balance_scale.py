@@ -14,6 +14,7 @@ class ScaleLimits(Limits):
 
 class ScaleConfig(InstrumentConfig):
     device = "Scale"
+    on_riser = True
     success: ScaleLimits
 
 
@@ -47,7 +48,7 @@ class BalanceScale(InstrumentTask):
             centre = frame[:3, 3] + frame[:3, :3] @ [poise, -3.5, 129.0]
             p.slide(
                 "L", "poise" if not attempt else f"trim {attempt}", centre,
-                frame[:3, 0], target - poise, 22, 0, clearance=4.0, tilt=20, extra=1.0,
+                frame[:3, 0], target - poise, 22, 0, clearance=4.0, tilt=48, extra=1.0,
                 height=32, duration=1.64 if not attempt else 1.16, approach=2.48 if not attempt else 0.44,
             )
             p.hold(1.12, tag=f"read needle {attempt}")

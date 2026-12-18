@@ -9,7 +9,7 @@ from code_assets_gen.scene_models import StaticModel, cylinder
 
 
 def bench(name, frame, description):
-    return StaticModel(ASSETS / "table", name + "_table", "Table",
+    return StaticModel(ASSETS / "table", name, "Table",
                        dict(table_finish="white_oak", frame=frame, feet="black_rubber",
                             steel="satin_steel", trim="dark_steel"),
                        description + " Work surface Z = 0.765 m. Static frame with levelling feet.")
@@ -51,7 +51,7 @@ def supports(model, centres, edges, *, round_legs=False, brace=False):
 
 
 def rectangular():
-    model = bench("rectangular", "charcoal_powder_coat",
+    model = bench("rectangular_table", "charcoal_powder_coat",
                   "A 1100 × 1400 mm four-post service bench with a braced frame.")
     model.part("tabletop", plate(-50, 0, 740, 1100, 1400, 50, 22, 3),
                "table_finish", collision="convexHull", tile_mm=1150)
@@ -60,9 +60,23 @@ def rectangular():
     model.save()
 
 
+def mount_island(model):
+    """The same three mounting locations work with or without a surrounding counter."""
+    island = plate(-450, 0, 740, 272, 740, 50, 80, 3)
+    model.part("island", island, "table_finish", collision="convexHull", tile_mm=1150)
+    return [(-525, -265), (-375, -265), (-375, 265), (-525, 265)]
+
+
+def robot_island():
+    model = bench("robot_island", "warm_gray_metal",
+                  "A 272 × 740 mm robot mounting platform. No worktop in front of the arms.")
+    supports(model, mount_island(model), [(0, 1), (1, 2), (2, 3), (3, 0)], round_legs=True)
+    model.save()
+
+
 def crescent():
     """A 180 degree service counter and an independent central table for all three arms."""
-    model = bench("annular", "warm_gray_metal",
+    model = bench("annular_table", "warm_gray_metal",
                   "Half ring R400–840 mm about the camera pedestal, with a separate robot island.")
     # Keep the void open, including in PhysX. The bases at y = 0 and ±300
     # sit on the island. No hidden floor connects it to the serving counter.
@@ -70,17 +84,15 @@ def crescent():
                  (837, 765), (403, 765), (400, 762), (400, 718)], 256)
     top = (top ^ box(430, 0, 740, 860, 1700, 60)).translate((-450, 0, 0))
     model.part("tabletop", top, "table_finish", collision="none", tile_mm=1150)
-    island = plate(-450, 0, 740, 272, 740, 50, 80, 3)
-    model.part("island", island, "table_finish", collision="convexHull", tile_mm=1150)
     centres = [(-450+645*cos(radians(a)), 645*sin(radians(a))) for a in (-80, -27, 27, 80)]
-    centres.extend([(-525, -265), (-375, -265), (-375, 265), (-525, 265)])
+    centres.extend(mount_island(model))
     supports(model, centres, [(0, 1), (1, 2), (2, 3), (4, 5), (5, 6), (6, 7), (7, 4)],
              round_legs=True)
     model.save()
 
 
 def semicircular():
-    model = bench("semicircular", "cream_enamel",
+    model = bench("semicircular_table", "cream_enamel",
                   "A three-legged half-round desk with a straight rear mounting edge at X = -575 mm.")
     top = lathe([(0, 715), (857, 715), (860, 718), (860, 762), (857, 765), (0, 765)], 192)
     top = (top ^ box(450, 0, 740, 900, 1800, 60)).translate((-575, 0, 0))
@@ -93,4 +105,5 @@ def semicircular():
 if __name__ == "__main__":
     rectangular()
     crescent()
+    robot_island()
     semicircular()

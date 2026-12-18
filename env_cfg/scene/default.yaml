@@ -5,9 +5,9 @@ room:
 
 table:
   default: rectangular_table
-  include: [rectangular_table, annular_table]
-  # Only tasks laid out around the separate robot island can use the ring.
-  task_only: [annular_table]
+  include: [rectangular_table, annular_table, robot_island]
+  # Neither the ring nor the isolated robot mount supports loose objects at the desk centre.
+  task_only: [annular_table, robot_island]
 
 # The first material of a room's palette is the default when that room is selected.
 floor:

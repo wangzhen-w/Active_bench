@@ -1,4 +1,4 @@
-"""Check the measured camera poses throughout each frontal inspection in recorded demos."""
+"""Check measured camera poses during dial, bore and rear-panel inspections."""
 
 import argparse
 import csv
@@ -16,14 +16,13 @@ from test.demos.views import load_views
 
 
 # Degrees from the surface normal: target-to-lens ray, then camera axis.
-# The USB scan keeps the outer bay slightly off-centre near the wrist limit.
 LIMITS = {
     "balance_scale": (1., 1.),
     "set_dosing_volume": (.2, .2),
     "fit_clevis_pin": (.2, .2),
-    "insert_usb": (1., 3.),
     "set_timer_dial": (.2, .2),
 }
+INSPECTIONS = (*LIMITS, "insert_usb")
 
 
 def frame(stage, path):
@@ -92,16 +91,13 @@ def targets(stage, name):
         lug = frame(stage, "Clevis/Lug/Bore")[:3, 3]
         return {"offset bore": (pin + axis * ((lug - pin) @ axis), axis)}
     if name == "insert_usb":
-        case = frame(stage, "MiniPC")
         port = frame(stage, "MiniPC/Port")
-        y = (port[:3, 3] - case[:3, 3]) @ case[:3, 1]
-        tag = {-26: "back panel", 0: "scan bays", 26: "last bay"}[round(y)]
-        return {tag: (port[:3, 3], port[:3, 0])}
+        return {"back panel": (port[:3, 3], port[:3, 0])}
     if name == "set_timer_dial":
         centre = frame(stage, "Timer/Knob")[:3, 3]
         normal = face_normal(vertices(stage, "Timer/Frame/Visuals/Markings"))
         return {tag: (centre, normal) for tag in ("read dial", "check dial")}
-    raise ValueError(f"No frontal inspection defined for {name}")
+    raise ValueError(f"No inspection defined for {name}")
 
 
 def hold_frames(views, tag, duration, step, last):
@@ -115,6 +111,46 @@ def hold_frames(views, tag, duration, step, last):
     if not 0 <= first <= end <= last:
         raise ValueError(f"Invalid hold at {tag!r}: {first} through {end}, last frame {last}")
     return range(first, end + 1)
+
+
+def check_usb_bays(stage, poses):
+    """Return minimum projected mouth dimensions across a full view of the three bays."""
+    head = load_config().cameras["cam_head"]
+    half = np.asarray(head.resolution) / 2
+    focal = half / np.tan(np.radians(head.fov) / 2)
+    port = frame(stage, "MiniPC/Port")
+    # The flat rear panel faces away from the arms. The camera has to pass it
+    # before the opening can be seen. Its optical axis points down at this stop.
+    if np.any((poses[:, :3, 3] - port[:3, 3]) @ port[:3, 0] <= 0):
+        raise ValueError("USB inspection did not reach the rear of the case")
+
+    def project(points):
+        delta = points[None, :, :] - poses[:, None, :3, 3]
+        local = delta @ poses[:, :3, :3]
+        if not np.isfinite(local).all() or np.any(local[:, :, 2] >= 0):
+            raise ValueError("Invalid USB inspection pose")
+        return focal * local[:, :, :2] / -local[:, :, 2:]
+
+    for module, part in (("Port", "Bezel"), ("BlankA", "Cover"), ("BlankB", "Cover")):
+        pixels = project(vertices(stage, f"MiniPC/{module}/Visuals/{part}"))
+        if np.any(abs(pixels) >= half):
+            raise ValueError(f"Clipped rear bay {module} in USB inspection")
+
+    # Project the 12.5 x 5.12 mm socket at its mouth, including perspective
+    # foreshortening. Use the shorter of the two long edges for the width
+    # and the perpendicular distance across the mouth for the height.
+    y, z = port[:3, 1] * 6.25, port[:3, 2] * 2.56
+    corners = project(port[:3, 3] + np.array([-y-z, y-z, y+z, -y+z]))
+    along = corners[:, [1, 2]] - corners[:, [0, 3]]
+    across = corners[:, [3, 2]] - corners[:, [0, 1]]
+    width = np.linalg.norm(along, axis=-1)
+    if np.any(width < 64):
+        raise ValueError("USB aperture narrower than 64 pixels")
+    normal = np.stack([-along[:, :, 1], along[:, :, 0]], axis=2) / width[:, :, None]
+    height = np.abs(normal @ across.transpose(0, 2, 1))
+    if np.any(height < 12):
+        raise ValueError("USB aperture shallower than 12 pixels")
+    return round(float(width.min()), 2), round(float(height.min()), 2)
 
 
 def measure(name, seed, views, dt, cameras):
@@ -134,13 +170,18 @@ def measure(name, seed, views, dt, cameras):
         if not np.isfinite(poses).all() or np.any(local[:, 2] >= 0):
             raise ValueError(f"{name} seed {seed}: invalid camera pose at {tag}")
         offsets = np.linalg.norm(focal * local[:, :2] / -local[:, 2:], axis=1)
-        for angles, limit, label in zip((ray, axis), LIMITS[name], ("target ray", "optical axis")):
-            if not np.all(angles < limit):
-                i = int(np.argmax(angles))
-                raise ValueError(f"{name} seed {seed} frame {hold[i]}: {label} {angles[i]:.4f}° at {tag}")
+        width = height = None
+        if name == "insert_usb":
+            width, height = check_usb_bays(stage, poses)
+        else:
+            for angles, limit, label in zip((ray, axis), LIMITS[name], ("target ray", "optical axis")):
+                if not np.all(angles < limit):
+                    i = int(np.argmax(angles))
+                    raise ValueError(f"{name} seed {seed} frame {hold[i]}: {label} {angles[i]:.4f}° at {tag}")
         yield dict(task=name, seed=seed, view=tag, first_frame=hold[0], last_frame=hold[-1],
                    frames=len(hold), max_ray_deg=round(float(ray.max()), 5),
-                   max_axis_deg=round(float(axis.max()), 5), max_offset_px=round(float(offsets.max()), 4))
+                   max_axis_deg=round(float(axis.max()), 5), max_offset_px=round(float(offsets.max()), 4),
+                   min_mouth_width_px=width, min_mouth_height_px=height)
 
 
 def recorded(folder):
@@ -161,12 +202,12 @@ if __name__ == "__main__":
     if (root / "result.json").is_file():
         folders = [root]
     else:
-        folders = [root / "episodes" / name for name in LIMITS]
-        for name in LIMITS:
+        folders = [root / "episodes" / name for name in INSPECTIONS]
+        for name in INSPECTIONS:
             folders.extend(sorted((root / "takes" / name).glob("*/")))
         folders = [p for p in folders if (p / "result.json").is_file()]
     if not folders:
-        parser.error(f"No recorded frontal inspections in {root}")
+        parser.error(f"No recorded inspections in {root}")
     rows = [row for folder in folders for row in recorded(folder)]
     output = csv.DictWriter(sys.stdout, fieldnames=rows[0], lineterminator="\n")
     output.writeheader()

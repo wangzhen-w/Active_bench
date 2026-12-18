@@ -43,10 +43,10 @@ build_card_house:
     - ["Roof over target",2,"屋顶对齐两面墙"]
 insert_usb:
   seed: 1
-  note: 拿起 U 盘，沿机箱背板查看三个槽位，找到带蓝色内舌的插口。转腕对准后插到底。
+  note: 越过机箱上沿，同时查看三个槽位。认出中间的蓝色插口后，夹起 U 盘，绕到机箱背面插到底。
   moments:
-    - ["scan bays",-8,"找到背面插口"]
-    - ["seat",-24,"插入接口"]
+    - ["back panel",-8,"确认中间的 USB 插口"]
+    - ["engage",-19,"将接头推入背板插口"]
 mark_surface_defect:
   seed: 2
   note: 让桌灯倒影从左向右扫过三块样片。01 号的亮带被擦痕打断，把红色标记放进它前面的槽。
@@ -55,7 +55,7 @@ mark_surface_defect:
     - ["clear Marker",20,"标记落入 01 号槽"]
 fit_clevis_pin:
   seed: 0
-  note: 沿销轴看向被耳板挡住的孔。先将橙色滑块移到中线，再按孔内偏差微调。确认通孔后推入定位销。
+  note: 沿销轴看进孔内，移动橙色手柄。等偏在一侧的微光变成居中的亮圆，用蓝色手柄推入定位销。
   moments:
     - ["inspect lug",-5,"辨认孔内偏差"]
     - ["sight through",-9,"复查通孔"]
@@ -85,9 +85,9 @@ balance_scale:
     - ["trim 1 push",-4,"按指针偏向微调"]
 shelve_tray:
   seed: 2
-  note: 俯身确认下面两层已有盒子，再将橙色托盘送入顶层，手柄留在外面。
+  note: 移到斜向柜口前，确认下面两层已有盒子。将橙色托盘沿柜口送入顶层，把手留在外面。
   moments:
-    - ["vacant shelf",-10,"确认顶层空位"]
+    - ["vacant shelf",-10,"对准柜口，确认顶层空位"]
     - ["enter shelf",-4,"送入层架"]
 set_dosing_volume:
   seed: 3
@@ -103,9 +103,9 @@ set_timer_dial:
     - ["turn pointer",-4,"旋转指针"]
 complete_domino_chain:
   seed: 3377
-  note: 从两扇朝前的小窗同时读出近端五点、远端四点。取下左侧牌架上的四五牌，翻平后让五点朝近端。
+  note: 从正面看左窗的五点和右窗的四点。取下左侧牌架上的四五牌，平放在中间，让五点朝近端。
   moments:
-    - ["read both ends",-11,"近端五点，远端四点"]
+    - ["read both ends",-11,"左窗五点，右窗四点"]
     - ["turn face up",-2,"翻平四五牌"]
 serve_breakfast:
   seed: 0
@@ -113,12 +113,6 @@ serve_breakfast:
   moments:
     - ["breakfast ticket",-12,"抬头读订单上的两种口味"]
     - ["grasp Orange",-1,"右侧取餐台上的橙汁"]
-fetch_spice_tin:
-  seed: 0
-  note: 抬头找出红盖辣椒罐。握住中央把手，把它转到底部的黄铜箭头处，沿套筒取出后立在木垫上。
-  moments:
-    - ["top of the wheel",-10,"找到上方的红盖辣椒罐"]
-    - ["extract chilli",-10,"从最下方抽出辣椒罐"]
 aim_spotlight:
   seed: 45
   note: 抬头找到左边的帆船画，低头握住黄色手柄转动射灯，松手后再抬头确认光斑位置。
@@ -137,3 +131,45 @@ unplug_fan:
   moments:
     - ["left appliance",-10,"左边是风扇，黑线沿桌面延伸"]
     - ["unplug fan",-2,"拔出风扇的插头"]
+align_dual_monitors:
+  seed: 6
+  note: 看清正面的画面高差，再从一侧检查接缝的前后关系。移动右屏，松手后换到正面核对。
+  moments:
+    - ["depth",-6,"从斜侧看右屏的纵深和角度"]
+    - ["align",-2,"把右屏与左屏调齐"]
+sweep_coffee_beans:
+  seed: 1
+  note: 用木刷把散豆扫进簸箕。提起簸箕往后退，检查底下遗漏的咖啡豆，再对准它补扫。
+  moments:
+    - ["under the pan",-4,"移开簸箕后露出的那一粒"]
+    - ["second up",0,"沿斜面把最后一粒扫进去"]
+steady_monitor_riser:
+  seed: 3
+  note: 轻压桌上增高架的一角，观察架脚下的间隙。把楔垫薄端送进去，松手后检查支撑。
+  moments:
+    - ["unload",-5,"松开后架脚又抬起来了"]
+    - ["seat wedge",-2,"楔面刚好抵住架脚"]
+untwist_bag_strap:
+  seed: 14
+  note: 沿浅色织边看清两处半扭的方向。这一轮两处同向，夹住皮拉片，翻半圈放下，换个握法再翻半圈。让铜钉穿过扣眼，再推入窄槽。
+  moments:
+    - ["trace edge",-6,"沿织边分辨两处扭转"]
+    - ["pass cap",0,"让圆头穿过大孔"]
+clear_spray_arm:
+  seed: 2
+  note: 低头沿着喷淋臂看，两把内侧的刮刀只有一把会卡住它。拨一下确认，拉出碗篮，挪到外侧空位。推回碗篮，再拨一下检查。
+  moments:
+    - ["nudge",0,"右侧刮刀柄挡住喷淋臂"]
+    - ["replaced",0,"把长柄刮刀挪到外侧空位"]
+photograph_homework:
+  seed: 0
+  note: 把整页练习纸推入手机取景范围。挪开照在正文上的手机影子，再按无线快门。
+  moments:
+    - ["shadow",-5,"手机的影子还压在题目上"]
+    - ["light clear",-2,"移动台灯后，正文全部见光"]
+hang_picture:
+  seed: 0
+  note: 越过画框上沿看背面两只挂件，对照墙上的挂钩。双手把画平举越过钩尖，再下放，松手后检查水平。
+  moments:
+    - ["bridges",-4,"从画框上方看背面挂件和钩尖"]
+    - ["lower",0,"两只挂件一起落到钩内"]

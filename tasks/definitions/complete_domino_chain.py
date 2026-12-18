@@ -146,7 +146,7 @@ class CompleteDominoChain(BaseTask):
     def _evaluate(self):
         limits = self.config.success
         board, tile = body_pose(self._board), body_pose(self._tile)
-        board_mm = corner_motion_mm(board, self._board_start, (300, 96, 60))
+        board_mm = corner_motion_mm(board, self._board_start, (118, 272, 60))
         rack_mm = max(corner_motion_mm(body_pose(r), start, (70, 176, 65)) for r, start in self._racks)
         other_mm = max(float(np.linalg.norm((body_pose(b) - start) @ TILE_CORNERS, axis=0).max())
                        for b, start in self._others)

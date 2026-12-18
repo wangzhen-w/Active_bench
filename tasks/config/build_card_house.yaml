@@ -4,10 +4,10 @@ max_steps: 2400
 evaluation_seeds: [0, 1, 2, 3, 4, 5, 6, 9, 10, 12, 16, 19, 21, 25, 29, 42]
 
 objects:
-  Board: {asset: house_board, position: [-0.170, 0, 0.76504]}
-  Blue: {asset: house_blue_wall, position: [-0.216, 0.158, 0.76504]}
-  Gold: {asset: house_gold_wall, position: [-0.216, -0.158, 0.76504]}
-  Roof: {asset: house_roof, position: [-0.137, 0.256, 0.76504]}
+  Board: {asset: house_board, position: [-0.120, 0, 0.76504]}
+  Blue: {asset: house_blue_wall, position: [-0.166, 0.158, 0.76504]}
+  Gold: {asset: house_gold_wall, position: [-0.166, -0.158, 0.76504]}
+  Roof: {asset: house_roof, position: [-0.087, 0.256, 0.76504]}
 
 cue:
   kind: glare

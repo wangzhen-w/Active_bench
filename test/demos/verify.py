@@ -10,7 +10,7 @@ from PIL import Image
 
 from test.demos.catalog import moments
 from test.demos.check import check, check_trace
-from test.demos.compat import digest, validate
+from test.demos.compat import digest, validate, video_sources
 from test.demos.gallery import complete_gallery, lens_series
 
 
@@ -55,7 +55,7 @@ def panel_quality(head, four, n):
     return None if np.isinf(psnr.min()) else float(psnr.min())
 
 
-def read_stills(movie, labels):
+def read_stills(movie, labels, *, width=640, height=480):
     wanted = "+".join(f"eq(n\\,{n})" for _, n, _ in labels)
     frames = subprocess.check_output(
         [
@@ -81,7 +81,23 @@ def read_stills(movie, labels):
             "-",
         ]
     )
-    return np.frombuffer(frames, np.uint8).reshape(len(labels), 480, 640, 3)
+    return np.frombuffer(frames, np.uint8).reshape(len(labels), height, width, 3)
+
+
+def phone_stills(root, record):
+    """Match raw stills to the encoded phone stream, allowing for H.264 chroma subsampling."""
+    captured = record["phone_frames"]
+    tags = ("initial", "shadow", "exposure")
+    labels = [(k, captured[k], "") for k in tags]
+    frames = read_stills(root / "phone.mp4", labels, width=900, height=1200)
+    scores = {}
+    for tag, decoded in zip(tags, frames, strict=True):
+        with Image.open(root / f"phone_{tag}.png") as original:
+            mse = np.mean((np.asarray(original, dtype=float) - decoded) ** 2)
+        if mse > 255**2 / 1000:
+            raise ValueError(f"Phone image and video disagree at {tag} in {root}")
+        scores[tag] = None if not mse else float(10 * np.log10(255**2 / mse))
+    return scores
 
 
 def replay_evidence(folder, record, checksum):
@@ -131,7 +147,12 @@ def audit(folder, task, entry):
     secondary = folder / "multiview" / primary.name
     if folder / entry["primary"] != primary or folder / entry["multiview"] != secondary:
         raise ValueError(f"Check video links for {task}")
-    sources = {"head": digest(primary), "four": digest(secondary)}
+    videos = video_sources(folder, record)
+    sources = {key: digest(path) for key, (path, _, _) in videos.items()}
+    if record.get("phone_frames", {}) != entry["phone_frames"]:
+        raise ValueError(f"Check indexed phone frames for {task}")
+    if "phone" in videos:
+        stats["phone_psnr_db"] = phone_stills(root, record)
     minimum = panel_quality(primary, secondary, n)
     cache = json.loads((root / "frames.json").read_text())
     if cache["sha256"] != sources["head"]:
@@ -153,12 +174,12 @@ def audit(folder, task, entry):
             if picture.mode != "RGB" or not np.array_equal(np.asarray(picture), reference):
                 raise ValueError(f"Still does not match frame {frame} in {primary}")
     if entry["webm"]:
-        if set(entry["webm"]) != {"head", "four"}:
+        if set(entry["webm"]) != set(videos):
             raise ValueError(f"Missing one VP9 stream for {task}")
         if json.loads((root / "web.json").read_text()) != sources:
             raise ValueError(f"Stale VP9 files for {task}")
-        for label, scale in (("head", 1), ("four", 2)):
-            validate(folder / entry["webm"][label], 640 * scale, 480 * scale, record)
+        for label, (_, width, height) in videos.items():
+            validate(folder / entry["webm"][label], width, height, record)
     checksum = digest(root / "actions.npy")
     return dict(
         task=task,

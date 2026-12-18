@@ -193,12 +193,12 @@ class DominoGeometryTests(unittest.TestCase):
         tile_stage = Usd.Stage.Open(str(ASSETS / "object/domino_tile/object.usda"))
         board_stage = Usd.Stage.Open(str(ASSETS / "object/domino_board/object.usda"))
         tile, board = tile_stage.GetDefaultPrim(), board_stage.GetDefaultPrim()
-        for prefix, x in (("Near", -.09), ("Far", .09)):
+        for prefix, y in (("Near", .084), ("Far", -.084)):
             z = self.solid(board, "Plinth").bounds[1, 2]
             for layer in ("Back", "Band", "Body"):
                 loose = self.solid(tile, layer)
                 bonded = self.solid(board, prefix + layer)
-                np.testing.assert_allclose(bonded.bounds, loose.bounds + [x, 0, .018], atol=1e-7)
+                np.testing.assert_allclose(bonded.bounds, loose.bounds + [0, y, .018], atol=1e-7)
                 np.testing.assert_allclose(bonded.volume, loose.volume, rtol=5e-6)
                 self.assertAlmostEqual(bonded.bounds[0, 2], z, places=7)
                 z = bonded.bounds[1, 2]
@@ -213,8 +213,15 @@ class DominoGeometryTests(unittest.TestCase):
         import trimesh
         from pxr import Usd
 
+        from test.demos.kinematics import offline_chains, TABLE_HEIGHT
+        from test.demos.views import load_views
+
         task = load_task("complete_domino_chain")
-        self.assertEqual(task.config.objects["Board"].yaw, 0)
+        spec = task.config.objects["Board"]
+        self.assertEqual(spec.yaw, 0)
+        head = offline_chains()["C"]
+        inspection = load_views("complete_domino_chain")["read both ends"]["q"][-1]
+        eye = (head.fk(inspection)[:3, 3] + [0, 0, TABLE_HEIGHT]) * .001 - spec.position
         stage = Usd.Stage.Open(str(ASSETS / "object/domino_board/object.usda"))
         board = stage.GetDefaultPrim()
         ends = ("Near", "Far")
@@ -227,8 +234,11 @@ class DominoGeometryTests(unittest.TestCase):
                 centre = dot.bounds.mean(axis=0)
                 centre[2] = dot.bounds[1, 2]
                 # The cap and rear stop block vertical and low rear views, respectively.
-                rays = [(-.21, 0, .145) - centre, [1., 0., .1], [0., 0., 1.]]
-                np.testing.assert_array_equal(screens.ray.intersects_any([centre]*3, rays), [False, True, True])
+                rays = [[1., 0., .1], [0., 0., 1.]]
+                self.assertTrue(screens.ray.intersects_any([centre]*2, rays).all())
+                # The central ray alone would miss a post clipping a corner pip.
+                samples = centre + .0035 * np.array([[0, 0, 0], [1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0]])
+                self.assertFalse(screens.ray.intersects_any(samples, eye - samples).any())
 
     def test_solid_assembly_matches_mass_and_has_no_double_counted_parts(self):
         import trimesh

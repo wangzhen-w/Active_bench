@@ -118,8 +118,8 @@ class EnvironmentConfigTests(unittest.TestCase):
         preset = load_scene_preset()
         self.assertCountEqual(preset.assets["room"], ["maker_workshop", "pantry_studio", "inspection_lab"])
         self.assertEqual(preset.defaults["room"], "maker_workshop")
-        self.assertCountEqual(preset.assets["table"], ["rectangular_table", "annular_table"])
-        self.assertEqual(preset.task_only["table"], ["annular_table"])
+        self.assertCountEqual(preset.assets["table"], ["rectangular_table", "annular_table", "robot_island"])
+        self.assertEqual(preset.task_only["table"], ["annular_table", "robot_island"])
         for axis in (*preset.surfaces.values(), *preset.lighting["maker_workshop"].values()):
             self.assertIn(axis["default"], axis["choices"])
             self.assertGreater(len(axis["choices"]), 1)

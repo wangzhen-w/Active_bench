@@ -13,7 +13,7 @@ from test.demos.catalog import CATALOG
 
 class ArchiveTests(unittest.TestCase):
     root = Path(registry.__file__).parent / "deprecated"
-    retired = {"catch_marble", "hang_mug", "level_platform", "mount_spool", "pack_cooler",
+    retired = {"catch_marble", "fetch_spice_tin", "hang_mug", "level_platform", "mount_spool", "pack_cooler",
                "quarantine_bottle", "replace_air_filter", "replenish_socket_case", "restock_coasters",
                "set_length_stop"}
 
