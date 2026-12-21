@@ -1,24 +1,36 @@
-instruction: Pick up the orange USB flash drive, insert it into the USB-A port on the back of the computer, and release it.
+instruction: Plug the orange flash drive into USB-A port {port} on the back of the computer and release it.
 max_steps: 1500
-evaluation_seeds: [0, 1, 2, 3, 4, 9, 11, 12, 38]
-drive_y_offsets_mm: [-30, 0, 30]
+evaluation_seeds: [
+  0, 1, 2, 3, 5, 6, 7, 8, 9, 10, 11, 13,
+  14, 15, 16, 17, 18, 21, 22, 23, 24, 25, 27, 28,
+  29, 30, 31, 32, 33, 34, 35, 36, 37, 40, 44, 45,
+  46, 48, 49, 51, 52, 53, 56, 57, 58, 61, 62, 63,
+  64, 67, 68, 74, 78, 83, 84, 88, 102, 105, 108, 110,
+  111, 115, 127, 131
+]
+case_range_mm: [7, 21]
+drive_range_mm: [24, 26]
 
 objects:
   MiniPC:
     asset: mini_pc
-    position: [0.015, 0.206, 0.76504]
+    position: [0.035, 0.226, 0.80458]
+  Stand:
+    asset: mini_pc_stand
+    position: [0.035, 0.226, 0.76504]
   USBDrive:
     asset: usb_drive
-    position: [-0.043, 0.39, 0.76986]
+    position: [-0.129, 0.414, 0.76986]
 
 cue:
   kind: hidden
-  description: Which of the three rear bays has the USB-A receptacle?
+  description: Which of the three rear USB-A sockets carries the requested number?
   paths:
-    - /World/MiniPC/Port/Visuals/Shield
-    - /World/MiniPC/Port/Visuals/Tongue
-    - /World/MiniPC/Port/Visuals/Contacts
-  min_pixels: 120
+    - /World/MiniPC/Port1/Visuals/Number
+    - /World/MiniPC/Port2/Visuals/Number
+    - /World/MiniPC/Port3/Visuals/Number
+  min_pixels: 80
+  require_all: true
 
 success:
   lift_mm: 20

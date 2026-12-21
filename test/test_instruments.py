@@ -12,12 +12,11 @@ import torch
 
 from tasks.core.contact_sensors import ContactState
 from tasks.registry import load_task
-from tasks.definitions import balance_scale, reset_service_panel, set_timer_dial
+from tasks.definitions import balance_scale, set_timer_dial
 
 LAYOUTS = {
-    "balance_scale": (balance_scale.layout, (18, 57, 96), (28, 104)),
-    "set_timer_dial": (set_timer_dial.layout, (30, 60, 120), (-6, 63)),
-    "reset_service_panel": (reset_service_panel.layout, (1, 2, 3), (-14, 14)),
+    "balance_scale": (balance_scale, (18, 31, 44, 57, 70, 83, 96), (40, 72, 109, 120)),
+    "set_timer_dial": (set_timer_dial, (30, 60, 120), (-18, 18)),
 }
 
 
@@ -34,10 +33,19 @@ def contact(*, touch=False, pinch=False, support=()):
 
 class InstrumentTests(unittest.TestCase):
     def test_same_initial_control_positions_cover_every_answer(self):
-        for name, (layout, answers, starts) in LAYOUTS.items():
+        for name, (module, answers, starts) in LAYOUTS.items():
             with self.subTest(name=name):
                 cfg = load_task(name).config
-                self.assertEqual(Counter(layout(s) for s in cfg.evaluation_seeds), Counter(product(answers, starts)))
+                seeds = cfg.evaluation_seeds
+                self.assertEqual(len({module.placement(s) for s in seeds}), len(seeds))
+                counts = Counter(module.layout(s) for s in seeds)
+                self.assertEqual(set(counts), set(product(answers, starts)))
+                self.assertGreaterEqual(min(counts.values()), 2)
+                if name == "set_timer_dial":
+                    combos = Counter((*module.layout(s), module.target_min(s)) for s in seeds)
+                    for span, start in counts:
+                        for mark in (1, 2, 4, 5):
+                            self.assertGreaterEqual(combos[span, start, span*mark//6], 2)
                 with self.assertRaisesRegex(ValueError, "single"):
                     type(cfg).model_validate(cfg.model_dump() | {"objects": {"Unrelated": cfg.objects[cfg.device]}})
 
@@ -95,54 +103,19 @@ class InstrumentTests(unittest.TestCase):
 
     def test_timer_reading_depends_on_the_scale_and_the_actual_knob_angle(self):
         task = self.rig("set_timer_dial")
-        task.range_min = 30
+        task.range_min, task.target_min = 30, 20
         self.forces["Knob"] = contact(touch=True)
         self.advance()
         self.forces["Knob"] = contact()
-        for span, angle in ((30, 36), (60, -36), (120, -72)):
-            task.range_min = span
+        for span, mark in product((30, 60, 120), (1, 2, 4, 5)):
+            task.range_min, task.target_min = span, span*mark//6
+            angle = 36*(mark-3)
             self.relative["Knob"] = pose(pitch=angle+3.)
             self.assertFalse(self.advance(140).success)
             self.relative["Knob"] = pose(pitch=angle)
             result = self.advance(140)
             self.assertTrue(result.success)
-            self.assertAlmostEqual(result.metrics["reading_min"], 20.)
-
-    def test_key_hold_is_continuous_and_must_be_released(self):
-        task = self.rig("reset_service_panel")
-        task.channel, task._rest = 2, .07
-        for k in reset_service_panel.KEYS:
-            self.relative[k] = pose(z=70)
-        self.relative["Key2"] = pose(z=67)
-        self.assertFalse(self.advance(150).metrics["operated"])
-        self.forces["Key2"] = contact(touch=True)
-        for _ in range(3):
-            self.relative["Key2"] = pose(z=67)
-            self.assertFalse(self.advance(80).success)
-            self.relative["Key2"] = pose(z=70)
-            self.forces["Key2"] = contact()
-            self.assertFalse(self.advance(100).success)
-            self.forces["Key2"] = contact(touch=True)
-        self.relative["Key2"] = pose(z=67)
-        self.assertFalse(self.advance(150).success)
-        self.forces["Key2"] = contact()
-        self.assertFalse(self.advance(100).success)  # Still physically depressed.
-        self.relative["Key2"] = pose(z=70)
-        self.assertTrue(self.advance(100).success)
-
-    def test_wrong_or_simultaneous_channel_is_irreversible(self):
-        task = self.rig("reset_service_panel")
-        task.channel, task._rest = 1, .07
-        self.relative.update(Key1=pose(z=67), Key2=pose(z=70), Key3=pose(z=67))
-        self.forces["Key1"] = contact(touch=True)
-        self.assertEqual(self.advance().failure, "wrong_channel")
-        self.relative["Key3"] = pose(z=70)
-        self.advance(150)
-        self.forces["Key1"] = contact()
-        self.relative["Key1"] = pose(z=70)
-        result = self.advance(110)
-        self.assertFalse(result.success)
-        self.assertEqual(result.failure, "wrong_channel")
+            self.assertAlmostEqual(result.metrics["reading_min"], task.target_min)
 
 
 class InstrumentGeometryTests(unittest.TestCase):
@@ -152,17 +125,43 @@ class InstrumentGeometryTests(unittest.TestCase):
         except ImportError:
             self.skipTest("Run via bash scripts/usd_python.sh for USD checks")
 
+    def test_plunger_contact_faces_match_the_visible_thumb(self):
+        from pxr import Usd, UsdGeom, UsdPhysics
+        from scipy.spatial import ConvexHull
+
+        task = load_task("set_dosing_volume")
+        stage = Usd.Stage.CreateInMemory()
+        task.setup(stage, seed=0)
+        slider = task.device.GetChild("Plunger")
+        collision = slider.GetChild("Collision")
+        visible = UsdGeom.Mesh(slider.GetChild("Visuals").GetChild("Thumb"))
+        points = np.asarray(visible.GetPointsAttr().Get()) * 1000
+        surfaces = ConvexHull(points).equations
+        core = np.asarray(UsdGeom.Mesh(collision.GetChild("Thumb")).GetPointsAttr().Get()) * 1000
+        corners = np.array(list(product((-1., 1.), repeat=3)))
+        for sign, name in ((1, "PushA"), (-1, "PushB")):
+            pad = UsdGeom.Cube(collision.GetChild(name))
+            self.assertTrue(pad.GetPrim().HasAPI(UsdPhysics.CollisionAPI))
+            transform = np.asarray(pad.GetLocalTransformation()).T
+            vertices = corners * (pad.GetSizeAttr().Get() / 2)
+            verts = (vertices @ transform[:3, :3].T + transform[:3, 3]) * 1000
+            self.assertLess((verts @ surfaces[:, :3].T + surfaces[:, 3]).max(), .001)
+            face = sign * verts[:, 0]
+            self.assertAlmostEqual(face.max(), 11., delta=.001)
+            self.assertAlmostEqual(face.min(), (sign * core[:, 0]).max(), delta=.001)
+
     def test_every_stage_has_the_intended_joint_frames_and_layout(self):
         from pxr import Usd, UsdGeom, UsdPhysics
 
-        for name, (layout, _, _) in LAYOUTS.items():
+        for name, (module, _, _) in LAYOUTS.items():
             task = load_task(name)
             for seed in task.config.evaluation_seeds:
                 with self.subTest(name=name, seed=seed):
                     stage = Usd.Stage.CreateInMemory()
                     task.setup(stage, seed=seed)
-                    answer, start = layout(seed)
-                    self.assertEqual(task.instruction, task.config.instruction)
+                    answer, start = module.layout(seed)
+                    self.assertEqual(task.instruction, task.instruction_for(seed))
+                    self.assertNotIn("{", task.instruction)
                     frame = task.device.GetChild("Frame")
                     for k in task.links:
                         self.assertTrue(task.device.GetChild(k).HasAPI(UsdPhysics.RigidBodyAPI))
@@ -172,10 +171,7 @@ class InstrumentGeometryTests(unittest.TestCase):
                     elif name == "set_timer_dial":
                         self.assertEqual(frame.GetVariantSet("range").GetVariantSelection(), str(answer))
                         self.assertEqual(task.device.GetChild("Knob").GetAttribute("xformOp:rotateXYZ").Get()[1], start)
-                    else:
-                        self.assertEqual(frame.GetVariantSet("channel").GetVariantSelection(), str(answer))
-                        yaw = task.config.objects["Console"].yaw
-                        self.assertEqual(task.device.GetAttribute("xformOp:rotateXYZ").Get()[2], yaw+start)
+                        self.assertIn(f" {module.target_min(seed)} minutes", task.instruction)
                     for item in task.device.GetChildren():
                         if not item.IsA(UsdPhysics.PrismaticJoint):
                             continue
@@ -187,12 +183,41 @@ class InstrumentGeometryTests(unittest.TestCase):
                         pivot = a.Transform(joint.GetLocalPos0Attr().Get())
                         np.testing.assert_allclose(pivot, b.ExtractTranslation(), atol=2e-8)
                         lo, hi = joint.GetLowerLimitAttr().Get(), joint.GetUpperLimitAttr().Get()
-                        if name == "reset_service_panel":
-                            np.testing.assert_allclose([lo, hi], [-.0043, 0.], atol=1e-7)
-                        else:
-                            self.assertAlmostEqual(pivot[0]*1000, start, places=4)
-                            extent = (26, 105)
-                            np.testing.assert_allclose(start+1000*np.array([lo, hi]), extent, atol=.0001)
+                        self.assertAlmostEqual(pivot[0]*1000, start, places=4)
+                        np.testing.assert_allclose(start+1000*np.array([lo, hi]), (31, 148), atol=.0001)
+
+    def test_engraved_rule_matches_the_gravity_moment_of_the_assembly(self):
+        from pxr import Usd, UsdPhysics
+
+        task = load_task("balance_scale")
+        stage = Usd.Stage.CreateInMemory()
+        task.setup(stage, seed=0)
+        device = task.device
+        arm = UsdPhysics.MassAPI(device.GetChild("Beam"))
+        poise = UsdPhysics.MassAPI(device.GetChild("Poise"))
+        arm_moment = arm.GetMassAttr().Get()*arm.GetCenterOfMassAttr().Get()[0]*1e6
+        poise_mass = poise.GetMassAttr().Get()*1000.
+        load_x = device.GetChild("Load").GetAttribute("xformOp:translate").Get()[0]*1000
+        visuals = device.GetChild("Beam").GetChild("Visuals")
+        marks = self.surface(visuals.GetChild("Graduations"))
+        pan = self.surface(visuals.GetChild("Pan"))
+        self.assertGreater(pan.extents[0], .12)
+        self.assertGreater(pan.extents[2], .01)
+        vertices = marks.vertices * 1000
+        along = np.r_[0., np.sin(np.radians(35)), np.cos(np.radians(35))]
+        top = vertices[vertices @ along > (vertices @ along).max() - .01]
+        # All 51 tick centres, independent of the font contours below them.
+        centres = np.unique(top[:, 0].round(3)).reshape(-1, 2).mean(axis=1)
+        actual = -(poise_mass * centres + arm_moment) / load_x
+        np.testing.assert_allclose(actual, np.arange(0, 101, 2), atol=.002)
+        for seed in task.config.evaluation_seeds:
+            charge, start = balance_scale.layout(seed)
+            with self.subTest(seed=seed):
+                self.assertLessEqual(centres[0], start)
+                self.assertLessEqual(start, centres[-1])
+                # Two 2 g divisions leave a visible initial imbalance.
+                reading = -(poise_mass * start + arm_moment) / load_x
+                self.assertGreaterEqual(abs(reading-charge), 4.)
 
     @staticmethod
     def surface(part):
@@ -249,7 +274,7 @@ class InstrumentGeometryTests(unittest.TestCase):
 
         for name in LAYOUTS:
             task = load_task(name)
-            root = next(iter(task.config.objects.values())).entry.parent
+            root = task.config.objects[task.config.device].entry.parent
             for path in sorted(root.glob("*/object.usda")):
                 stage = Usd.Stage.Open(str(path))
                 link = stage.GetDefaultPrim()

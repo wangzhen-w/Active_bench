@@ -19,20 +19,27 @@ USD = unittest.skipUnless(find_spec("pxr"), "Run with bash scripts/usd_python.sh
 
 class LayoutTests(unittest.TestCase):
     def test_every_answer_is_paired_with_every_start(self):
-        for module, answers, starts in (
-            (fit_clevis_pin, (-9, 0, 9), (-28, 28)),
-            (set_dosing_volume, (0, 13, 26), (38, 104)),
-            (serve_tea_tin, serve_tea_tin.BLENDS, (-38, 38)),
-        ):
-            task = load_task(module.__name__.split(".")[-1])
-            layouts = Counter(module.layout(seed) for seed in task.config.evaluation_seeds)
-            self.assertEqual(layouts, Counter(product(answers, starts)))
+        seeds = load_task("fit_clevis_pin").config.evaluation_seeds
+        cases = [fit_clevis_pin.layout(seed) for seed in seeds]
+        self.assertEqual({(offset, np.sign(start)) for offset, start in cases},
+                         set(product((-9, 0, 9), (-1, 1))))
+        self.assertGreater(min(abs(offset + start) for offset, start in cases), 16.)
+        self.assertLess(max(abs(start) for _, start in cases), 30.)
+        self.assertGreater(len(set(cases)), 50)
 
     def test_cylinder_calibration(self):
-        for zero in (0, 13, 26):
-            target = zero + 50000/(np.pi*17**2)
-            self.assertAlmostEqual(set_dosing_volume.capacity_ml(target, zero-113), 50.)
-            self.assertGreater(set_dosing_volume.capacity_ml(target+2, zero-113), 51.5)
+        task = load_task("set_dosing_volume")
+        seeds = task.config.evaluation_seeds
+        origins = np.array([set_dosing_volume.placement(seed) for seed in seeds])
+        self.assertEqual(len(np.unique(origins.round(1), axis=0)), len(seeds))
+        cases = Counter((*set_dosing_volume.layout(seed), set_dosing_volume.target_ml(seed)) for seed in seeds)
+        self.assertEqual(set(cases), set(product((0, 13, 26), (38, 99), (40, 50, 60))))
+        self.assertGreaterEqual(min(cases.values()), 3)
+        for zero, start, ml in cases:
+            target = zero + ml*1000/(np.pi*17**2)
+            self.assertGreater(abs(target-start), 5.)
+            self.assertAlmostEqual(set_dosing_volume.capacity_ml(target, zero-113), ml)
+            self.assertGreater(set_dosing_volume.capacity_ml(target+2, zero-113), ml+1.5)
 
     def test_distant_arm_links_cannot_form_a_grasp(self):
         sensor = Contacts.__new__(Contacts)
@@ -99,15 +106,21 @@ class ScoringTests(unittest.TestCase):
             e = Episode("set_dosing_volume", seed)
             zero, _ = set_dosing_volume.layout(seed)
             base = e.start["Measure/Frame"]
-            x = zero + 50000/(np.pi*17**2)
+            ml = set_dosing_volume.target_ml(seed)
+            self.assertIn(f" {ml} mL", e.task.instruction)
+            self.assertNotIn("{", e.task.instruction)
+            x = zero + ml*1000/(np.pi*17**2)
             e.bodies["Measure/Plunger"].set(base @ pose(x, 0, 64))
             self.assertFalse(e.wait().success)
             e.fingers["Measure/Plunger"] = 1
             self.assertFalse(e.wait().success)
             e.fingers.clear()
+            e.bodies["Measure/Plunger"].set(base @ pose(x + 2., 0, 64))
+            self.assertFalse(e.wait().success)
+            e.bodies["Measure/Plunger"].set(base @ pose(x, 0, 64))
             result = e.wait()
             self.assertTrue(result.success, result)
-            self.assertAlmostEqual(result.metrics["capacity_ml"], 50., places=4)
+            self.assertAlmostEqual(result.metrics["capacity_ml"], ml, places=4)
 
     def test_serve_correct_blend_then_close_drawer(self):
         for seed in load_task("serve_tea_tin").config.evaluation_seeds:

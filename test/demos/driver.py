@@ -46,7 +46,7 @@ class Pilot:
         self.history = []
         self.notes = []
         self.info = None
-        self.views = load_views(env.task_name)
+        self.views = load_views(env.task_name, env._task.seed, self.chains["C"])
         self.view_starts = []
         self.tracking = deque()
         self.capture()
@@ -245,6 +245,7 @@ class Pilot:
         extra=0.0,
         height=43.0,
         tilt=0.0,
+        lean=0.0,
         gap_time=0.6,
         duration=1.2,
         approach=2.48,
@@ -258,6 +259,10 @@ class Pilot:
         direction = np.asarray(direction)
         gap = width + 2 * clearance
         rot = Rotation.from_rotvec(np.deg2rad(tilt) * direction).as_matrix() @ vertical(yaw)
+        if lean:
+            # Lean along a horizontal rail while advancing at constant TCP height.
+            transverse = np.cross([0., 0., 1.], direction)
+            rot = Rotation.from_rotvec(np.deg2rad(lean) * transverse).as_matrix() @ rot
         up = np.array([0.0, 0.0, height])
         dest = centre + travel * direction
         feed = dest + np.sign(travel) * (clearance + extra) * direction

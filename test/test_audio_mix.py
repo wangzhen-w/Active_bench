@@ -8,18 +8,23 @@ import unittest
 import numpy as np
 
 from tasks.registry import load_task
-from tasks.definitions.set_audio_mix import CHANNELS, LEVELS, layout
+from tasks.definitions.set_audio_mix import CHANNELS, LEVELS, layout, placement
 from test.fixtures import Episode, pose
 
 USD = unittest.skipUnless(find_spec("pxr"), "Run with bash scripts/usd_python.sh")
 
 
 class CueTests(unittest.TestCase):
-    def test_every_pair_occurs_once(self):
+    def test_every_pair_occurs_at_four_different_mixer_positions(self):
         cfg = load_task("set_audio_mix").config
         self.assertEqual(cfg.cue.kind, "glare")
         self.assertFalse(cfg.cue.paths)
-        self.assertEqual(Counter(map(layout, cfg.evaluation_seeds)), Counter(product(LEVELS, repeat=2)))
+        self.assertEqual(Counter(map(layout, cfg.evaluation_seeds)),
+                         Counter({pair: 4 for pair in product(LEVELS, repeat=2)}))
+        points = {placement(seed) for seed in cfg.evaluation_seeds}
+        self.assertEqual(len(points), len(cfg.evaluation_seeds))
+        self.assertGreater(np.ptp(list(points), axis=0).min(), 14.)
+        self.assertGreater(np.ptp(list(points), axis=0).max(), 55.)
         self.assertNotIn(5, LEVELS)
         self.assertEqual(layout(0), (2, 8))
         for value in (0., .5, 1.):
@@ -34,6 +39,8 @@ class CueTests(unittest.TestCase):
         for seed in load_task("set_audio_mix").config.evaluation_seeds:
             e = Episode("set_audio_mix", seed)
             frame = e.task.device.GetChild("Frame")
+            dx, dy = placement(seed)
+            np.testing.assert_allclose(e.start["Mixer/Frame"][:2, 3]*1000, [-120 + dx, dy], atol=.01)
             a, b = layout(seed)
             self.assertEqual(frame.GetVariantSet("Mix").GetVariantSelection(), f"{a}_{b}")
             visuals = frame.GetChild("Visuals")
@@ -61,6 +68,49 @@ class CueTests(unittest.TestCase):
                 self.assertFalse(metrics[channel+"_touched"])
         for a, b in combinations(contours.values(), 2):
             self.assertFalse(a.shape == b.shape and np.allclose(a, b))
+
+    @USD
+    def test_the_reflection_covers_both_readings_until_the_camera_moves(self):
+        from pxr import Usd, UsdGeom, UsdLux
+        from env.scene.composition import compose_scene
+        from test.demos.kinematics import offline_chains, table
+        from test.demos.views import load_views
+
+        cfg = load_task("set_audio_mix").config
+        head = offline_chains()["C"]
+        home = head.fk(head.home)[:3, 3]
+        inspected = head.fk(load_views("set_audio_mix")["mixer targets"]["q"][-1])[:3, 3]
+        # Two 22 mm high digits, either side of the MIC / MUSIC divider.
+        centre = np.array(cfg.objects["Mixer"].position)*1000
+        centre[2] += 75 - 765
+        positions = [centre + [*placement(seed), 0.] for seed in cfg.evaluation_seeds]
+
+        for fixture in cfg.cue.lamps:
+            stage = Usd.Stage.CreateInMemory()
+            compose_scene(stage, mode="clean", limits={"lamps": [fixture]})
+            lights = stage.GetPrimAtPath("/World/Lights/CeilingMount/Fixture/Lights")
+            self.assertTrue(lights.GetChild("Key"))
+            for lamp in lights.GetChildren():
+                rect = UsdLux.RectLight(lamp)
+                frame = table(np.asarray(UsdGeom.Xformable(lamp).ComputeLocalToWorldTransform(0)).T)
+                half = 500*np.array([rect.GetWidthAttr().Get(), rect.GetHeightAttr().Get()])
+
+                def reflected(eye, extent):
+                    # Reflect the viewing rays in the plane of the laminate.
+                    # Find their intersection with the actual ceiling panel.
+                    points = np.array([p+[x, y, 0.] for p in positions for x in (-extent, extent)
+                                       for y in (-33, -15, 15, 33)])
+                    rays = (points-eye)*[1., 1., -1.]
+                    t = ((frame[:3, 3]-points) @ frame[:3, 2]) / (rays @ frame[:3, 2])
+                    hit = (points+t[:, None]*rays-frame[:3, 3]) @ frame[:3, :2]
+                    return (t > 0) & np.all(abs(hit) < half, axis=1)
+
+                with self.subTest(fixture=fixture, panel=lamp.GetName()):
+                    if lamp.GetName() == "Key":
+                        # The narrower inspection bar covers the centre of
+                        # each glyph. The clean scene covers at least 20 mm.
+                        self.assertTrue(reflected(home, 10 if fixture == "bench_key" else 4).all())
+                    self.assertFalse(reflected(inspected, 11).any())
 
     @USD
     def test_guides_span_exactly_the_printed_interval_and_do_not_spring_back(self):

@@ -2,7 +2,7 @@
 
 from manifold3d import CrossSection
 
-from .craft import smooth_turns
+from .craft import smooth_turns, text_solid
 from .dispatch import ALUMINIUM, BOARD, CONTACT, POLYMERS, SILICONE, feet, silicone, trim
 from .model import Model, box, plate, union
 
@@ -81,50 +81,50 @@ def carton():
     m = Model("shipping_carton", "ShippingCarton")
     m.material("Kraft", (.51, .303, .133), .75, 0, 180, (.59, .43))
     m.material("Fold", (.325, .158, .057), .81, 0, 180)
-    m.material("Tape", (.645, .40, .185), .52, 0, 780)
-    m.material("Orange", (.995, .142, .007), .49, 0, 780)
     m.material("Print", (.028, .043, .054), .66, 0, 180)
     m.finish(["Kraft", "Fold"], tile_mm=56., pattern="kraft")
 
-    # A closed telescoping carton, with a folded lip above the tear strip.
+    # A closed telescoping carton, with a folded lip over all four walls.
     base = plate(0, 0, 27, 108, 178, 54, 4.5, .65)
     hollow = plate(0, 0, 29, 102, 172, 52, 2.5)
     m.part("Box", base-hollow, "Kraft")
-    m.convex_collider("Box", base, "Kraft")
-    lid = plate(0, 0, 57, 124, 186, 6, 5, .8)
+    # Keep the bearing faces coplanar. A simplified convex hull of the
+    # filleted mesh can discard vertices from one edge of a broad flat face.
+    m.collider("Box", (0, 0, 27), (107.5, 177.5, 54), "Kraft")
+    lid = plate(0, 0, 57, 116, 186, 6, 5, .8)
     mark = trim(0, 0, 59.95, 55, 55, .1, 2.5, 1.5)
     code = union(box(40, -64 + i*1.3, 59.95, 13, .29 + .2*((i*2) % 3), .1)
                  for i in range(20))
-    line = trim(0, 0, 59.95, 114, 176, .1, 3.5, .65)
+    line = trim(0, 0, 59.95, 106, 176, .1, 3.5, .65)
     m.part("Lid", lid-mark-line-code, "Kraft")
     m.part("Artwork", mark+line+code, "Print")
-    m.convex_collider("Lid", lid, "Kraft")
+    m.collider("Lid", (0, 0, 57), (115.5, 185.5, 6), "Kraft")
     edge = trim(0, 0, 52.5, 116, 184, 3, 5, 3)
     m.part("Fold", edge, "Fold")
     for i, sign in enumerate((-1, 1)):
         m.collider(f"Side{i}", (56.5*sign, 0, 52.5), (3, 180, 3), "Kraft")
         m.collider(f"End{i}", (0, 90.5*sign, 52.5), (110, 3, 3), "Kraft")
 
-    # The orange free end and the bonded kraft end have the same profile
-    # and mass. Only the side view reveals which end opens the carton.
-    tape = box(-54.1, 0, 39, .2, 97, 12)
-    m.part("Strip", tape, "Tape")
-    end = plate(0, 0, 0, 16, 29, .4, 2).rotate((0, 90, 0))
-    for key, material in (("Pull", "Orange"), ("Seal", "Tape")):
-        m.part("EndTape", end, material, key)
+    # A single flexographic print sits directly on the corrugate. The local
+    # +X normal of this frame is also the required direction on the lid.
+    word = text_solid("OPEN", 13.5, .035).rotate((90, 0, 90))
+    line = union(box(.0175, i*6, -10, .035, 4.3, 1.55) for i in range(-5, 6))
+    m.part("Word", word, "Print", "Mark")
+    m.part("Dashes", line, "Print", "Mark")
     smooth_turns(m, "Box", "Lid", "Fold")
     m.frame("Print", (0, 0, 60))
     options = {
-        name: {"Pull": (-54.2, sign*63, 39), "Seal": (-54.2, -sign*63, 39)}
-        for name, sign in (("left", 1), ("right", -1))
+        "front": {"Mark": (-54, 0, 32, 180)},
+        "back": {"Mark": (54, 0, 32, 0)},
+        "left": {"Mark": (0, 89, 32, 90)},
+        "right": {"Mark": (0, -89, 32, -90)},
     }
     m.export([
-        "Closed kraft shipping carton with a 52 mm clear print square and an orange tear tab.",
+        "Closed kraft shipping carton with a 52 mm clear stamp square and OPEN printed on one side.",
         "3 mm corrugated walls at an effective 180 kg/m3. The doubled lid represents a reinforced top.",
-        "Rigid closed shell. The contact hull encloses the cavity, omitting the thin paper tear strip.",
-        "The adhesive and paper ends have equal volume and density. Both openings have the same mass.",
+        "The closed shell has flat contact faces. Collision boxes omit corner radii and the 35 micron ink film.",
         CONTACT,
-    ], [BOARD], options, variant_set="Opening")
+    ], [BOARD], options, variant_set="MarkedFace")
 
 
 def build():

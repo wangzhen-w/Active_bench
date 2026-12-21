@@ -1,7 +1,14 @@
 instruction: Set the MIC and MUSIC faders to the two levels printed on the mixer's cue card. Align the black index lines with the scale marks, let go of both faders and leave the mixer in place.
 max_steps: 1500
-# Both faders start at 5. Each possible pair of levels appears once.
-evaluation_seeds: [0, 1, 2, 3, 4, 5, 6, 7, 9, 12, 14, 15, 21, 24, 47, 73]
+# Four independent positions for each of the 16 cue cards. Both faders start at 5.
+evaluation_seeds: [
+  0, 1, 2, 3, 9226, 5, 6, 7984, 8, 9, 8587, 11,
+  12, 13, 14, 15, 16, 17, 5547, 19, 20, 8851, 22, 881,
+  8369, 25, 8169, 8162, 29, 30, 31, 32, 33, 34, 6209, 8522,
+  37, 5667, 39, 4895, 2361, 8791, 9490, 47, 50, 5357, 8477, 3039,
+  3837, 6519, 1368, 1504, 73, 79, 1009, 9346, 6685, 8881, 2907, 88,
+  92, 5433, 2012, 120
+]
 
 objects:
   Mixer: {asset: mixer_console, position: [-0.120, 0, 0.76504]}

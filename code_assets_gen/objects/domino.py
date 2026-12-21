@@ -1,6 +1,6 @@
 """Build a wooden travelling puzzle, two tilted tile racks and inlaid dominoes."""
 
-from math import cos, radians, sin
+from math import cos, radians, sin, tan
 
 from manifold3d import CrossSection, Manifold
 
@@ -65,6 +65,24 @@ def _inlay(m, name, x, y, z, values):
     return panel
 
 
+def _loose_tile_contact():
+    # Keep the long grip faces and the short faces resting on the rack planar.
+    # The visible corner has eight facets per quadrant. Sample the same
+    # offsets on its inset faces so the contact stays inside the rounded edge.
+    half_step = radians(90 / 16)
+    points = []
+    for height, inset in ((-8, .55), (-7.45, 0), (7.2, 0), (8, .8)):
+        cut = inset*tan(half_step / 2)
+        radius = (3.5*cos(half_step) - inset) / cos(half_step)
+        diagonal = radius*cos(radians(45))
+        for sx in (-1, 1):
+            for sy in (-1, 1):
+                points.append((sx*(36.5-cut), sy*(20-inset), height))
+                points.append((sx*(40-inset), sy*(16.5-cut), height))
+                points.append((sx*(36.5+diagonal), sy*(16.5+diagonal), height))
+    return Manifold.hull_points(points)
+
+
 def _tile(m, prefix, y, z, first, second):
     m.part(prefix+"Back", plate(0, y, z-6.5, 80, 40, 3, 3.5, .55), "Mulberry")
     m.part(prefix+"Band", plate(0, y, z-4.75, 79.9, 39.9, .5, 3.45), "Brass")
@@ -83,13 +101,18 @@ def _tile(m, prefix, y, z, first, second):
     far = _inlay(m, second[0], 20, y, z+8, second[1])
     m.part(prefix+"Body", cap-pin_cut-line_cut-near-far, "Ivory")
     smooth_turns(m, prefix+"Body", prefix+"Back", prefix+"Band", prefix+"Pin")
-    m.convex_collider(prefix+"Tile", plate(0, y, z, 80, 40, 16, 3.5, .8), "Ivory")
+    if prefix:
+        m.convex_collider(prefix+"Tile", plate(0, y, z, 80, 40, 16, 3.5, .8), "Ivory")
+    else:
+        # Cook in local centimetres so the 0.55 mm bevel survives mesh simplification.
+        # The rigid-body transform and every contact distance stay in metres.
+        m.convex_collider("Tile", _loose_tile_contact(), "Ivory", cook_scale=100.)
 
 
 def build_tile():
     m = Model("domino_tile", "DominoTile")
     _materials(m)
-    _tile(m, "", 0, 0, ("First", (1, 4)), ("Second", (2, 5)))
+    _tile(m, "", 0, 0, ("First", tuple(DOTS)), ("Second", tuple(DOTS)))
     m.export(NOTES + [
         "First and Second are the -X and +X halves. Numbers may be changed independently.",
         "One bevelled convex contact hull. The narrow central seam and brass trim are flush.",
@@ -154,11 +177,17 @@ def build_board():
     m.part("Guides", guides, "Ivory")
     m.part("Outline", target, "Ivory")
     m.part("Marquetry", rim, "Brass")
-    m.convex_collider("Deck", deck, "Baize")
+    # A single flat contact patch under the gap keeps the landing face planar
+    # at the full 10 mm height. Retain the rounded edge around the cloth.
+    m.convex_collider("Deck", deck ^ box(0, 0, 4.9, 120, 274, 7.8), "Beech")
+    m.collider("Field", (0, 0, 9.4), (94, 244, 1.2), "Baize", contact_offset_mm=.16)
+    for i, sign in enumerate((-1, 1)):
+        m.convex_collider(f"Side{i}", deck ^ box(sign*53, 0, 9.4, 12, 272, 1.2), "Beech")
+        m.convex_collider(f"End{i}", deck ^ box(0, sign*129, 9.4, 94, 14, 1.2), "Beech")
     _pads(m, [(0, -111), (0, 111)], 92, 20)
-    values = (1, 2, 4, 5)
-    _tile(m, "Near", 84, 18, ("Near", values), ("Three", (3,)))
-    _tile(m, "Far", -84, 18, ("Six", (6,)), ("Far", values))
+    values = tuple(DOTS)
+    _tile(m, "Near", 84, 18, ("Near", values), ("LeftOuter", values))
+    _tile(m, "Far", -84, 18, ("RightOuter", values), ("Far", values))
     _window(m, "Near", 84, -46, 4, 26)
     _window(m, "Far", -84, -6, 46, 10)
     smooth_turns(m, "Plinth", "Field", "Marquetry", "NearCap", "FarCap")
@@ -176,12 +205,12 @@ def build_rack():
     m = Model("domino_rack", "DominoRack")
     _woodwork(m)
     m.material("Brass", (.82, .495, .16), .27, 1, 8530)
-    plinth = plate(0, 0, 5.5, 70, 176, 9, 8, 1.2)
-    rim = _ring(62, 168, 5.5, 9.6, .8, 1.)
+    plinth = plate(0, 0, 5.5, 70, 236, 9, 8, 1.2)
+    rim = _ring(62, 228, 5.5, 9.6, .8, 1.)
     m.part("Plinth", plinth-rim, "Beech")
     m.part("Piping", rim, "Brass")
     m.convex_collider("Plinth", plinth, "Beech")
-    _pads(m, [(0, -66), (0, 66)], 54, 16)
+    _pads(m, [(0, -96), (0, 96)], 54, 16)
 
     # Mill a V seat into the rail. The back supports the broad face, the
     # shorter front lip supports the bottom edge. Leave both sides open.
@@ -196,12 +225,12 @@ def build_rack():
         "Backrest": [(x, 10), (29, 10), (29, 17), (20, 62), seat(17, -8), (x, z)],
     }
     for name, profile in profiles.items():
-        rail = CrossSection([profile]).extrude(158).rotate((90, 0, 0)).translate((0, 79, 0))
+        rail = CrossSection([profile]).extrude(218).rotate((90, 0, 0)).translate((0, 109, 0))
         m.part(name, rail, "Beech")
         m.convex_collider(name, rail, "Beech")
     smooth_turns(m, "Plinth", "Piping")
     m.export([
-        "Original 176 mm two-tile rack. Stained beech rail, brass piping and two rigid silicone pads.",
+        "Original 236 mm three-tile rack. Stained beech rail, brass piping and two rigid silicone pads.",
         "65 degree V seat for 80 x 40 x 16 mm tiles. No clamps or locking forces.",
         ESTIMATES,
     ], [BEECH, REFERENCES[2]])

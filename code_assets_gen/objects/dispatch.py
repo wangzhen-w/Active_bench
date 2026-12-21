@@ -28,10 +28,9 @@ def trim(x, y, z, w, d, h, radius, width):
 
 
 def build():
-    from . import parcel, stamp, tray_rack
+    from . import stamp, tray_rack
 
     stamp.build()
-    parcel.build()
     tray_rack.build()
 
 

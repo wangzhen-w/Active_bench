@@ -1,10 +1,9 @@
-"""Portable display and pan-only LED projector. Original illustrations and dimensions in mm."""
+"""Independent desktop print holders and pan-only LED projector. Original illustrations and dimensions in mm."""
 
-from itertools import permutations
 from math import atan2, cos, degrees, radians, sin
 
 from manifold3d import CrossSection, FillRule
-from pxr import Gf, UsdLux
+from pxr import Gf, UsdGeom, UsdLux
 
 from code_assets_gen.lighting import radiance
 from .craft import BEECH, lathe, smooth_turns
@@ -87,12 +86,12 @@ def painting(m, name):
     for index, (colour, drawing) in enumerate(reversed(scene)):
         stroke = canvas ^ drawing
         canvas -= drawing
-        m.part(f"Ink{index}", stroke.extrude(.6).rotate((90, 0, -90)).translate((.6, 0, 0)), colour, name)
-    m.part("Sky", canvas.extrude(.6).rotate((90, 0, -90)).translate((.6, 0, 0)), sky, name)
+        m.part(f"Ink{index}", stroke.extrude(.6).rotate((90, 0, -90)).translate((.6, 0, 0)), colour, "Print")
+    m.part("Sky", canvas.extrude(.6).rotate((90, 0, -90)).translate((.6, 0, 0)), sky, "Print")
 
 
-def display():
-    m = link(FOLDER, "Display", ("Alloy", "Charcoal", "Steel", "Rubber"), brushed=True)
+def display(art):
+    m = link(FOLDER, art, ("Alloy", "Charcoal", "Steel", "Brass", "Rubber"), brushed=True)
     m.material("Walnut", (.19, .074, .029), .49, 0, 700, (.55, .36))
     m.material("Back", (.14, .12, .09), .73, 0, 380)
     m.finish(["Walnut"], tile_mm=100, pattern="wood")
@@ -103,42 +102,48 @@ def display():
         "Terra": (.55, .13, .054),
     }.items():
         m.material(name, rgb, .76, 0, 890)
-    footplate(m, 162, 510, 12, "Charcoal")
-    for index, y in enumerate((-181, 181)):
-        tube = plate(46, y, 267, 22, 25, 510, 4)
-        m.part(f"Post{index}", tube - plate(46, y, 267, 18, 21, 512, 2), "Alloy")
-        m.convex_collider(f"Post{index}", tube, "Alloy")
-    rail = plate(46, 0, HEIGHT, 24, 452, 24, 4, 1)
-    m.part("Rail", rail - box(46, 0, HEIGHT, 20, 445, 20), "Charcoal")
-    m.convex_collider("Rail", rail, "Charcoal")
-    bolts(m, "Screws", [(x, y, 12) for x in (-64, 64) for y in (-239, 239)])
+    # Ballasted desk sign holder. Only the four rubber pads touch the tabletop.
+    footplate(m, 128, 122, 11, "Steel", x=9)
+    cap = plate(9, 0, 13, 128, 122, 4, 8, 1)
+    m.part("Top", cap, "Charcoal")
+    m.convex_collider("Top", cap, "Charcoal")
+    flange = plate(27, 0, 18, 45, 63, 6, 6, 1)
+    m.part("Flange", flange, "Alloy")
+    m.convex_collider("Flange", flange, "Alloy")
+    bolts(m, "Screws", [(x, y, 21) for x in (13, 41) for y in (-23, 23)])
 
-    slots = []
-    for i, angle in enumerate((25, 0, -25)):
-        x, y = RADIUS * (cos(radians(angle))-1), RADIUS * sin(radians(angle))
-        slots.append((x, y, HEIGHT, angle))
-        # A short bracket runs from the back of each frame to the crossbar.
-        bracket = box(60, 0, 0, 96, 37, 18).rotate((0, 0, angle)).translate((x, y, HEIGHT))
-        bracket -= box(94, 0, HEIGHT, 120, 500, 50)
-        m.part(f"Mount{i}", bracket, "Charcoal")
-        m.convex_collider(f"Mount{i}", bracket, "Charcoal")
+    # The telescopic tube, collar, stem and print clamp share the same rigid
+    # body once tightened. Their faces meet at z=21,285,309 and x=12,17.
+    lower = plate(27, 0, 153, 26, 27, 264, 4)
+    m.part("Upright", lower - plate(27, 0, 153, 22, 23, 266, 3), "Charcoal")
+    m.convex_collider("Upright", lower, "Charcoal")
+    collar = plate(27, 0, 297, 31, 32, 24, 5, 1)
+    m.part("Clamp", collar, "Charcoal")
+    m.convex_collider("Clamp", collar, "Charcoal")
+    lock = disk(0, 0, 0, 7, 9).rotate((0, 90, 0)).translate((7, 0, 297))
+    m.part("Thumbscrew", lock, "Brass")
+    m.convex_collider("Thumbscrew", lock, "Brass")
+    stem = plate(27, 0, 435, 20, 21, 252, 3)
+    m.part("Stem", stem - plate(27, 0, 435, 16, 17, 254, 2), "Alloy")
+    m.convex_collider("Stem", stem, "Alloy")
+    clamp = face(14.5, 0, HEIGHT, 5, 76, 48, 4)
+    m.part("Bracket", clamp, "Charcoal")
+    m.convex_collider("Bracket", clamp, "Charcoal")
 
-    for name in PRINTS:
-        blank = face(4.5, 0, 0, 15, 166, 208, 5, 1)
-        bezel = blank - box(0, 0, 0, 36, 148, 190)
-        mat = box(.3, 0, 0, .6, 148, 190) - box(.3, 0, 0, 2, 132, 174)
-        m.part("Frame", bezel, "Walnut", name)
-        m.part("Backing", box(6.3, 0, 0, 11.4, 148, 190), "Back", name)
-        m.part("Mat", mat, "IvoryPrint", name)
-        m.convex_collider("Frame", blank, "Walnut", name)
-        painting(m, name)
-    layouts = {str(i): dict(zip(order, slots)) for i, order in enumerate(permutations(PRINTS))}
-    m.export(NOTES + ["Freestanding miniature exhibition rail on two hollow aluminium posts. "
-                      "The three framed prints are tangent to a 420 mm arc about the projector. "
-                      "Dense card, backing board and stained hardwood use estimated bulk densities. "
-                      "The three original illustrations use one flush layer of equal-density ink. "
-                      "Contact hulls bridge the shallow 3 mm recess beneath the frame edge."],
-             STOCK + [BEECH], layouts, variant_set="Hanging")
+    m.frame("Print", (0, 0, HEIGHT))
+    blank = face(4.5, 0, 0, 15, 166, 208, 5, 1)
+    bezel = blank - box(0, 0, 0, 36, 148, 190)
+    mat = box(.3, 0, 0, .6, 148, 190) - box(.3, 0, 0, 2, 132, 174)
+    m.part("Frame", bezel, "Walnut", "Print")
+    m.part("Backing", box(6.3, 0, 0, 11.4, 148, 190), "Back", "Print")
+    m.part("Mat", mat, "IvoryPrint", "Print")
+    m.convex_collider("Frame", blank, "Walnut", "Print")
+    painting(m, art)
+    m.export(NOTES + ["Freestanding weighted poster holder with two hollow aluminium sections, "
+                      "a locked height collar and a rear clamp attached to the frame backing. "
+                      "Closed hulls approximate plugged tubes and the shallow 3 mm frame recess. "
+                      "Backboard and stained hardwood use estimated bulk densities. The original "
+                      "illustration forms one flush layer of equal-density ink."], STOCK + [BEECH])
 
 
 def base():
@@ -216,16 +221,20 @@ def head():
 
 
 def build():
-    display()
+    for art in PRINTS:
+        display(art)
     base()
     head()
     kit = Assembly(FOLDER, "Gallery")
     frame = kit.body("Frame")
     projector = kit.body("Head", (0, 0, PIVOT))
-    kit.body("Display", (RADIUS, 0, 0))
+    for art, yaw in zip(PRINTS, (25, 0, -25), strict=True):
+        x, y = RADIUS * cos(radians(yaw)), RADIUS * sin(radians(yaw))
+        stand = kit.body(art, (x, y, 0))
+        UsdGeom.XformCommonAPI(stand).SetRotate(Gf.Vec3f(0, 0, yaw))
     kit.bearing("Pan", frame, projector, "Z", (0, 0, PIVOT), (-38, 38), angular=True,
                 damping=.42, max_force=.026)
-    kit.save(["The display and spotlight base stand independently on the table. The projector "
+    kit.save(["All three stands and the spotlight base rest independently on the desk. The projector "
               "pans about vertical through 76 degrees at fixed elevation. Bearing resistance is "
               "approximated by a 0.42 N m s/rad damper capped at 0.026 N m."], [])
 

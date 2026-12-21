@@ -12,10 +12,10 @@ _ROOT = Path(__file__).parent
 # Sample different reasons to change view without counting several variants of
 # the same dial-reading problem. New definitions always join "all" automatically.
 CORE_TASKS = (
-    "serve_breakfast",
+    "align_dual_monitors",
     "unplug_fan",
     "aim_spotlight",
-    "rack_clean_plate",
+    "hang_picture",
     "connect_monitor_power",
     "clear_printer_jam",
     "recover_remote",

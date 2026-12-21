@@ -2,7 +2,7 @@
 
 from pydantic import Field
 
-from env.seed import sample_choice
+from env.seed import sample_choice, sample_uniform
 from tasks.core.base_task import local_frame, select_variant
 from tasks.core.instrument_task import InstrumentConfig, InstrumentTask, Limits
 
@@ -24,12 +24,19 @@ def layout(seed):
     return tuple(sample_choice(seed, "mix." + name.lower(), LEVELS) for name in CHANNELS)
 
 
+def placement(seed):
+    # Keep the glossy card under the strip reflection. Most of the available
+    # room for variation runs along the long axis of the light.
+    return sample_uniform(seed, "mix.x", -8, 8), sample_uniform(seed, "mix.y", -32, 32)
+
+
 class SetAudioMix(InstrumentTask):
     Config = MixerConfig
     links = ("Frame", *CHANNELS)
 
     def setup(self, stage, *, seed):
         super().setup(stage, seed=seed)
+        self.place(*placement(seed))
         self.targets = layout(seed)
         frame = self.device.GetChild("Frame")
         select_variant(frame, "Mix", f"{self.targets[0]}_{self.targets[1]}")
@@ -76,6 +83,7 @@ class SetAudioMix(InstrumentTask):
             error = level - target
             key = channel.lower()
             metrics[key + "_level"] = level
+            metrics[key + "_target"] = target
             metrics[key + "_error"] = error
             metrics[key + "_touched"] = channel in self._touched
             ready &= abs(error) <= self.config.success.level_tolerance

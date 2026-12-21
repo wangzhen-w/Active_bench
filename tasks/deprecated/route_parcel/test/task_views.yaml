@@ -1,0 +1,16 @@
+route_parcel:
+  title: 分拣包裹
+  seed: 6
+  highlight: 2
+  goal: 读取包裹地址标签上的字母，把包裹直立放入对应分拣格。
+  initial: 包裹的地址朝上。三块白色标牌直接贴在格口正面，俯视时字母被压得很扁。
+  shots:
+    - anchor: Parcel
+      target: [0, 0, 52]
+      offset: [-28, 0, 119]
+      up: [1, 0, 0]
+      caption: 包裹顶面的白色标签印着字母 B。
+    - anchor: Sorter
+      target: [-40, 0, 25]
+      offset: [-191, 0, 21]
+      caption: 平视格口标牌。本回合 B 在左侧，分拣时要按实际标牌确定位置。

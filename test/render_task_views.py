@@ -45,7 +45,13 @@ def arrange(env, event):
         turn = Rotation.from_euler("y", 101., degrees=True).as_matrix()
         position(env, lid, body_pose(body(env, frame)), pivot-turn@pivot, turn)
     elif event == "poise":
-        position(env, "Scale/Poise", body_pose(body(env, "Scale/Beam")), (103, 0, -17))
+        from pxr import UsdPhysics
+
+        # This illustrative overcorrection follows the assembled slide axis.
+        guide = UsdPhysics.PrismaticJoint(env._task.objects["Scale"].GetChild("Guide"))
+        along = 1000*np.asarray(guide.GetLocalPos0Attr().Get())
+        along[0] = 103.
+        position(env, "Scale/Poise", body_pose(body(env, "Scale/Beam")), along, np.eye(3))
         for _ in range(round(1.35/sim.settings.dt)):
             sim.step(render=False)
         return

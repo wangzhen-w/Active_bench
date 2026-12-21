@@ -1,20 +1,20 @@
-"""Two unpowered low-voltage appliances with interchangeable plugs on a semicircular counter.
+"""A sofa console with two plugged-in appliances and a recessed rear power shelf.
 
-Dimensions are in mm. From the supply to the first cable guide, each cord is a chain
-of short free links. Weighted clips hold the longer runs against the curved worktop.
+Dimensions are in mm. Each lead bends above the shelf through a chain of
+individual links. Weighted clips retain its longer run behind the furniture.
 """
 
 from math import atan2, cos, degrees, hypot, radians, sin, sqrt
 
 from manifold3d import CrossSection, Manifold, Mesh
 import numpy as np
-from pxr import Gf, UsdGeom, UsdPhysics
+from pxr import Gf, Usd, UsdGeom, UsdPhysics
 from scipy.interpolate import CubicSpline
 from scipy.spatial.transform import Rotation
 
 from .craft import ABS, BEECH, ESTIMATES, STEEL, disk, footpads, inlay, lathe, rubber, smooth_turns, text_solid
-from .instrument_parts import Assembly
-from .model import Model, box, face, plate, shaft, union
+from .instrument_parts import Assembly, prism
+from .model import Model, _physx, box, face, plate, shaft, union
 
 FOLDER = "twin_supply"
 OUTLETS = (0., 88.)
@@ -22,11 +22,14 @@ TOP = 37.
 RADIUS = 4.2
 PITCH = 24.
 SIDES = {"Left": 1, "Right": -1}
-APPLIANCE_X = -316.
-APPLIANCE_Y = 660.
+APPLIANCE_X = -205.
+APPLIANCE_Y = 755.
+SHELF = 590.
+APPLIANCE_Z = 825. - SHELF
 NOTES = [ESTIMATES, "Original desktop accessories. The circuit is unpowered. Only the mechanical connections are modelled."]
-# Equal connector and cord parts, regardless of which device is attached.
-BENDS = [(12, 26), (36, 36), (56, 27), (40, 10), (14, 6), (-14, 0), (-40, 0), (-56, 0), (-36, 0), (-12, 0)]
+# The guide is far enough down the shelf to let the lead unfold beside
+# the plug. At full lift there is still 8 mm of slack to either outlet.
+BENDS = [(8, 14), (25, 30), (39, 28), (28, 22), (10, 12), (-10, 0), (-28, 0), (-39, 0), (-25, 0), (-8, 0)]
 
 
 def model(name):
@@ -41,6 +44,82 @@ def model(name):
     return m
 
 
+def console():
+    """A two-metre low cabinet. Its rear shelf sits well below the upper ledge."""
+    m = model("Console")
+    m.material("Oak", (.483, .267, .139), .47, 0., 665, (.54, .42))
+    m.material("Walnut", (.234, .095, .046), .54, 0., 650, (.54, .42))
+    m.material("Veneer", (.62, .398, .213), .55, 0., 630, (.50, .38))
+    m.material("Flax", (.468, .453, .367), .59, .02, 620, (.48, .36))
+    m.finish(["Oak", "Veneer", "Walnut"], tile_mm=428, pattern="wood")
+    m.finish(["Flax"], tile_mm=110, pattern="felt")
+    # The shelf, uprights and stretchers are supported on solid rubber-tipped feet.
+    for i, (x, y) in enumerate((x, y) for x in (-225, 120) for y in (-810, 0, 810)):
+        for key, z, height, radius, material in (("Pad", 3, 6, 21, "Rubber"),
+                                               ("Leg", 69, 126, 24, "Walnut")):
+            solid = disk(x, y, z, radius, height, 32)
+            m.part(f"{key}{i}", solid, material)
+            m.convex_collider(f"{key}{i}", solid, material)
+    prism(m, "Plinth", (-54, 0, 143), (438, 1818, 22), "Oak", 7, 1)
+    prism(m, "Back", (155, 0, 361), (16, 1780, 414), "Walnut")
+    for i, y in enumerate((-899, -450, 0, 450, 899)):
+        prism(m, f"Upright{i}", (-53, y, 361), (400, 18, 414), "Oak")
+    for i, y in enumerate((-675, -225, 225, 675)):
+        slab = face(-262, y, 361, 18, 445, 410, 5, 1)
+        m.part(f"Door{i}", slab, "Flax")
+        m.collider(f"Door{i}", (-262, y, 361), (18, 445, 410), "Flax")
+        prism(m, f"Pull{i}", (-278, y, 504), (14, 125, 17), "Walnut", 4, 2)
+    # Predict contact a tick ahead as the plug tips onto the recessed shelf.
+    prism(m, "PowerShelf", (-53, 0, 579), (460, 1830, 22), "Veneer", 8, 1.5, contact_offset_mm=2.5)
+    prism(m, "BackLip", (172, 0, 607), (10, 1810, 34), "Oak", 3, 1)
+    prism(m, "CableWall", (-92, 0, 695), (18, 1810, 210), "Oak", 3)
+    for i, y in enumerate((-895, -452, 452, 895)):
+        prism(m, f"Divider{i}", (-186, y, 695), (170, 18, 210), "Oak")
+    drawer = plate(-185, 0, 695, 168, 876, 198, 4) - box(-185, 0, 705, 144, 852, 198)
+    m.part("Drawer", drawer, "Flax")
+    m.collider("Drawer", (-185, 0, 695), (168, 876, 198), "Flax")
+    prism(m, "Rail", (-277, 0, 741), (16, 375, 17), "Walnut", 4, 2)
+    prism(m, "Top", (-185, 0, 812.5), (214, 1840, 25), "Oak", 11, 3)
+    # Reference plane used when scoring a set-down. Neither the upper top
+    # nor the seat of the sofa counts as the shelf.
+    m.frame("Shelf", (0, 0, SHELF))
+    m.export([*NOTES, "Freestanding veneered cabinet. Stationary doors and drawer share the body.",
+              "Nominal panel densities 620–665 kg/m³, including veneer and edge trim."], [BEECH])
+
+
+def sofa():
+    """Upholstered two-seater, rear facing the narrow console shelf."""
+    m = model("Sofa")
+    m.material("Linen", (.127, .252, .278), .94, 0., 61, (.67, .50))
+    m.material("Cushion", (.182, .351, .368), .96, 0., 43, (.67, .50))
+    m.material("Piping", (.295, .463, .453), .91, 0., 120, (.67, .50))
+    m.finish(["Linen", "Cushion", "Piping"], tile_mm=139, pattern="felt")
+    m.finish(["Maple"], tile_mm=275, pattern="wood")
+    for i, (x, y) in enumerate((x, y) for x in (98, 713) for y in (-799, 799)):
+        prism(m, f"Pad{i}", (x, y, 3), (59, 59, 6), "Rubber", 8, 1)
+        prism(m, f"Leg{i}", (x, y, 78), (60, 60, 144), "Maple", 8, 1.5)
+    prism(m, "Frame", (405, 0, 165), (730, 1720, 30), "Maple", 14)
+    prism(m, "Foundation", (405, 0, 226), (804, 1840, 92), "Linen", 44, 18)
+    # Piping is sewn onto the perimeter. Split the upholstery to avoid
+    # double counting its volume or drawing a separate floating outline.
+    def pad(name, pos, size, radius, colour):
+        x, y, z = pos
+        w, d, height = size
+        solid = plate(*pos, *size, radius, min(35, radius*.74))
+        band = box(x, y, z+height/2-27, w+4, d+4, 4)
+        m.part(name, solid-band, colour)
+        m.part(name+"Seam", solid ^ band, "Piping")
+        m.convex_collider(name, solid, colour)
+    pad("Back", (66, 0, 527), (132, 1838, 510), 41, "Linen")
+    for i, sign in enumerate((-1, 1)):
+        pad(f"Arm{i}", (469, sign*854, 447), (674, 130, 350), 48, "Linen")
+        pad(f"Seat{i}", (477, sign*394, 351), (690, 786, 158), 52, "Cushion")
+        pad(f"Bolster{i}", (228, sign*394, 665), (192, 786, 470), 62, "Cushion")
+    m.export([*NOTES, "An upholstered sofa with a hardwood frame, foam cushions and woven welts.",
+              "The stationary upholstery is modelled at its resting shape, with bulk densities "
+              "43–61 kg/m³ for the cushions and foam-wrapped panels."], [BEECH])
+
+
 def hub():
     m = model("Hub")
     m.finish(["Enamel", "Teal", "Ink"], tile_mm=57)
@@ -48,74 +127,101 @@ def hub():
     base = plate(0, 0, 11, 164, 88, 18, 12, 2)
     m.part("Base", base, "Teal")
     m.convex_collider("Base", base, "Teal")
-    deck = plate(0, 0, 28.5, 164, 88, 17, 12, 2)
+
+    # The cable rests on the bevel as it leaves the plug. Clip each
+    # outer collider to that profile, preserving both pairs of pin holes.
+    cover = plate(0, 0, 28.5, 164, 88, 17, 12, 2)
+    deck = cover
     for i, x in enumerate((-44., 44.)):
-        bore = disk(x, 0, 29, 10, 24)
-        bezel = disk(x, 0, 36.5, 21, 1)
-        ring = bezel - bore
-        deck -= bore + bezel
-        m.part(f"Ring{i}", ring, "Ink")
+        # Both inserted prongs must actually occupy holes. Decompose each
+        # annulus into convex pieces instead of spanning the bore with a hull.
+        bezel = plate(x, 0, 36.5, 38, 30, 1, 8)
+        deck -= bezel
+        for pin, dx in enumerate((-9.5, 9.5)):
+            bore = disk(x+dx, 0, 29, 3.3, 24)
+            deck -= bore
+            bezel -= bore
+            angles = np.linspace(0, 2*np.pi, 17)
+            radial = np.column_stack((np.cos(angles), np.sin(angles)))
+            inner = radial * (3.3/cos(np.pi/16))
+            outer = 9.5*radial / np.abs(radial).max(axis=1, keepdims=True)
+            for n in range(16):
+                section = CrossSection([[inner[n], outer[n], outer[n+1], inner[n+1]]])
+                wedge = section.extrude(17).translate((x+dx, 0, 20))
+                m.convex_collider(f"Recess{i}_{pin}_{n}", wedge, "Ink")
+        m.part(f"Ring{i}", bezel, "Ink")
         m.frame(f"Socket{i}", (x, 0, TOP))
-        # Maintain a true round hole for the inserted plug. The surrounding
-        # polygon is circumscribed about the nominal radius in the contact mesh.
-        angles = np.linspace(0, 2*np.pi, 17)
-        radial = np.column_stack((np.cos(angles), np.sin(angles)))
-        inner = radial * (10/cos(np.pi/16))
-        outer = 19*radial / np.abs(radial).max(axis=1, keepdims=True)
-        for n in range(16):
-            section = CrossSection([[inner[n], outer[n], outer[n+1], inner[n+1]]])
-            wedge = section.extrude(17).translate((x, 0, 20))
-            m.convex_collider(f"Recess{i}_{n}", wedge, "Ink")
         for j, sign in enumerate((-1, 1)):
-            m.collider(f"End{i}_{j}", (x, sign*31.5, 28.5), (38, 25, 17), "Enamel")
-    m.collider("Bridge", (0, 0, 28.5), (50, 88, 17), "Enamel")
+            end = box(x, sign*26.75, 28.5, 38, 34.5, 17)
+            m.convex_collider(f"End{i}_{j}", cover ^ end, "Enamel")
+    m.convex_collider("Bridge", cover ^ box(0, 0, 28.5, 50, 88, 17), "Enamel")
     for i, x in enumerate((-72.5, 72.5)):
-        m.collider(f"Side{i}", (x, 0, 28.5), (19, 78, 17), "Enamel")
-    text = text_solid("DC", 8, 1).rotate((0, 0, -90)).translate((0, 0, TOP-.5))
+        m.convex_collider(f"Side{i}", cover ^ box(x, 0, 28.5, 19, 88, 17), "Enamel")
+    for i, y in enumerate((-31, 31)):
+        head = disk(0, y, 36.5, 3.2, 1)
+        deck -= head
+        m.part(f"Fixing{i}", head-box(0, y, 37, 7, .9, 1.1), "Steel")
+    text = text_solid("AC", 8, 1).rotate((0, 0, -90)).translate((0, 0, TOP-.5))
     inlay(m, "Deck", deck, "Enamel", "Power", text, "Ink")
     smooth_turns(m, "Base", "Deck", "Ring0", "Ring1")
-    m.export([*NOTES, "Two 20 mm sockets at 88 mm pitch with 17 mm insertion depth and a closed floor."], [ABS])
+    m.export([*NOTES, "Two paired sockets on 88 mm centres. Each 6.6 mm bore has a closed floor.",
+              "The unit screws to the shelf and is supplied from below. Internal wiring is omitted."],
+             [ABS, STEEL])
 
 
 def plug():
     m = model("Plug")
     m.finish(["Ink", "Teal"], tile_mm=38)
-    barrel = lathe([(0, -15), (7.2, -15), (8.8, -13.4), (8.8, 0), (0, 0)], 32)
-    shell = lathe([(0, 0), (16, 0), (18, 2), (18, 17), (16, 20), (0, 20)])
+    for index, y in enumerate((-9.5, 9.5)):
+        pin = disk(0, y, -6.4, 2.2, 12.8) + Manifold.sphere(2.2, 64).translate((0, y, -12.8))
+        m.part(f"Prong{index}", pin, "Steel")
+        m.capsule_collider(f"Pin{index}", (0, y, -7.5), 2.2, 10.6, "Steel", axis="Z")
+        m.frame(f"Tip{index}", (0, y, -15))
+    # Match flats on the elbow and grip to their hulls when the plug rolls onto its side.
+    shell = lathe([(0, 0), (16, 0), (18, 2), (18, 17), (16, 20), (0, 20)], 16)
     neck = shaft(22, 0, 11, 6.6, 16) - shell
-    grip = lathe([(0, 20), (15, 20), (15, 50), (17, 50), (17, 54), (15, 56), (0, 56)])
-    ridges = union(disk(0, 0, z, 16, 1.7) - disk(0, 0, z, 15, 2) for z in (23, 29, 35, 41, 47))
+    neck += Manifold.sphere(RADIUS, 40).translate((30, 0, 11))
+    grip = lathe([(0, 20), (15, 20), (15, 50), (17, 50), (17, 54), (15, 56), (0, 56)], 16)
+    ridges = union(disk(0, 0, z, 16, 1.7, 16) - disk(0, 0, z, 15, 2, 16) for z in (23, 29, 35, 41, 47))
     ring = disk(0, 0, 56, 12.2, 1.) - disk(0, 0, 56, 8.8, 2.)
     inlay(m, "Grip", grip + ridges, "Ink", "Band", ring, "Teal")
     m.part("Sleeve", neck, "Rubber")
     m.part("Elbow", shell, "Ink")
-    m.part("Barrel", barrel, "Steel")
-    m.convex_collider("Pin", barrel, "Steel")
-    m.convex_collider("Elbow", disk(0, 0, 10, 18, 20, 32), "Ink")
+    m.convex_collider("Elbow", shell, "Ink")
     m.convex_collider("Neck", shaft(24, 0, 11, 6.6, 12), "Rubber")
-    m.convex_collider("Pull", disk(0, 0, 35, 16, 30, 32), "Rubber")
-    m.convex_collider("Top", disk(0, 0, 53, 17, 6, 32), "Rubber")
+    m.convex_collider("Pull", disk(0, 0, 35, 16, 30, 16), "Rubber")
+    m.convex_collider("Top", lathe([(0, 50), (17, 50), (17, 54), (15, 56), (0, 56)], 16), "Rubber")
     m.frame("Tip", (0, 0, -15))
     m.frame("GripCentre", (0, 0, 37))
-    smooth_turns(m, "Barrel", "Grip", "Sleeve", "Band", "Elbow")
+    smooth_turns(m, "Prong0", "Prong1", "Grip", "Sleeve", "Band", "Elbow")
     m.export([*NOTES, "Right-angle plug. The contact model closes the shallow grooves in the pull grip.",
-              "Steel represents the plated core inside the 17.6 mm sleeve."], [ABS, STEEL])
+              "Two 15 mm plated pins spaced 19 mm apart. Dry mechanical fit only."], [ABS, STEEL])
 
 
 def link():
     m = model("Link")
     m.finish(["Cord"], tile_mm=38)
     tube = shaft(PITCH/2, 0, 0, RADIUS, PITCH)
-    m.part("Insulation", tube+Manifold.sphere(RADIUS, 20).translate((PITCH, 0, 0)), "Cord")
-    m.convex_collider("Link", tube, "Cord")
+    # Each joint fits into the recess in the next link. The capsule keeps
+    # a round bearing surface when the lead bends against the cabinet.
+    ball = Manifold.sphere(RADIUS, 40)
+    m.part("Insulation", tube - ball + ball.translate((PITCH, 0, 0)), "Cord")
+    # A falling link can travel about 2 mm in one 4 ms physics step.
+    m.capsule_collider("Link", (PITCH/2, 0, 0), RADIUS, PITCH, "Cord", contact_offset_mm=2.5)
     smooth_turns(m, "Insulation")
-    m.export([*NOTES, "24 mm cord links approximate flexion at the supply. Rounded ends overlap at joints."], [ABS])
+    m.export([*NOTES, "24 mm cord links use spherical joints and capsule contacts along the free span.",
+              "Rotational damping of 3/s approximates bending losses in the insulated cable."], [ABS])
+    # Resolve light segments against a much heavier shelf during set-down.
+    stage = Usd.Stage.Open(str(m.path/"object.usda"))
+    _physx(stage.GetDefaultPrim(), "RigidBody", angularDamping=3., solverPositionIterationCount=96,
+           solverVelocityIterationCount=8)
+    stage.GetRootLayer().Save()
 
 
-def _polyline():
+def _polyline(yaw_offset=0.):
     points = [(30., 0., TOP+11)]
     for yaw, pitch in BENDS:
-        direction = Rotation.from_euler("ZY", [yaw, pitch], degrees=True).as_matrix()[:, 0]
+        direction = Rotation.from_euler("ZY", [yaw+yaw_offset, pitch], degrees=True).as_matrix()[:, 0]
         points.append(points[-1]+PITCH*direction)
     return np.asarray(points)
 
@@ -124,7 +230,7 @@ def anchor():
     """Locate the first clip equidistant from the two keyed sockets."""
     x, y, z = _polyline()[-1]
     mid = sum(OUTLETS)/2
-    return mid, sqrt(x*x+y*y-mid*mid), z
+    return mid, 30 + sqrt((x-30)**2+y*y-mid*mid), z
 
 
 def _insulation(path):
@@ -154,17 +260,20 @@ def run(side):
     m.finish(["Cord", "Ink"], tile_mm=47, pattern="moulded")
     start = np.array(anchor())
     sign = SIDES[side]
-    nodes = np.array([start, [44, 255, 5], [30, 333, 5], [-25, 478, 5],
-                      [-123, 596, 5], [-229, 690, 5], [-276, 743, 5],
-                      [-301, 762, 8], [-316, 755, 13], [APPLIANCE_X, APPLIANCE_Y+71, 14]])
+    # The cord lies flat along the shelf, then bends around the top edge
+    # of the cabinet, with its strain relief entering the rear of the device.
+    high = APPLIANCE_Z + 14
+    nodes = np.array([start, [44, 256, 5], [10, 334, 5], [-28, 425, 5], [-33, 555, 5],
+                      [-32, 635, 5], [-31, 685, 27], [-30, 718, 94], [-31, 735, 180],
+                      [-47, 750, high-10], [-86, 754, high], [APPLIANCE_X+71, APPLIANCE_Y, high]])
     length = np.r_[0., np.cumsum(np.linalg.norm(np.diff(nodes, axis=0), axis=1))]
-    path = CubicSpline(length, nodes, bc_type=((1, [0., 1., 0.]), (1, [0., -1., 0.])))(np.linspace(0, length[-1], 81))
+    path = CubicSpline(length, nodes, bc_type=((1, [0., 1., 0.]), (1, [-1., 0., 0.])))(np.linspace(0, length[-1], 97))
     path[:, 1] *= sign
     # Keep the insulation just tangent to the flat counter between guides.
     path[:, 2] = np.maximum(path[:, 2], RADIUS+.1)
-    jacket = _insulation(path)
+    jacket = _insulation(path) - Manifold.sphere(RADIUS+.05, 40).translate(tuple(path[0]))
     saddles = []
-    for i, index in enumerate((2, 26, 52, 69)):
+    for i, index in enumerate((2, 14, 31, 46)):
         x, y, z = path[index]
         tangent = path[index+1]-path[index-1]
         yaw = degrees(atan2(tangent[1], tangent[0]))
@@ -175,7 +284,7 @@ def run(side):
     m.part("Retainers", union(saddles), "Steel")
     m.part("Cord", jacket, "Cord")
     # Closely follow the tighter bend at the appliance end.
-    segments = np.concatenate((path[:69:3], path[69:]))
+    segments = np.concatenate((path[:45:3], path[45::2], path[-1:]))
     for i, (a, b) in enumerate(zip(segments[:-1], segments[1:], strict=True)):
         delta = b-a
         pitch = -degrees(atan2(delta[2], hypot(*delta[:2])))
@@ -208,8 +317,8 @@ def fan():
     z = 162
     # Stopped rotor, motor and two open wire guards inside a rolled rim.
     motor = shaft(30, 0, z, 29, 52)
-    stem = face(37, 0, 96, 23, 39, 150, 9, 2) - motor
     rim = shaft(-6, 0, z, 111, 64) - shaft(-6, 0, z, 107, 70)
+    stem = face(37, 0, 96, 23, 39, 150, 9, 2) - motor - rim
     blades = []
     for i in range(5):
         blade = plate(0, 0, 0, 79, 42, 5.5, 20, 1).rotate((0, 0, 14))
@@ -224,8 +333,9 @@ def fan():
         front.append(spoke.translate((0, 0, z)))
     badge = shaft(-41.75, 0, z, 22, 7.5)
     guard = union(front)-badge
-    grill = union(box(24, 0, 0, 4, 212, 4).rotate((a, 0, 0)).translate((0, 0, z))
-                  for a in range(0, 180, 30)) - motor
+    # Trim each spoke against the rolled rim, hub and pedestal.
+    grill = union(box(24, 0, 0, 4, 218, 4).rotate((a, 0, 0)).translate((0, 0, z))
+                  for a in range(0, 180, 30)) - motor - rim - stem
     for name, solid, mat in (("Stand", stem, "Teal"), ("Motor", motor, "Ink"), ("Shroud", rim, "Enamel"),
                              ("Blades", rotor, "Teal"), ("Guard", guard, "Enamel"), ("Back", grill, "Ink"),
                              ("Badge", badge, "Teal")):
@@ -245,7 +355,7 @@ def radio():
     inner = plate(0, 0, 85, 98, 212, 118, 10)
     m.part("Cabinet", outer-inner, "Maple")
     m.convex_collider("Housing", outer, "Maple")
-    speaker = shaft(-28, 50, 85, 47, 42)
+    speaker = shaft(-28, 50, 85, 47, 42) ^ inner
     m.part("Driver", speaker, "Ink")
     bezel = shaft(-56, 50, 85, 51, 4)-shaft(-56, 50, 85, 48, 5)
     m.part("Bezel", bezel, "Steel")
@@ -279,8 +389,10 @@ def _attach(stage, a, b, p, q, *, flexible=False):
     joint.CreateCollisionEnabledAttr(False)
     if flexible:
         joint.CreateAxisAttr("X")
-        joint.CreateConeAngle0LimitAttr(44.)
-        joint.CreateConeAngle1LimitAttr(44.)
+        # At a 24 mm pitch this admits a minimum bend radius of 22 mm.
+        # Tighter angular stops can jam the slack lead as the plug comes down.
+        joint.CreateConeAngle0LimitAttr(66.)
+        joint.CreateConeAngle1LimitAttr(66.)
     return joint
 
 
@@ -289,20 +401,22 @@ def _axis(deg):
 
 
 def _lead(assy, side, run_body, x):
-    points = _polyline()
     ax, ay, az = anchor()
     sign = SIDES[side]
-    # The plugs are round so either cable can leave either outlet. Match the
-    # unstrained endpoint to the same cable guide for both assignments.
-    yaw = degrees(atan2(sign*ay, ax-x)-atan2(points[-1][1], points[-1][0]))
+    # The two pins constrain the plugs to opposite orientations. Bend the
+    # free span to meet the same guide whichever of the outlets it starts in.
+    dx, dy = _polyline()[-1, :2] - (30, 0)
+    correction = degrees(atan2(sign*(x-ax), ay-30) - atan2(dy, dx))
+    points = _polyline(correction)
+    yaw = sign*90
     rotation = Rotation.from_euler("z", yaw, degrees=True)
-    parent = assy.body(side+"Plug", (x, 0, TOP+.06), source="Plug")
+    parent = assy.body(side+"Plug", (x, 0, TOP), source="Plug")
     UsdGeom.XformCommonAPI(parent).SetRotate(Gf.Vec3f(0, 0, yaw))
     joint_at = (30, 0, 11)
     for n, (angle, pitch) in enumerate(BENDS):
-        start = rotation.apply(points[n])+[x, 0, .06]
+        start = rotation.apply(points[n])+[x, 0, 0]
         body = assy.body(f"{side}Cord{n}", start, source="Link")
-        UsdGeom.XformCommonAPI(body).SetRotate(Gf.Vec3f(0, pitch, yaw+angle))
+        UsdGeom.XformCommonAPI(body).SetRotate(Gf.Vec3f(0, pitch, yaw+angle+correction))
         _attach(assy.stage, parent, body, joint_at, (0, 0, 0), flexible=True)
         parent = body
         joint_at = (PITCH, 0, 0)
@@ -312,7 +426,13 @@ def _lead(assy, side, run_body, x):
 
 def assemble():
     assy = Assembly(FOLDER, "Supply")
-    assy.body("Hub", (sum(OUTLETS)/2, 0, 0))
+    assy.body("Sofa", (210, 0, -SHELF))
+    cabinet = assy.body("Console", (0, 0, -SHELF))
+    hub = assy.body("Hub", (sum(OUTLETS)/2, 0, 0))
+    mount = UsdPhysics.FixedJoint.Define(assy.stage, "/Supply/Screws")
+    mount.CreateBody0Rel().SetTargets([cabinet.GetPath()])
+    mount.CreateBody1Rel().SetTargets([hub.GetPath()])
+    mount.CreateLocalPos0Attr(Gf.Vec3f(.044, 0, SHELF/1000))
     runs = {key: assy.body(key+"Run") for key in SIDES}
     variants = assy.root.GetVariantSets().AddVariantSet("NearLead")
     for near in SIDES:
@@ -328,18 +448,18 @@ def assemble():
         with positions.GetVariantEditContext():
             for side, sign in SIDES.items():
                 item = "Fan" if side == fan_side else "Radio"
-                position = (APPLIANCE_X, sign*APPLIANCE_Y, 0)
+                position = (APPLIANCE_X, sign*APPLIANCE_Y, APPLIANCE_Z)
                 body = assy.body(item, position)
-                UsdGeom.XformCommonAPI(body).SetRotate(Gf.Vec3f(0., 0., 90*sign))
-                inlet = (APPLIANCE_X, sign*(APPLIANCE_Y+71), 14)
-                joint = _attach(assy.stage, runs[side], body, inlet, (71, 0, 14))
-                joint.CreateLocalRot0Attr(_axis(90*sign))
-    assy.save([*NOTES, "Identical round plugs serve a fan and radio. Appliance positions and socket assignments vary independently.",
+                inlet = (APPLIANCE_X+71, sign*APPLIANCE_Y, APPLIANCE_Z+14)
+                _attach(assy.stage, runs[side], body, inlet, (71, 0, 14))
+    assy.save([*NOTES, "Identical two-pin plugs serve a fan and radio. Appliance positions and socket assignments vary independently.",
                "Each lead has ten 24 mm flexible links, a long section held by weighted cable guides, and a fixed rear gland."],
               [ABS, STEEL, BEECH])
 
 
 def build():
+    console()
+    sofa()
     hub()
     plug()
     link()

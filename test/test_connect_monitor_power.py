@@ -24,8 +24,8 @@ def pose(x=0., y=0., z=0., *, roll=0., pitch=0.):
 class LayoutTests(unittest.TestCase):
     def test_moving_the_lead_does_not_identify_the_inlet(self):
         seeds = load_task("connect_monitor_power").config.evaluation_seeds
-        self.assertCountEqual([power.layout(s) for s in seeds],
-                              product(("Socket0", "Socket1", "Socket2"), (-14, 0, 14)))
+        self.assertEqual({power.layout(s) for s in seeds},
+                         set(product(("Socket0", "Socket1", "Socket2"), (-14, 0, 14))))
 
     def test_real_depth_and_both_axes_use_the_sloping_inlet_frame(self):
         limits = load_task("connect_monitor_power").config.success
@@ -35,6 +35,69 @@ class LayoutTests(unittest.TestCase):
         for relative in (pose(-15), pose(8), pose(21), pose(15, y=2), pose(15, z=2),
                          pose(15, roll=90), pose(15, pitch=180), pose(15, pitch=12)):
             self.assertFalse(power.alignment(mouth, mouth @ relative, limits)["seated"])
+
+    @unittest.skipUnless(find_spec("pxr"), "Run with bash scripts/usd_python.sh")
+    def test_springs_keep_their_thickness_and_guides_fit_the_plug(self):
+        from pxr import Usd, UsdGeom
+
+        task = load_task("connect_monitor_power")
+        stage = Usd.Stage.CreateInMemory()
+        task.setup(stage, seed=0)
+        inlet = task.objects["Monitor"].GetChild("Inlet")
+        corners = np.array(list(product((-.5, .5), repeat=3)))
+
+        def box(name):
+            shape = inlet.GetChild("Collision").GetChild(name)
+            self.assertTrue(shape.IsA(UsdGeom.Cube))
+            cube = UsdGeom.Cube(shape)
+            transform = np.asarray(cube.GetLocalTransformation()).T
+            return (corners * cube.GetSizeAttr().Get()) @ transform[:3, :3].T + transform[:3, 3]
+
+        for i, sign in enumerate((-1, 1)):
+            # A thin cooked hull can expand beyond the sloped metal surface.
+            leaf = box(f"Leaf{i}")
+            mesh = UsdGeom.Mesh(inlet.GetChild("Visuals").GetChild(f"Leaf{i}"))
+            metal = np.asarray(mesh.GetPointsAttr().Get())
+            distance = np.linalg.norm(leaf[:, None] - metal, axis=2)
+            self.assertLess(distance.min(axis=0).max(), 1.e-7)
+            self.assertLess(distance.min(axis=1).max(), 1.e-7)
+            # The 10 mm plug must clear both broad faces by half a millimetre.
+            guide = box(f"Edge{i}") @ task._mouth[:3, :3]
+            self.assertAlmostEqual(np.min(sign*guide[:, 2])*1000 - 5., .5, places=5)
+
+    @unittest.skipUnless(find_spec("pxr"), "Run with bash scripts/usd_python.sh")
+    def test_real_pins_clear_the_barrel_and_copper_liners(self):
+        """The hollow terminals share an outer collider. Test their actual inner surfaces."""
+        from manifold3d import Manifold, Mesh
+        from pxr import Usd, UsdGeom
+
+        task = load_task("connect_monitor_power")
+        stage = Usd.Stage.CreateInMemory()
+        task.setup(stage, seed=0)
+        cache = UsdGeom.XformCache()
+
+        def solid(root, frame, path):
+            mesh = UsdGeom.Mesh.Get(stage, root + "/" + path)
+            base = cache.GetLocalToWorldTransform(stage.GetPrimAtPath(root))
+            local = np.linalg.solve(np.asarray(base).T @ frame,
+                                    np.asarray(cache.GetLocalToWorldTransform(mesh.GetPrim())).T)
+            points = np.asarray(mesh.GetPointsAttr().Get()) @ local[:3, :3].T + local[:3, 3]
+            faces = np.asarray(mesh.GetFaceVertexIndicesAttr().Get()).reshape(-1, 3)
+            part = Manifold(Mesh((1000 * points).astype("float32"), faces.astype("uint32")))
+            self.assertGreater(part.volume(), 0.)
+            return part
+
+        pins = solid("/World/Monitor", task._mouth, "Inlet/Visuals/Pins")
+        barrel = solid("/World/Lead/Plug", task._tip, "Visuals/Connector")
+        liners = solid("/World/Lead/Plug", task._tip, "Visuals/Terminals")
+        # Approach the lower lip, seat, then tip under the weight of the hanging cord.
+        for x, y, z, pitch in [(10.2, .04, -.98, .2), (14.55, -.06, -.87, .22),
+                               (14.45, .05, -.4, -2.2), (14.17, .05, .40, -5.32)]:
+            with self.subTest(depth=x, height=z, pitch=pitch):
+                tf = pose(x, y, z, pitch=pitch)
+                tf[:3, 3] *= 1000
+                self.assertGreater(pins.min_gap(barrel.transform(tf[:3]), 1.), .30)
+                self.assertGreater(pins.min_gap(liners.transform(tf[:3]), 1.), .04)
 
     @unittest.skipUnless(find_spec("pxr"), "Run with bash scripts/usd_python.sh")
     def test_inlet_is_behind_the_lower_edge_and_outside_the_initial_wrist_images(self):
@@ -62,11 +125,15 @@ class LayoutTests(unittest.TestCase):
                 stage = Usd.Stage.CreateInMemory()
                 task.setup(stage, seed=seed)
                 head, screen = lenses["cam_head"]
-                mouth = task._mouth
+                display = np.asarray(UsdGeom.Xformable(task.objects["Monitor"]).GetLocalTransformation()).T.copy()
+                display[2, 3] -= .001 * TABLE_HEIGHT
+                mouth = display @ task._mouth
                 # At reset the eye is behind the plane of the opaque underside.
                 self.assertGreater((np.linalg.solve(mouth, head))[0, 3], 0.)
                 collar = UsdGeom.Mesh.Get(stage, "/World/Monitor/Inlet/Visuals/Collar")
-                xyz = np.array(collar.GetPointsAttr().Get()) + mouth[:3, 3]
+                transform = np.asarray(collar.ComputeLocalToWorldTransform(0)).T
+                xyz = np.array(collar.GetPointsAttr().Get()) @ transform[:3, :3].T + transform[:3, 3]
+                xyz[:, 2] -= .001 * TABLE_HEIGHT
                 for name in ("cam_left_wrist", "cam_right_wrist"):
                     camera, fov = lenses[name]
                     rays = (xyz-camera[:3, 3]) @ camera[:3, :3]
@@ -101,6 +168,27 @@ class LayoutTests(unittest.TestCase):
             np.testing.assert_allclose(frames[0][0], frames[1][0], atol=1e-6)
             limit = joint.GetConeAngle0LimitAttr().Get()
             self.assertGreater(frames[0][1] @ frames[1][1], np.cos(np.deg2rad(limit)))
+
+    @unittest.skipUnless(find_spec("pxr"), "Run with bash scripts/usd_python.sh")
+    def test_cable_rolls_on_its_jacket_and_each_pivot_is_counted_once(self):
+        from pxr import Usd, UsdGeom, UsdPhysics
+
+        stage = Usd.Stage.CreateInMemory()
+        load_task("connect_monitor_power").setup(stage, seed=0)
+        radius, pitch = .0027, .024
+        jacket = UsdGeom.Capsule.Get(stage, "/World/Lead/Cord00/Collision/Cable")
+        self.assertTrue(jacket.GetPrim().HasAPI(UsdPhysics.CollisionAPI))
+        self.assertEqual(jacket.GetAxisAttr().Get(), "X")
+        self.assertAlmostEqual(jacket.GetRadiusAttr().Get(), radius)
+        self.assertAlmostEqual(jacket.GetHeightAttr().Get(), pitch)
+        centre = jacket.GetLocalTransformation().ExtractTranslation()
+        np.testing.assert_allclose(centre, [-pitch / 2, 0., 0.], atol=1e-7)
+        body = stage.GetPrimAtPath("/World/Lead/Cord00")
+        mass = UsdPhysics.MassAPI(body).GetMassAttr().Get()
+        # The hemispherical end fits into the concave end of the next link.
+        # Allow the cross-section error of the 40-sided visible cylinder.
+        cylinder = 1460 * np.pi * radius**2 * pitch
+        self.assertAlmostEqual(mass, cylinder, delta=cylinder * .005)
 
 
 class SeatingTests(unittest.TestCase):

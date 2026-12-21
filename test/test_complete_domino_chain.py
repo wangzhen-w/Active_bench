@@ -1,7 +1,7 @@
 """Domino layout balance, visibility, rigid geometry and failure conditions."""
 
-from collections import Counter, defaultdict
-from itertools import product
+from collections import Counter
+from itertools import combinations, permutations, product
 from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
@@ -14,7 +14,7 @@ import yaml
 from env.paths import ASSETS
 from env.camera.observation import record_visibility
 from tasks.registry import list_tasks, load_task
-from tasks.definitions.complete_domino_chain import PAIRS, RACKS, SLOTS, layout, placement
+from tasks.definitions.complete_domino_chain import RACKS, SLOTS, VALUES, layout, outer_ends, placement
 
 
 class DominoTests(unittest.TestCase):
@@ -23,29 +23,32 @@ class DominoTests(unittest.TestCase):
 
     def test_evaluation_layouts(self):
         self.assertIn("complete_domino_chain", list_tasks())
-        visible = defaultdict(Counter)
-        positions = Counter()
-        angles = Counter()
+        answers = Counter()
+        grips = Counter()
+        visible = Counter()
         for seed in self.task.config.evaluation_seeds:
             pair, reverse, order, yaws = layout(seed)
-            self.assertCountEqual(order, PAIRS)
+            outer = outer_ends(seed)
+            self.assertEqual(len(set(outer)), 2)
+            remaining = [n for n in VALUES if n not in outer]
+            self.assertCountEqual(order, combinations(remaining, 2))
             answer = pair[::-1] if reverse else pair
-            visible[order, tuple(yaws)][answer] += 1
-            positions[answer, order.index(pair)] += 1
-            angles[answer, yaws[order.index(pair)]] += 1
-        answers = [ends for p in PAIRS for ends in (p, p[::-1])]
-        self.assertEqual(len(visible), 4)
-        for distribution in visible.values():
-            self.assertEqual(distribution, Counter(answers))
-        self.assertEqual(positions, Counter(product(answers, range(4))))
-        self.assertEqual(angles, Counter({k: 2 for k in product(answers, (0, 180))}))
-        for i, value in product(range(2), (1, 2, 4, 5)):
-            self.assertEqual(sum(pair[i] == value for pair in answers), 2)
+            for number in answer:
+                self.assertEqual(sum(number in tile for tile in order), 3)
+            answers[answer] += 1
+            visible[outer] += 1
+            slot = order.index(pair)
+            grips[slot, reverse != bool(yaws[slot])] += 1
+        for counts in (answers, visible):
+            self.assertSetEqual(set(counts), set(permutations(VALUES, 2)))
+            self.assertGreaterEqual(min(counts.values()), 2)
+        self.assertSetEqual(set(grips), set(product(range(6), (False, True))))
+        self.assertGreaterEqual(min(grips.values()), 4)
 
     def test_requires_both_cues_and_all_assets(self):
         config = self.task.config.model_dump()
         for key in ("Board", "TileC"):
-            with self.assertRaisesRegex(ValueError, "four dominoes"):
+            with self.assertRaisesRegex(ValueError, "six dominoes"):
                 self.task.Config.model_validate(config | {"objects": {k: v for k, v in config["objects"].items() if k != key}})
         paths = config["cue"]["paths"]
         for changes in ({"require_all": False}, {"paths": paths[:1]}, {"paths": paths + paths[:1]}):
@@ -149,6 +152,7 @@ class DominoGeometryTests(unittest.TestCase):
 
         task = load_task("complete_domino_chain")
         seeds = task.config.evaluation_seeds
+        positions = []
         for seed in [*seeds, seeds[0]]:
             pair, reverse, order, yaws = layout(seed)
             stage = Usd.Stage.CreateInMemory()
@@ -157,6 +161,15 @@ class DominoGeometryTests(unittest.TestCase):
             self.assertEqual(task.ends, pair[::-1] if reverse else pair)
             self.assertEqual(order[SLOTS.index(task.slot)], pair)
             self.assertEqual(task._gap[0, 0], -1 if reverse else 1)
+            for key, value in zip(("LeftOuter", "RightOuter"), outer_ends(seed)):
+                self.assertEqual(task.objects["Board"].GetVariantSet(key).GetVariantSelection(), str(value))
+            def position(name):
+                return tuple(UsdGeom.Xformable(task.objects[name]).GetLocalTransformation().ExtractTranslation())
+            positions.append(tuple(position(name) for name in ("Board", *RACKS, *SLOTS)))
+            for name in ("Board", *RACKS):
+                limits = task.config.board_range_mm if name == "Board" else task.config.rack_range_mm
+                offset = np.subtract(position(name), task.config.objects[name].position) * 1000
+                self.assertTrue(np.all(np.abs(offset) <= np.r_[limits, 0.] + 1e-6))
             for end, path, value in zip(("Near", "Far"), task.config.cue.paths, task.ends):
                 self.assertEqual(task.objects["Board"].GetVariantSet(end).GetVariantSelection(), str(value))
                 self.assertTrue(UsdGeom.Mesh.Get(stage, path))
@@ -166,15 +179,19 @@ class DominoGeometryTests(unittest.TestCase):
                 actual = tuple(int(tile.GetVariantSet(k).GetVariantSelection()) for k in ("First", "Second"))
                 self.assertEqual(actual, numbers)
                 transform = np.asarray(UsdGeom.Xformable(tile).GetLocalTransformation()).T
-                np.testing.assert_allclose(transform[:3, 3], task.config.objects[name].position)
                 rack = task.objects["LeftRack" if transform[1, 3] > 0 else "RightRack"]
                 base = np.asarray(UsdGeom.Xformable(rack).GetLocalTransformation()).T
                 relative = np.linalg.solve(base, transform)
                 expected = Rotation.from_euler("YZ", [-65, yaw], degrees=True).as_matrix()
                 np.testing.assert_allclose(relative[:3, :3], expected, atol=1e-6)
                 # Reversing a number order leaves the same bottom edge and facing.
-                np.testing.assert_allclose(np.abs(relative[:3, 3]), [0, .034*np.sqrt(2), .05308], atol=1e-6)
+                np.testing.assert_allclose(relative[[0, 2], 3], [0, .05308], atol=1e-6)
+                nominal = (1 - SLOTS.index(name) % 3) * 74.
+                self.assertAlmostEqual(relative[1, 3] * 1000, nominal, delta=task.config.slide_mm + .001)
                 self.assertLess(transform[0, 2], 0)
+        self.assertEqual(positions[0], positions[-1])
+        for samples in zip(*positions):
+            self.assertEqual(len(set(samples)), len(seeds))
 
     def solid(self, root, part):
         import trimesh
@@ -186,6 +203,70 @@ class DominoGeometryTests(unittest.TestCase):
         body = trimesh.Trimesh(points, faces, process=False)
         self.assertTrue(body.is_volume, part)
         return body
+
+    def test_entire_drop_zone_lands_on_the_visible_baize(self):
+        from pxr import Usd, UsdGeom
+
+        task = load_task("complete_domino_chain")
+        stage = Usd.Stage.CreateInMemory()
+        task.setup(stage, seed=0)
+        board, tile = task.objects["Board"], task.objects[task.slot]
+        shapes = board.GetChild("Collision")
+        contact = UsdGeom.Cube(shapes.GetChild("Field"))
+        transform = np.asarray(contact.GetLocalTransformation()).T
+        top = self.solid(board, "Field").bounds[1, 2]
+        deck = np.asarray(UsdGeom.Mesh(shapes.GetChild("Deck")).GetPointsAttr().Get())
+        # Every allowed corner must share the same top face, sitting flush on the deck.
+        half_width = np.asarray(task.config.success.gap_mm) * .0005
+        xy = np.array(list(product((-1., 1.), repeat=2))) * half_width
+        half = contact.GetSizeAttr().Get() / 2
+        for z, side in ((top, half), (deck[:, 2].max(), -half)):
+            corners = np.column_stack((xy, np.full(4, z), np.ones(4)))
+            local = np.linalg.solve(transform, corners.T)
+            self.assertTrue((np.abs(local[:2]) <= half).all())
+            np.testing.assert_allclose(local[2], side, atol=1e-6)
+        for layer in ("Outline", "Guides"):
+            self.assertAlmostEqual(self.solid(board, layer).bounds[1, 2], top, places=7)
+        hull = UsdGeom.Mesh(tile.GetChild("Collision").GetChild("Tile"))
+        points = np.asarray(hull.GetPointsAttr().Get(), dtype=float)
+        local = np.asarray(hull.GetLocalTransformation())
+        corners = points @ local[:3, :3] + local[3, :3]
+        limit = np.array([.040, .020, .008])
+        np.testing.assert_allclose(corners.max(axis=0), limit, atol=1e-7)
+        np.testing.assert_allclose(corners.min(axis=0), -limit, atol=1e-7)
+        bottom = corners[:, 2].min()
+        self.assertAlmostEqual(bottom, self.solid(tile, "Back").bounds[0, 2], places=7)
+        self.assertAlmostEqual(task._gap[2, 3] + bottom, top, places=7)
+
+    def test_compare_view_frames_all_six_playable_faces(self):
+        from pxr import Usd
+
+        from env.camera.config import load_config
+        from test.check_reading_views import frame
+        from test.demos.kinematics import offline_chains
+        from test.demos.views import load_views
+
+        task = load_task("complete_domino_chain")
+        cfg = load_config().cameras["cam_head"]
+        half = np.asarray(cfg.resolution) / 2
+        focal = half / np.tan(np.radians(cfg.fov) / 2)
+        view = load_views("complete_domino_chain")["compare tiles"]
+        eye = offline_chains()["C"].fk(view["q"][-1])
+        corners = np.array(list(product((-40, 40), (-20, 20), (8,))))
+        for seed in task.config.evaluation_seeds:
+            stage = Usd.Stage.CreateInMemory()
+            task.setup(stage, seed=seed)
+            for name in SLOTS:
+                with self.subTest(seed=seed, tile=name):
+                    tile = frame(stage, name)
+                    face = corners @ tile[:3, :3].T + tile[:3, 3]
+                    rays = eye[:3, 3] - face
+                    incidence = rays @ tile[:3, 2] / np.linalg.norm(rays, axis=1)
+                    self.assertGreater(incidence.min(), np.cos(np.radians(35)))
+                    camera = -rays @ eye[:3, :3]
+                    self.assertTrue((camera[:, 2] < 0).all())
+                    pixels = focal * camera[:, :2] / -camera[:, 2:]
+                    self.assertTrue((np.abs(pixels) < half - 30).all())
 
     def test_bonded_tiles_keep_the_same_layers_as_the_loose_tile(self):
         from pxr import Usd, UsdShade

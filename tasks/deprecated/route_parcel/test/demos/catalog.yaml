@@ -1,0 +1,6 @@
+route_parcel:
+  seed: 6
+  note: 包裹上的 B 朝上，三个格口的标牌朝前。换个角度同时核对四个字母，再把包裹放进左格。
+  moments:
+    - ["address slots",-11,"核对格口标牌"]
+    - ["clear Parcel",-12,"放入 B 格"]

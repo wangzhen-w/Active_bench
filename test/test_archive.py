@@ -15,7 +15,8 @@ class ArchiveTests(unittest.TestCase):
     root = Path(registry.__file__).parent / "deprecated"
     retired = {"catch_marble", "fetch_spice_tin", "hang_mug", "level_platform", "mount_spool", "pack_cooler",
                "quarantine_bottle", "replace_air_filter", "replenish_socket_case", "restock_coasters",
-               "set_length_stop"}
+               "set_length_stop", "rack_clean_plate", "route_parcel", "serve_breakfast",
+               "reset_service_panel", "sweep_coffee_beans"}
 
     def test_tasks_are_self_contained_and_not_registered(self):
         active = set(registry.list_tasks())
@@ -32,7 +33,9 @@ class ArchiveTests(unittest.TestCase):
                 self.assertTrue((folder / f"tasks/definitions/{name}.py").is_file())
                 config = yaml.safe_load((folder / f"tasks/config/{name}.yaml").read_text())
                 products = {obj["asset"] for obj in config["objects"].values()}
-                self.assertTrue(products.isdisjoint(assets))
+                # The console used the same freestanding support as the active balance and gauge.
+                shared = {"monitor_riser"} if name == "reset_service_panel" else set()
+                self.assertEqual(products & assets, shared)
                 self.assertEqual(products, {p.name for p in (folder / "assets/object").iterdir() if p.is_dir()})
                 for product in products:
                     self.assertTrue((folder / "assets/object" / product / "object.usda").is_file())

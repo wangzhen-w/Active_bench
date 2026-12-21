@@ -47,6 +47,7 @@ def check(folder):
             assert episode["policy_calls"] == hold.calls == 1 and episode["metrics"]
             assert not episode["visibility"] and report["summary"]["head_visibility_rate"] is None
             assert report["environment"] == settings["environment"]
+            assert episode["seed"] == seeds[0] and episode["round"] == 0
             reports[name] = report
             progress = EpisodeLog(path, settings, resume=True)
             restored = evaluate(env, hold, seeds=seeds, progress=progress)

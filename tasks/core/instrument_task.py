@@ -10,6 +10,7 @@ from scipy.spatial.transform import Rotation
 
 from tasks.core.base_task import BaseTask, Config, Outcome, StableRelease, TaskConfig, body_pose, report_contacts
 from tasks.core.contact_sensors import Contacts
+from tasks.core.transfer_task import arrange
 
 
 class Limits(Config):
@@ -73,6 +74,11 @@ class InstrumentTask(BaseTask):
 
     links: tuple[str, ...]
     supports: dict[str, tuple[str, ...]] = {}
+
+    def place(self, dx_mm, dy_mm):
+        """Translate the whole assembly, including any free-standing riser."""
+        for name, prim in self.objects.items():
+            arrange(prim, self.config.objects[name], dx_mm=dx_mm, dy_mm=dy_mm)
 
     def setup(self, stage, *, seed):
         super().setup(stage, seed=seed)

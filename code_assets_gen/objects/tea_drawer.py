@@ -2,6 +2,8 @@
 
 from itertools import permutations
 
+from manifold3d import CrossSection
+
 from .craft import (BEECH, ESTIMATES, STEEL, annular_contacts, disk, front_print, inlay, ink,
                     lathe, smooth_turns, wrap_grain)
 from .instrument_parts import Assembly, link, prism
@@ -80,7 +82,11 @@ def drawer():
         m.convex_collider(f"Stem{i}", stem, "Brass")
     pull = plate(0, -86, 61, 76, 16, 22, 5, .9)
     m.part("Pull", pull - plate(0, -86, 61, 72, 12, 18, 3), "Brass")
-    m.convex_collider("Pull", pull, "Brass")
+    # Keep both 6 x 20.2 mm end flats intact when the handle is cooked.
+    # Two chords per quarter round, with the 0.9 mm top and bottom bevels omitted.
+    profile = CrossSection.square((66, 6), True).offset(5, circular_segments=8)
+    grip = profile.extrude(20.2).translate((0, -86, 50.9))
+    m.convex_collider("Pull", grip, "Brass")
     smooth_turns(m, "Front", "Stem0", "Stem1", "Pull")
     centres = (-88, 0, 88)
     for i, x in enumerate(centres):
@@ -109,7 +115,10 @@ def tin():
     inlay(m, "LidPanel", panel, "Lacquer", "Medallion", _sprig(82.4), "Gilt")
     band = plate(0, 0, 5.5, 58.4, 48.4, 2.5, 6.2) - shell
     m.part("Stripe", band, "Gilt")
-    m.convex_collider("Can", shell, "Lacquer")
+    # Keep the pinch surfaces round at the corners. The flat 0.3 mm sheet
+    # rests on an inscribed rectangle in both the drawer and the saucer.
+    m.convex_collider("Can", plate(0, 0, 37.65, 58, 48, 74.7, 6), "Lacquer")
+    m.collider("Foot", (0, 0, .15), (54, 44, .3), "Lacquer", contact_offset_mm=.16)
     m.convex_collider("Lid", plate(0, 0, 77.2, 59.2, 49.2, 10.4, 6.6), "Gilt")
     smooth_turns(m, "Lid", "LidPanel", "Can", "Stripe")
     m.export([ESTIMATES, "Small sealed tin with a 0.3 mm coated steel body and 0.4 mm lid.",
@@ -130,7 +139,9 @@ def saucer():
     foot = lathe([(29, 0), (33, 0), (34, 2), (28, 2)])
     m.part("Foot", foot, "Clay")
     m.convex_collider("Foot", foot, "Clay")
-    m.convex_collider("Deck", disk(0, 0, 4.5, 51, 5), "Clay")
+    # Establish the support contacts as the tin settles onto the glaze.
+    # Keep zero rest offset so the tin sits at the actual 7 mm deck height.
+    m.convex_collider("Deck", disk(0, 0, 4.5, 51, 5), "Clay", contact_offset_mm=.16)
     annular_contacts(m, "Rim", 48, 54, 7, 15, "Trim", n=24)
     smooth_turns(m, "Body", "Edge", "Foot", angle=36)
     wrap_grain(m, "Edge", 54)

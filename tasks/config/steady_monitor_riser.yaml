@@ -1,20 +1,26 @@
-instruction: Use the wedge to stop the monitor stand from rocking. Leave the monitor on the stand.
-max_steps: 1400
+instruction: Slide the wedge under the short foot so the stand stops rocking and the red ball settles inside the green ring. Keep the monitor on the stand.
+max_steps: 1800
 # Each adjustable foot, two amounts of play and two positions of the load.
-evaluation_seeds: [0, 2, 3, 4, 5, 6, 7, 11, 14, 15, 16, 18, 23, 26, 30, 37]
+evaluation_seeds: [
+  0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15,
+  16, 17, 18, 19, 21, 22, 23, 25, 26, 27, 29, 30, 31, 32, 33, 34,
+  35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 46, 47, 48, 49, 51, 55,
+  56, 57, 58, 59, 60, 62, 70, 75, 77, 81, 84, 87, 88, 110, 113, 124
+]
 objects:
-  Riser: {asset: adjustable_shelf, position: [-0.038, 0, 0.76504]}
-  Monitor: {asset: portable_display, position: [-0.002, 0, 0.87908]}
-  Wedge: {asset: furniture_wedge, position: [-0.233, 0, 0.76504]}
+  Riser: {asset: adjustable_shelf, position: [-0.069, 0, 0.76504]}
+  Monitor: {asset: portable_display, position: [-0.033, 0, 0.87908]}
+  Ball: {asset: level_ball, position: [-0.125, 0, 0.88428]}
+  Wedge: {asset: furniture_wedge, position: [-0.240, 0, 0.76504]}
 cue:
   kind: viewpoint
-  description: As the shelf rocks under light pressure, which feet lift and how far should the taper go under one of them?
+  description: Which corner needs support when rocking the shelf makes the red ball roll into the green ring?
 success:
   contact_n: 0.02
   play_mm: 0.55
-  tilt_deg: 3.6
+  tilt_deg: 0.2
+  ball_mm: 2.0
+  rest_drift_mm: 0.1
   riser_shift_mm: 14
   load_shift_mm: 23
-  linear_mm_s: 2
-  angular_rad_s: 0.024
   stable_s: 0.8

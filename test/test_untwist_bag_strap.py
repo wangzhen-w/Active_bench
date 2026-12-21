@@ -4,7 +4,7 @@ from importlib.util import find_spec
 from itertools import product
 from types import SimpleNamespace
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 import numpy as np
 from scipy.spatial.transform import Rotation
@@ -28,8 +28,35 @@ class WebbingTests(unittest.TestCase):
 
     def test_twist_direction_is_independent_of_the_side_of_the_stud(self):
         seeds = self.task.config.evaluation_seeds
-        self.assertCountEqual([strap.layout(seed) for seed in seeds],
-                              product(("Left", "Right"), ("Same", "Opposed"), ("Inside", "Outside")))
+        layouts = [(strap.layout(seed), strap.placement(seed)) for seed in seeds]
+        self.assertEqual(len(set(layouts)), len(seeds))
+        self.assertGreaterEqual(len({pose for _, pose in layouts}), 30)
+        # At each physical placement an identical tab can require either action.
+        for first, rest in product(("Left", "Right"), ("Inside", "Outside")):
+            positions = [{p for case, p in layouts if case == (first, twist, rest)}
+                         for twist in ("Same", "Opposed")]
+            self.assertEqual(positions[0], positions[1])
+            self.assertGreaterEqual(len(positions[0]), 8)
+
+    def test_second_grip_closes_normal_to_the_resting_leather(self):
+        from test.demos.driver import Pilot
+
+        self.task._grip = np.eye(4)
+        chain = SimpleNamespace(fixed=np.eye(4)[None])
+        for sign in (-1, 1):
+            with self.subTest(sign=sign):
+                tab = np.eye(4)
+                tab[:3, 3] = [240., -35., 170.]
+                tab[:3, :3] = Rotation.from_euler("xy", [179., .7], degrees=True).as_matrix()
+                pilot = SimpleNamespace(chains={"L": chain}, rotation=Pilot.rotation,
+                                        fixture=Mock(return_value=tab), move=Mock(), grip=Mock())
+                palm = Pilot.rotation("x", sign*90.) @ Pilot.rotation("y", 90.)
+                heading = self.task._pinch(pilot, palm, "again ")
+                wrist = pilot.move.call_args.kwargs["rot"]
+                self.assertAlmostEqual(np.linalg.det(wrist), 1.)
+                self.assertAlmostEqual(abs(wrist[:, 1] @ tab[:3, 2]), 1.)
+                self.assertGreater(wrist[:, 2] @ (heading @ palm)[:, 2], .999)
+                self.assertGreater(wrist[:, 1] @ (heading @ palm)[:, 1], .999)
 
     def test_equivalent_end_poses_do_not_identify_a_flat_strap(self):
         forward = np.linspace(0., 180., 11)
@@ -51,6 +78,39 @@ class WebbingTests(unittest.TestCase):
         self.assertFalse(strap.webbing(folded, self.limits)["flat"])
         kink = Rotation.from_euler("x", [0., 9., -15., 0.], degrees=True).as_matrix()
         self.assertFalse(strap.webbing(kink, self.limits)["flat"])
+
+    @unittest.skipUnless(find_spec("pxr"), "Run with bash scripts/usd_python.sh")
+    def test_strap_bears_on_the_visible_back_and_cushion_slopes(self):
+        from pxr import Usd, UsdGeom
+        from scipy.spatial import ConvexHull
+
+        def vertices(prim):
+            mesh = UsdGeom.Mesh(prim)
+            pose = np.asarray(mesh.GetLocalTransformation())
+            points = np.asarray(mesh.GetPointsAttr().Get(), dtype=float)
+            return (points @ pose[:3, :3] + pose[3, :3])*1000
+
+        def outside(hull, points):
+            planes = hull.equations
+            return (points @ planes[:, :3].T + planes[:, 3]).max(axis=1)
+
+        stage = Usd.Stage.CreateInMemory()
+        self.task.setup(stage, seed=0)
+        pack = self.task.objects["Bag"].GetChild("Pack")
+        for name in ("Back", "Wing0", "Wing1"):
+            with self.subTest(panel=name):
+                visible = vertices(pack.GetChild("Visuals").GetChild(name))
+                parts = [ConvexHull(vertices(p)) for p in pack.GetChild("Collision").GetChildren()
+                         if p.GetName().startswith(name)]
+                # Keep each piece inside the textile and preserve the full bearing
+                # profile above the rounded 0.8 mm lip on the 177 mm back panel.
+                envelope = ConvexHull(visible)
+                for piece in parts:
+                    self.assertLess(outside(envelope, piece.points).max(), .001)
+                surface = visible if name == "Back" else visible[visible[:, 2] >= 177.799]
+                gap = np.min([outside(piece, surface) for piece in parts], axis=0)
+                self.assertLess(gap.max(), .001)
+                self.assertAlmostEqual(sum(p.volume for p in parts)/envelope.volume, 1., delta=.001)
 
     @unittest.skipUnless(find_spec("pxr"), "Run with bash scripts/usd_python.sh")
     def test_physical_seams_and_the_same_end_fitting_for_opposite_twists(self):
@@ -90,7 +150,7 @@ class WebbingTests(unittest.TestCase):
                 self.assertGreaterEqual(float((corners @ local[2, :3]).min() + local[2, 3]), .177)
             expected = 360. if turn == "Left" else -360.
             self.assertAlmostEqual(metrics["net_twist_deg"], expected if pair == "Same" else 0., delta=5.)
-            initial[turn, pair, rest] = matrices[-1]
+            initial[turn, pair, rest] = np.linalg.solve(matrices[0], matrices[-1])
         for turn, pair, rest in initial:
             np.testing.assert_allclose(initial[turn, pair, rest], initial["Left", "Same", rest], atol=1e-7)
 

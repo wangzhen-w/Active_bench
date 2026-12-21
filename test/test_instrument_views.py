@@ -60,13 +60,14 @@ class InstrumentViews(unittest.TestCase):
             with self.subTest(task=name, seed=seed):
                 stage = Usd.Stage.CreateInMemory()
                 task.setup(stage, seed=seed)
+                self.seed = seed
             yield stage
 
     def test_all_frontal_stops(self):
         for name, (ray_limit, axis_limit) in LIMITS.items():
-            plan = load_views(name)
             for stage in self.stages(name):
-                points = targets(stage, name)
+                plan = load_views(name, self.seed, self.head)
+                points = targets(stage, name, self.seed)
                 self.assertEqual(len(points), 2 if name == "set_timer_dial" else 1)
                 for tag, (point, normal) in points.items():
                     camera = self.head.fk(plan[tag]["q"][-1])
@@ -77,7 +78,7 @@ class InstrumentViews(unittest.TestCase):
     def test_any_off_axis_frame_in_the_hold_is_detected(self):
         name = "balance_scale"
         tag = "poise and needle"
-        plan = load_views(name)[tag]
+        plan = load_views(name, 0, self.head)[tag]
         arrival = round(plan["t"] / .04)
         poses = np.repeat(self.head.fk(plan["q"][-1])[None], arrival + 10, axis=0)
 
@@ -90,10 +91,68 @@ class InstrumentViews(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, f"frame {arrival + 3}: target ray"):
             read()
 
+    def test_the_gram_numbers_clear_the_poise_and_gauge_housing(self):
+        from pxr import Usd
+        from scipy.spatial.transform import Rotation
+        from tasks.definitions.balance_scale import placement
+
+        task = load_task("balance_scale")
+        seeds = task.config.evaluation_seeds
+        # Check the nearest and farthest sightlines, including both mechanical
+        # limits. All number contours sit below the longest tick (7 mm).
+        for seed in (min(seeds, key=placement), max(seeds, key=placement)):
+            stage = Usd.Stage.CreateInMemory()
+            task.setup(stage, seed=seed)
+            plan = load_views("balance_scale", seed, self.head)
+            eye = self.head.fk(plan["poise and needle"]["q"][-1])[:3, 3]
+            beam = frame(stage, "Scale/Beam")
+            marks = vertices(stage, "Scale/Beam/Visuals/Graduations")
+            local = (marks - beam[:3, 3]) @ beam[:3, :3]
+            height = local @ [0., np.sin(np.radians(35)), np.cos(np.radians(35))]
+            glyphs = local[height < height.max() - 8.5]
+            self.assertGreater(len(glyphs), 100)
+            housing = visible_solid(stage, "Scale/Frame", (
+                "NearCheek", "FarCheek", "Upright0", "Journal0", "Hood", "Back", "Sill",
+            ))
+            slider = visible_solid(stage, "Scale/Poise", ("Sleeve", "Index", "Grip", "GripPads"))
+            slider.apply_transform(np.linalg.inv(frame(stage, "Scale/Poise")))
+            for angle in (-3.5, 0., 3.5):
+                rotation = beam[:3, :3] @ Rotation.from_euler("y", angle, degrees=True).as_matrix()
+                world = glyphs @ rotation.T + beam[:3, 3]
+                self.assertFalse(housing.ray.intersects_any(world, eye-world).any())
+                lens = (eye - beam[:3, 3]) @ rotation
+                for x in (31, 40, 72, 109, 120, 148):
+                    with self.subTest(seed=seed, pitch=angle, slide=x):
+                        origins = glyphs - [x, 0, -17]
+                        self.assertFalse(slider.ray.intersects_any(origins, lens-glyphs).any())
+
+    def test_the_green_band_matches_the_allowed_beam_angle(self):
+        from pxr import Usd
+        from scipy.spatial.transform import Rotation
+
+        task = load_task("balance_scale")
+        stage = Usd.Stage.CreateInMemory()
+        task.setup(stage, seed=0)
+        beam = frame(stage, "Scale/Beam")
+        band = vertices(stage, "Scale/Frame/Visuals/Neutral")
+        needle = vertices(stage, "Scale/Beam/Visuals/Needle")
+        along = needle @ beam[:3, 0]
+        tip = needle[np.isclose(along, along.max())].mean(axis=0)
+        # The pointer sweeps vertically. Compare its centre to the edges
+        # projected onto the tilted dial, including the arc of the moving tip.
+        up = np.cross(face_normal(band), beam[:3, 0])
+        width = np.ptp(band @ up)
+        self.assertGreater(width, 4.)
+        for sign in (-1, 0, 1):
+            pitch = np.radians(sign*task.config.success.level_deg)
+            swing = Rotation.from_rotvec(beam[:3, 1]*pitch)
+            point = beam[:3, 3] + swing.apply(tip-beam[:3, 3])
+            self.assertAlmostEqual((point-band.mean(axis=0)) @ up, -sign*width/2, delta=.015)
+
     def test_instruments_rest_on_open_monitor_stands(self):
         from pxr import Usd, UsdPhysics
 
-        for name in ("balance_scale", "set_dosing_volume", "reset_service_panel"):
+        for name in ("balance_scale", "set_dosing_volume"):
             device = load_task(name).config.device
             for stage in self.stages(name):
                 stand = stage.GetPrimAtPath("/World/Riser")
@@ -115,12 +174,13 @@ class InstrumentViews(unittest.TestCase):
     def test_clevis(self):
         from pxr import UsdShade
 
-        eye = self.head.fk(load_views("fit_clevis_pin")["offset bore"]["q"][-1])[:3, 3]
         for stage in self.stages("fit_clevis_pin"):
+            plan = load_views("fit_clevis_pin", self.seed, self.head)
+            eye = self.head.fk(plan["offset bore"]["q"][-1])[:3, 3]
             base = frame(stage, "Clevis/Frame")
             bore = frame(stage, "Clevis/Lug/Bore")[:3, 3]
             pin = frame(stage, "Clevis/Pin")[:3, 3]
-            np.testing.assert_allclose(frame(stage, "Clevis")[:2, 3], 0., atol=1e-6)
+            self.assertTrue(np.all(np.abs(frame(stage, "Clevis")[:2, 3]) <= (15., 36.)))
             np.testing.assert_allclose(base[:3, 0], [0, 1, 0], atol=1e-6)
             offset = (bore - pin) @ base[:3, 0]
             self.assertGreater(abs(offset), 8 + 6.5)  # No overlap of the two open discs at reset.
@@ -143,23 +203,29 @@ class InstrumentViews(unittest.TestCase):
 
     def test_usb_port_is_hidden_by_the_case_until_the_overhead_inspection(self):
         home = self.head.fk(self.head.home)
-        view = self.head.fk(load_views("insert_usb")["back panel"]["q"][-1])
         for stage in self.stages("insert_usb"):
+            view = self.head.fk(load_views("insert_usb", self.seed, self.head)["back panel"]["q"][-1])
             body = frame(stage, "MiniPC")
-            np.testing.assert_allclose(body[:3, 0], [1, 0, 0], atol=1.e-6)
-            self.assertTrue(np.all(body[:2, 3] > 0))
-            port = frame(stage, "MiniPC/Port")
-            edge = vertices(stage, "MiniPC/Port/Visuals/Shield")
-            mouth = edge[np.abs((edge - port[:3, 3]) @ port[:3, 0]) < .01]
-            self.assertGreater(len(mouth), 8)
-            symbol = vertices(stage, "MiniPC/Port/Visuals/Symbol")
-            targets = np.vstack((mouth, symbol, port[:3, 3]))
+            np.testing.assert_allclose(body[:3, :3], frame(stage, "Stand/Deck")[:3, :3], atol=1.e-6)
+            self.assertGreater(body[0, 0], .92)  # Rear faces away from the robot.
+            self.assertAlmostEqual(body[1, 0], 0., places=6)
+            centre = body[:3, 3] + 70 * body[:3, 2]
+            self.assertTrue(np.all(centre[:2] > 0))
             case = visible_solid(stage, "MiniPC", ("Chassis", "ExhaustGrille", "RearPanel", "MainBoard"))
-            self.assertTrue(case.ray.intersects_any(targets, home[:3, 3] - targets).all())
-            self.assertFalse(case.ray.intersects_any(targets, view[:3, 3] - targets).any())
+            for number in (1, 2, 3):
+                group = f"MiniPC/Port{number}"
+                port = frame(stage, group)
+                self.assertLess(sight(view, port[:3, 3], port[:3, 0])[0], 45.)
+                edge = vertices(stage, group + "/Visuals/Shield")
+                mouth = edge[np.abs((edge - port[:3, 3]) @ port[:3, 0]) < .01]
+                self.assertGreater(len(mouth), 8)
+                label = vertices(stage, group + "/Visuals/Number")
+                targets = np.vstack((mouth, label, port[:3, 3]))
+                self.assertTrue(case.ray.intersects_any(targets, home[:3, 3] - targets).all())
+                self.assertFalse(case.ray.intersects_any(targets, view[:3, 3] - targets).any())
             width, height = check_usb_bays(stage, view[None])
             self.assertGreaterEqual(width, 64)
-            self.assertGreaterEqual(height, 12)
+            self.assertGreaterEqual(height, 24)
             with self.assertRaisesRegex(ValueError, "rear of the case"):
                 check_usb_bays(stage, np.stack([view, home]))
             clipped = view.copy()
@@ -174,6 +240,10 @@ class InstrumentViews(unittest.TestCase):
             grazing[0, 3] = port[0, 3] + 5.
             with self.assertRaisesRegex(ValueError, "shallower"):
                 check_usb_bays(stage, np.stack([view, grazing]))
+            oblique = view.copy()
+            oblique[0, 3] -= 1.5
+            with self.assertRaisesRegex(ValueError, "45 degrees"):
+                check_usb_bays(stage, np.stack([view, oblique]))
 
     def test_level_timer_and_spindle_orientation(self):
         for stage in self.stages("set_timer_dial"):

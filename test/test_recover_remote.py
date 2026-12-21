@@ -25,7 +25,7 @@ class LayoutTests(unittest.TestCase):
     def test_handle_position_does_not_reveal_the_approach(self):
         seeds = load_task("recover_remote").config.evaluation_seeds
         actual = [recovery.layout(seed) for seed in seeds]
-        self.assertCountEqual(actual, product((0, 11), (-64, 0, 64), (-13, 13)))
+        self.assertEqual(set(actual), set(product((0, 11), (-64, 0, 64), (-13, 13))))
 
     def test_whole_case_must_clear_front_and_inside_of_hook(self):
         # The rotated footprint reaches farther forward than the unrotated one.

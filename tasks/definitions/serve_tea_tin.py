@@ -5,7 +5,7 @@ from itertools import permutations, product
 import numpy as np
 from pydantic import Field, PositiveFloat
 
-from env.seed import sample_choice
+from env.seed import sample_choice, sample_xy
 from tasks.core.base_task import BaseTask, Outcome, StableRelease, body_pose, local_frame, report_contacts, select_variant
 from tasks.core.contact_sensors import Contacts
 from tasks.core.transfer_task import TransferLimits, WorkstationConfig, arrange, corner_motion_mm, tilt_deg
@@ -50,7 +50,11 @@ class ServeTeaTin(BaseTask):
         super().setup(stage, seed=seed)
         order, dx = layout(seed)
         self._item = TINS[order.index("MINT")]
-        arrange(self.objects["Saucer"], self.config.objects["Saucer"], dx_mm=dx)
+        x, y = sample_xy(seed, "tea.chest", 24, 22)
+        for key in ("Chest", *TINS):
+            arrange(self.objects[key], self.config.objects[key], dx_mm=x, dy_mm=y)
+        sx, sy = sample_xy(seed, "tea.dish", 20, 20)
+        arrange(self.objects["Saucer"], self.config.objects["Saucer"], dx_mm=dx+sx, dy_mm=sy)
         self._centre = local_frame(self.objects["Saucer"], "Centre")
         drawer = self.objects["Chest"].GetChild("Drawer")
         select_variant(drawer, "Order", "_".join(order))
@@ -86,12 +90,17 @@ class ServeTeaTin(BaseTask):
         p.mark("drawer open")
         item = self._item
         rot = p.rotation("y", -25) @ p.vertical(0)
-        p.pick("R", item, (-1, 0, 44.0), rot, 69.0, 54.0, 181.0)
+        # Clear the other tins without extending the wrist to its stop at the far bay.
+        carry_z = 176.
+        p.pick("R", item, (-1, 0, 44.0), rot, 69.0, 54.0, carry_z)
         p.mark("tea lifted")
         saucer = p.fixture("Saucer", self._centre)
-        above = (*saucer[:2, 3], 181.0)
+        above = (*saucer[:2, 3], carry_z)
         p.move("R", above, rot=rot, linear=True, t=2.16, wait=0.2, tag="carry tea")
-        p.guide("R", item, saucer, (0, 0, 2.0), 1.32, "lower tea")
+        # Slow the last few millimetres and keep the tin upright until the
+        # saucer supports it.
+        p.guide("R", item, saucer, (0, 0, 6), 1.32, "lower tea")
+        p.guide("R", item, saucer, (0, 0, 0), .56, "seat tea")
         p.grip("R", 69.0, t=0.4, wait=0.24, tag="serve")
         p.move("R", above, rot=rot, t=1.0, linear=True, tag="clear tea")
         self._move_drawer(p, 0.0)

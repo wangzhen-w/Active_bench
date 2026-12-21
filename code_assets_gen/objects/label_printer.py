@@ -3,7 +3,7 @@
 from manifold3d import CrossSection, FillRule
 from pxr import Usd
 
-from .craft import (ABS, ALUMINIUM, ESTIMATES, STEEL, disk, footpads, metal, rubber,
+from .craft import (ABS, ALUMINIUM, ESTIMATES, STEEL, disk, footpads, inlay, metal, rubber,
                     slot_screws, smooth_turns, text_solid)
 from .model import Model, _physx, box, face, plate, shaft, union
 
@@ -101,14 +101,18 @@ def cover():
     _casing(m)
     _hinge(m, True)
     # The stock can leave the machine through a real opening in the front wall.
-    body = plate(0, 0, 69, 120, 212, 50, 11) - plate(0, 0, 69, 114, 206, 52, 8)
+    # The hinge stop carries the closed lid. Leave a 0.2 mm seam above
+    # the platen for bearing play, keeping the slot and cap at their original heights.
+    rim = PIVOT[2] + .2
+    wall_z, height = (94 + rim)/2, 94 - rim
+    body = plate(0, 0, wall_z, 120, 212, height, 11) - plate(0, 0, 69, 114, 206, 52, 8)
     slot = face(-58.5, 0, 51, 7., 153, 5, 2.2)
     m.part("Housing", body-slot, "Linen")
     for i, side in enumerate((-1, 1)):
-        m.collider(f"Wall{i}", (0, side*104.5, 69), (114, 3, 50), "Linen")
+        m.collider(f"Wall{i}", (0, side*104.5, wall_z), (114, 3, height), "Linen")
         m.collider(f"SlotEnd{i}", (-58.5, side*89.75, 51), (3, 26.5, 5), "Linen")
-    m.collider("Back", (58.5, 0, 69), (3, 206, 50), "Linen")
-    m.collider("Chin", (-58.5, 0, 46.25), (3, 206, 4.5), "Linen")
+    m.collider("Back", (58.5, 0, wall_z), (3, 206, height), "Linen")
+    m.collider("Chin", (-58.5, 0, (rim+48.5)/2), (3, 206, 48.5-rim), "Linen")
     m.collider("Face", (-58.5, 0, 73.75), (3, 206, 40.5), "Linen")
     cap = plate(0, 0, 95.6, 120, 212, 3.2, 11, 1.)
     m.part("Cap", cap, "Linen")
@@ -130,11 +134,16 @@ def cover():
     tab = plate(-76, 0, 70, 32, 34, 30, 4, 1)
     m.frame("Tab", (-76, 0, 70))
     m.part("LiftTab", tab, "Teal")
-    m.convex_collider("LiftTab", tab, "Teal")
+    # Opposing pads turn on these parallel flats. A cooked hull of the
+    # rounded bevels can produce ridges across the two gripping surfaces.
+    m.collider("LiftTab", (-76, 0, 70), (32, 34, 30), "Teal")
     grip = union(plate(-86+i*5, 0, 85.38, 1.8, 22, .76, .8) for i in range(5))
     m.part("Grip", grip, "Graphite")
     smooth_turns(m, "Housing", "Cap", "LiftTab", "Knuckle0", "Knuckle1")
-    _assembly_part(m, ["Printing is paused for maintenance. Power and electronics are not simulated."])
+    _assembly_part(m, [
+        "Printing is paused for maintenance. Power and electronics are not simulated.",
+        "The hinge stop sets a nominal 0.2 mm clearance between the cover rim and the platen.",
+    ])
 
 
 def _profile(points, width):
@@ -180,7 +189,8 @@ def paper():
     # Tapered torn margin. Use a distinct low collider so the upper folds can ride over the roller.
     tail = plate(17.5, 0, 1.5, 51, 31, 3, 2.6, .18)
     m.part("Tail", tail, "Liner", group="Backing")
-    m.convex_collider("Tail", tail, "Liner", group="Backing")
+    # Keep the thin lower face coplanar with the platen during the draw.
+    m.collider("Tail", (17.5, 0, 1.5), (51, 31, 3), "Liner", group="Backing")
     m.frame("End", (43, 0, 1.5))
     strokes = union(box(i, 0, 44.035, width, 29, .07) for i, width in
                     ((-6, .7), (-4, 1.6), (-2, .6), (0, 1), (2, .6), (4, 1.6), (6, .7)))
@@ -200,15 +210,19 @@ def tray():
     m.finish(["Blue"], tile_mm=35)
     floor = plate(0, 0, 2, 144, 126, 4, 9., .6)
     walls = plate(0, 0, 14, 144, 126, 20, 9, .5) - plate(0, 0, 14, 138, 120, 22, 6)
-    m.part("Tray", floor+walls, "Blue")
-    m.collider("Floor", (0, 0, 2), (144, 126, 4), "Blue")
+    # Split the same solid so the 0.06 mm lettering is flush with the
+    # support plane, even where the yellow paper lies across the word.
+    stencil = text_solid("SCRAPS", 9, .12).rotate((0, 0, -90)).translate((-44, 0, 3.94))
+    inlay(m, "Tray", floor+walls, "Blue", "Scraps", stencil, "White")
+    # The far edge can descend 0.20 mm in one 4 ms step as the liner
+    # rocks flat. Predict contact across that step. The resting gap is zero.
+    m.collider("Floor", (0, 0, 2), (144, 126, 4), "Blue", contact_offset_mm=.24)
     for i, s in enumerate((-1, 1)):
         m.collider(f"Front{i}", (s*70.5, 0, 14), (3, 120, 20), "Blue")
         m.collider(f"Side{i}", (0, s*61.5, 14), (144, 3, 20), "Blue")
     m.frame("Floor", (0, 0, 4))
-    m.part("Scraps", text_solid("SCRAPS", 9, .06).rotate((0, 0, -90)).translate((-44, 0, 4)), "White")
     smooth_turns(m, "Tray")
-    m.export([ESTIMATES, "Moulded ABS scrap tray. 138 x 120 mm usable pocket. Fine printing omitted from contact."],
+    m.export([ESTIMATES, "Moulded ABS scrap tray. 138 x 120 mm usable pocket. The flush white inlay shares the ABS floor contact."],
              [ABS])
 
 

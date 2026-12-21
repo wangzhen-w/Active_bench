@@ -3,7 +3,7 @@
 import numpy as np
 from pydantic import Field, PositiveFloat
 
-from env.seed import sample_choice
+from env.seed import sample_choice, sample_xy
 from tasks.core.base_task import BaseTask, Config, Outcome, StableRelease, body_pose, local_frame, report_contacts
 from tasks.core.contact_sensors import Contacts
 from tasks.core.transfer_task import WorkstationConfig, arrange, corner_motion_mm, tilt_deg
@@ -61,8 +61,14 @@ class RecoverRemote(BaseTask):
         super().setup(stage, seed=seed)
         dx, dy, handle = layout(seed)
         specs = self.config.objects
-        arrange(self.objects["Remote"], specs["Remote"], dx_mm=dx, dy_mm=dy)
-        arrange(self.objects["Hook"], specs["Hook"], dy_mm=handle)
+        x, y = sample_xy(seed, "remote.stereo", 20, 28)
+        rx, ry = sample_xy(seed, "remote.case", 4, 9)
+        # The toe projects 316 mm forward. Even in the nearest layout it
+        # must clear the stereo's front edge as the wrist lifts and returns.
+        hx, hy = sample_xy(seed, "remote.hook", 14, 12)
+        arrange(self.objects["Stereo"], specs["Stereo"], dx_mm=x, dy_mm=y)
+        arrange(self.objects["Remote"], specs["Remote"], dx_mm=x+dx+rx, dy_mm=y+dy+ry)
+        arrange(self.objects["Hook"], specs["Hook"], dx_mm=hx, dy_mm=handle+hy)
         self._front = local_frame(self.objects["Stereo"], "FrontEdge")
         self._face = local_frame(self.objects["Hook"], "PullFace")
         report_contacts(self.objects["Hook"])
@@ -107,16 +113,22 @@ class RecoverRemote(BaseTask):
         beside = y - 88.
         behind = x + 47. + 14. - toe[0]
         aligned = y - toe[1]
-        guide((-298., beside, 3.), 1.76, "line up beside case")
+        shift = p.pose("Stereo")[0, 3] - 1000*self.config.objects["Stereo"].position[0]
+        guide((-298. + shift, beside, 3.), 1.76, "line up beside case")
         guide((behind, beside, 2.5), 1.84, "pass far end")
         guide((behind, aligned, 2.5), .92, "hook behind remote")
         p.look("watch recovery")
+        # Brake before closing the last 3.5 mm so the hook takes up
+        # the load without knocking the remote forward.
+        guide((x + 50.5 - toe[0], aligned, 2.5), .48, "approach the case")
+        guide((x + 47. - toe[0], aligned, 2.5), .52, "meet the case")
         # Bring the pull face 53 mm past the front edge, then back off 12 mm before lifting.
-        guide((-328., aligned, 2.5), 2.88, "pull clear")
-        guide((-316., aligned, 2.5), .44, "unhook")
-        guide((-316., aligned, 41.), .76, "clear remote")
+        guide((-328. + shift, aligned, 2.5), 2.88, "pull clear")
+        guide((-316. + shift, aligned, 2.5), .44, "unhook")
+        guide((-316. + shift, aligned, 41.), .76, "clear remote")
         guide((*tool[:2, 3], 41.), 1.64, "return tool")
-        guide((*tool[:2, 3], .9), .80, "set down")
+        guide((*tool[:2, 3], 4.), .80, "lower hook")
+        guide((*tool[:2, 3], .08), .48, "set down")
         p.grip("R", 46, wait=.2, tag="release hook")
         p.move("R", high, linear=True, t=.88, tag="withdraw")
         p.home("R", t=2.48)

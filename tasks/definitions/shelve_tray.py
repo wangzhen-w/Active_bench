@@ -3,7 +3,7 @@
 import numpy as np
 from pydantic import Field
 
-from env.seed import sample_choice
+from env.seed import sample_choice, sample_xy
 from tasks.core.base_task import local_frame, select_variant
 from tasks.core.transfer_task import TransferLimits, TransferTask, WorkstationConfig, arrange, tilt_deg
 
@@ -34,7 +34,10 @@ class ShelveTray(TransferTask):
         rack = self.objects[self.station]
         select_variant(rack, "Vacancy", self.level)
         self._bay = local_frame(rack, "Bay" + str(self.level))
-        arrange(self.objects[self.item], self.config.objects[self.item], dy_mm=self.offset_mm)
+        x, y = sample_xy(seed, "rack.cabinet", 31, 38)
+        arrange(rack, self.config.objects[self.station], dx_mm=x, dy_mm=y)
+        tx, ty = sample_xy(seed, "rack.pickup", 35, 10)
+        arrange(self.objects[self.item], self.config.objects[self.item], dx_mm=tx, dy_mm=self.offset_mm+ty)
 
     def _reset(self, simulation):
         super()._reset(simulation)
@@ -55,7 +58,8 @@ class ShelveTray(TransferTask):
         p.guide(side, item, bay, (114, 0, 11), 1.12, "align Tray")
         p.guide(side, item, bay, (65, 0, 11), 0.84, "enter shelf")
         p.guide(side, item, bay, (0, 0, 9), 1.12, "insert Tray")
-        p.guide(side, item, bay, (0, 0, 2), 0.56, "seat Tray")
+        # Ease the full tray onto the shelf before opening the jaws.
+        p.guide(side, item, bay, (0, 0, 0), 0.72, "seat Tray")
         p.grip(side, 42.0, t=0.4, wait=0.24, tag="release Tray")
         # Withdraw along the cabinet opening, clear of both uprights.
         axes = bay[:3, :3]

@@ -24,7 +24,8 @@ class LayoutTests(unittest.TestCase):
     def test_balanced_placements(self):
         task = load_task(TASK)
         actual = Counter(layout(seed) for seed in task.config.evaluation_seeds)
-        self.assertEqual(actual, Counter(product(BAYS, (-194, 194), (-90, 90))))
+        self.assertEqual(set(actual), set(product(BAYS, (-194, 194), (-90, 90))))
+        self.assertLessEqual(max(actual.values()) - min(actual.values()), 1)
         self.assertEqual(task.config.cue.kind, "glare")
         self.assertFalse(task.config.cue.paths)
 
@@ -84,8 +85,8 @@ class BatteryTests(unittest.TestCase):
 
         bench = Bench()
         stage, charger = bench.stage, bench.task.objects["Charger"]
-        point = bench.start["Charger"] @ local_frame(charger, "Readout")
-        np.testing.assert_allclose(point[:3, 3]*1000, (-120, 0, 840.04), atol=.0001)
+        point = local_frame(charger, "Readout")
+        np.testing.assert_allclose(point[:3, 3]*1000, (43, 0, 75), atol=.0001)
         surfaces = {"ChargePrint", "ChargeSurface"}
         fixed = None
         for bay in BAYS:
@@ -127,8 +128,12 @@ class BatteryTests(unittest.TestCase):
                 self.assertEqual(task.instruction, task.config.instruction)
                 self.assertEqual(charger.GetVariantSet("Charge").GetVariantSelection(), bay)
                 self.assertEqual(task.item, "Pack"+bay)
-                np.testing.assert_allclose(bench.start["Case"], pose(x=-188, y=y, z=765.04, yaw=angle),
-                                           atol=1e-7)
+                case = bench.start["Case"]
+                nominal = pose(x=-188, y=y, z=765.04, yaw=angle)
+                np.testing.assert_allclose(case[:3, :3], nominal[:3, :3], atol=1e-7)
+                shift = abs(case[:3, 3] - nominal[:3, 3]) * 1000
+                self.assertTrue(np.all(shift <= (17., 13., 1e-5)))
+                self.assertGreater(abs(case[1, 3] - bench.start["Charger"][1, 3])*1000, 107+48)
                 for label in BAYS:
                     seat = bench.start["Charger"] @ local_frame(charger, label+"Seat")
                     np.testing.assert_allclose(bench.start["Pack"+label], seat @ pose(z=.04), atol=1e-7)

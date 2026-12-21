@@ -1,0 +1,6 @@
+serve_breakfast:
+  seed: 0
+  note: 抬头看订单，向左挑覆盆子酸奶，向右拿橙汁。每次都跟着食物转回桌前，放进对应的白圈。
+  moments:
+    - ["breakfast ticket",-12,"抬头读订单上的两种口味"]
+    - ["grasp Orange",-1,"右侧取餐台上的橙汁"]

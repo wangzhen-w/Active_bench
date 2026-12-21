@@ -1,15 +1,16 @@
-"""Insert a USB-A flash drive into one of three rear bays."""
+"""Read the rear-panel numbers and insert the drive in the requested USB-A socket."""
 
 from dataclasses import dataclass
+from itertools import permutations
 from math import degrees
 
 import numpy as np
-from pydantic import Field, PositiveFloat, field_validator
+from pydantic import PositiveFloat, field_validator
 from scipy.spatial.transform import Rotation
 
-from env.seed import sample_choice
+from env.seed import sample_choice, sample_xy
 from tasks.core.base_task import BaseTask, Config, Outcome, StableRelease, TaskConfig
-from tasks.core.base_task import body_pose, local_frame, report_contacts
+from tasks.core.base_task import body_pose, local_frame, report_contacts, select_variant
 from tasks.core.contact_sensors import Contacts
 
 
@@ -33,14 +34,15 @@ class Success(Config):
 
 
 class USBConfig(TaskConfig):
-    drive_y_offsets_mm: list[float] = Field(min_length=1)
+    case_range_mm: tuple[PositiveFloat, PositiveFloat]
+    drive_range_mm: tuple[PositiveFloat, PositiveFloat]
     success: Success
 
     @field_validator("objects")
     @classmethod
     def required_objects(cls, objects):
-        if not {"MiniPC", "USBDrive"} <= objects.keys():
-            raise ValueError("Expected MiniPC and USBDrive")
+        if not {"MiniPC", "Stand", "USBDrive"} <= objects.keys():
+            raise ValueError("Expected MiniPC, Stand and USBDrive")
         return objects
 
 
@@ -65,24 +67,51 @@ class Insertion:
                 and self.rotation_deg <= limits.rotation_deg)
 
 
+def requested_port(seed):
+    return sample_choice(seed, "requested_port", (1, 2, 3))
+
+
+def rear_labels(seed):
+    """The three numbers in physical order along the rear panel."""
+    return sample_choice(seed, "rear_wiring", permutations("123"))
+
+
 class InsertUsb(BaseTask):
     Config = USBConfig
+
+    def instruction_for(self, seed):
+        return self.config.instruction.format(port=requested_port(seed))
+
+    def camera_offsets(self, seed):
+        dx, dy = sample_xy(seed, "case", *self.config.case_range_mm)
+        # Read all three labels first. Only the later close-up follows the
+        # selected physical bay. Adjacent sockets are 26 mm apart along Y.
+        bay = rear_labels(seed).index(str(requested_port(seed)))
+        return {
+            "back panel": (dx, dy, 0.),
+            "follow connector": (dx, dy + 26. * (bay - 1), 0.),
+        }
 
     def setup(self, stage, *, seed):
         from pxr import Gf, UsdGeom
 
         super().setup(stage, seed=seed)
-        case, drive = self.objects["MiniPC"], self.objects["USBDrive"]
-        self.drive_offset_mm = sample_choice(seed, "drive_y", self.config.drive_y_offsets_mm)
-        x, y, z = self.config.objects["USBDrive"].position
-        UsdGeom.XformCommonAPI(drive).SetTranslate(Gf.Vec3d(x, y + .001 * self.drive_offset_mm, z))
+        case, stand, drive = self.objects["MiniPC"], self.objects["Stand"], self.objects["USBDrive"]
+        self.case_offset = sample_xy(seed, "case", *self.config.case_range_mm)
+        self.drive_offset = sample_xy(seed, "drive", *self.config.drive_range_mm)
+        # A separate stand supports the computer by friction alone. Match the
+        # rear-panel slope to the rails, then let the four rubber feet settle.
+        pitch = stand.GetChild("Deck").GetAttribute("xformOp:rotateY").Get()
+        UsdGeom.XformCommonAPI(case).SetRotate(Gf.Vec3f(0, pitch, 0))
+        for prim, (dx, dy) in ((case, self.case_offset), (stand, self.case_offset), (drive, self.drive_offset)):
+            x, y, z = self.config.objects[prim.GetName()].position
+            UsdGeom.XformCommonAPI(prim).SetTranslate(Gf.Vec3d(x + .001*dx, y + .001*dy, z))
 
-        ports = case.GetVariantSet("port")
-        if len(ports.GetVariantNames()) != 3:
-            raise ValueError(f"{case.GetPath()} requires three rear port variants")
-        self.layout = sample_choice(seed, "rear_port", ports.GetVariantNames())
-        ports.SetVariantSelection(self.layout)
-        self._mouth = local_frame(case, "Port")
+        # Wiring order and requested socket are independent. All three sockets mate.
+        self.port = requested_port(seed)
+        self.layout = "ports_" + "".join(rear_labels(seed))
+        select_variant(case, "wiring", self.layout)
+        self._mouth = local_frame(case, f"Port{self.port}")
         self._tip = local_frame(drive, "Tip")
         report_contacts(drive)
 
@@ -101,30 +130,50 @@ class InsertUsb(BaseTask):
         p.look("back panel")
         p.look("drive and chassis")
         x, y, _ = p.pose("USBDrive")[:3, 3]
-        # Grasp the tail, leaving space between the wrist and the flat back panel.
-        x += 16.4
-        rot = p.rotation("y", -31.3) @ p.vertical(0)
+        # Pinch the rubber strips. The oblique wrist clears the table and case.
+        x += 10.
+        rot = p.rotation("y", -20.) @ p.vertical(0)
         p.move("L", (x, y, 69), rot=rot, gap=31.68, t=2.72, tag="over drive")
         p.move("L", (x, y, 17.25), rot=rot, t=0.88, wait=0.16, linear=True, tag="descend")
-        p.grip("L", 14.96, t=0.36, wait=0.16, tag="grasp")
+        p.grip("L", 16.9, t=0.36, wait=0.16, tag="grasp")
         p.move("L", (x, y, 59), rot=rot, t=0.84, wait=0.2, linear=True, tag="lift")
-        p.move("L", (x, y, 115), rot=rot, t=1.0, wait=0.24, linear=True, tag="high")
+        p.move("L", (x, y, 134), rot=rot, t=1.0, wait=0.24, linear=True, tag="high")
         p.look("follow connector")
-        # Align the actual tip frame, allowing for settling inside the fingers.
+        # Approach from the side. All subsequent moves use the inclined socket frame.
         target = p.fixture("MiniPC", self._mouth)
-        target[:3, 3] -= target[:3, :3] @ (1000 * self._tip[:3, 3])
-        p.move("L", (target[0, 3] + 21.4, 294, 115), rot=rot, t=2., tag="round chassis")
-        p.guide("L", "USBDrive", target, (4.0, 0., 0.), 2., "carry")
-        p.guide("L", "USBDrive", target, (0.4, 0., 0.), 0.8, "align")
-        p.guide("L", "USBDrive", target, (-5.35, 0., 0.), 1.16, "engage")
-        # As the connector enters the guide, straighten the wrist a few
-        # degrees to clear the top edge. Unload the grip before withdrawing.
-        end = p.rotation("y", -27.5) @ p.vertical(0)
-        p.move("L", target[:3, 3] + [4.45, 0.0, 12.8], rot=end, t=1.28, wait=.20, linear=True, tag="seat")
-        p.grip("L", 18.8, t=0.44, wait=0.16, tag="ease grip")
-        p.grip("L", 31.68, t=0.52, wait=0.48, tag="release")
-        p.move("L", target[:3, 3] + [7.45, 0., 32.], rot=rot, t=0.88, wait=0.2, linear=True, tag="clear")
-        p.move("L", target[:3, 3] + [6.4, 100., 43.], rot=rot, t=1.44, tag="withdraw")
+        basis = target[:3, :3]
+        target[:3, 3] -= basis @ (1000 * self._tip[:3, 3])
+        around = target[:3, 3] + basis @ [15., 0., 12.65]
+        around[1] = p.pose("MiniPC")[1, 3] + 92.
+        p.move("L", around, rot=basis @ rot, t=2.76, tag="round chassis")
+        p.guide("L", "USBDrive", target, (4., 0., 0.), 2., "carry")
+        p.guide("L", "USBDrive", target, (.4, 0., -.065), .8, "align")
+        p.guide("L", "USBDrive", target, (-5.35, 0., -.11), 2.12, "engage")
+        p.guide("L", "USBDrive", target, (-10.7, 0., -.07), 2., "seat")
+        self._finish_press(p)
+
+        p.grip("L", 20.6, t=.44, wait=.16, tag="ease grip")
+        p.grip("L", 31.68, t=.52, wait=.48, tag="release")
+        p.move("L", target[:3, 3] + basis @ [7.45, 0., 32.],
+               rot=basis @ rot, t=.88, wait=.2, linear=True, tag="clear")
+        p.move("L", target[:3, 3] + basis @ [6.4, 100., 43.], rot=basis @ rot, t=1.44, tag="withdraw")
+
+    def _finish_press(self, p):
+        # The spring leaves resist the final millimetre. Advance in small
+        # increments along the socket axis, allowing the arm to unload before
+        # measuring the remaining stroke. Stop early if the plug is off axis.
+        travel = 0.
+        for _ in range(4):
+            mouth = p.fixture("MiniPC", self._mouth)
+            offset = mouth[:3, 3] - p.fixture("USBDrive", self._tip)[:3, 3]
+            depth, lateral, vertical = offset @ mouth[:3, :3]
+            if depth >= 9.96 or depth < 8.75 or abs(lateral) > .29 or abs(vertical) > .30:
+                break
+            step = min(.36, .72 * (10.20 - depth), 1.32 - travel)
+            command = p.chains["L"].fk(p.current("L")[:6])
+            push = command[:3, 3] - mouth[:3, 0] * step
+            p.move("L", push, rot=command[:3, :3], t=.36, wait=.12, linear=True, tag="finish press")
+            travel += step
 
     def _evaluate(self):
         limits = self.config.success
@@ -137,7 +186,9 @@ class InsertUsb(BaseTask):
 
         elapsed = self._release.update(placed=self._lifted and contact.released and seated,
                                        contact=bool(np.linalg.norm(contact.support[0]) > limits.contact_n))
-        metrics = dict(layout=self.layout, drive_y_offset_mm=self.drive_offset_mm,
+        metrics = dict(layout=self.layout, port=self.port,
+                       case_x_offset_mm=self.case_offset[0], case_y_offset_mm=self.case_offset[1],
+                       drive_x_offset_mm=self.drive_offset[0], drive_y_offset_mm=self.drive_offset[1],
                        lifted=self._lifted, seated=seated, released=contact.released, supported=self._release.supported,
                        stable_seconds=elapsed, **vars(pose))
         return Outcome(elapsed >= limits.stable_s, metrics)

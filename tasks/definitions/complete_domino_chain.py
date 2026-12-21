@@ -1,21 +1,22 @@
 """Match two concealed numbers with one oriented, released domino."""
 
-from itertools import permutations, product
+from itertools import combinations, permutations, product
 
 import numpy as np
 from pydantic import PositiveFloat, field_validator
 from scipy.spatial.transform import Rotation
 
-from env.seed import sample_choice
+from env.seed import sample_choice, sample_uniform, sample_xy
 from tasks.core.base_task import BaseTask, Config, Cue, Outcome, StableRelease, TaskConfig
 from tasks.core.base_task import body_pose, local_frame, report_contacts, select_variant
 from tasks.core.contact_sensors import Contacts
 from tasks.core.transfer_task import corner_motion_mm
 
 RACKS = ("LeftRack", "RightRack")
-SLOTS = ("TileA", "TileB", "TileC", "TileD")
-PAIRS = tuple(product((1, 4), (2, 5)))
-ORDERS = tuple(permutations(PAIRS))
+SLOTS = ("TileA", "TileB", "TileC", "TileD", "TileE", "TileF")
+VALUES = tuple(range(1, 7))
+OUTER_ENDS = tuple(permutations(VALUES, 2))
+ORDERS = tuple(permutations(range(6)))
 TILE_MM = np.array([80., 40., 16.])
 
 
@@ -41,13 +42,16 @@ class Success(Config):
 
 
 class DominoConfig(TaskConfig):
+    board_range_mm: tuple[PositiveFloat, PositiveFloat]
+    rack_range_mm: tuple[PositiveFloat, PositiveFloat]
+    slide_mm: PositiveFloat
     success: Success
 
     @field_validator("objects")
     @classmethod
     def required_objects(cls, objects):
         if set(objects) != {"Board", *RACKS, *SLOTS}:
-            raise ValueError("Expected a board, two racks and four dominoes named TileA through TileD")
+            raise ValueError("Expected a board, two racks and six dominoes named TileA through TileF")
         return objects
 
     @field_validator("cue")
@@ -58,10 +62,18 @@ class DominoConfig(TaskConfig):
         return cue
 
 
+def outer_ends(seed):
+    return sample_choice(seed, "domino.outer", OUTER_ENDS)
+
+
 def layout(seed):
-    pair = sample_choice(seed, "domino.pair", PAIRS)
+    # Two numbers complete the fixed tiles. The remaining four make six
+    # different candidates, so either hidden end alone leaves three choices.
+    outer = outer_ends(seed)
+    pairs = tuple(combinations((n for n in VALUES if n not in outer), 2))
+    pair = sample_choice(seed, "domino.pair", pairs)
     reverse = sample_choice(seed, "domino.reverse", (False, True))
-    order = sample_choice(seed, "domino.order", ORDERS)
+    order = tuple(pairs[i] for i in sample_choice(seed, "domino.order", ORDERS))
     yaws = [sample_choice(seed, f"domino.yaw.{i}", (0, 180)) for i in range(len(SLOTS))]
     return pair, reverse, order, yaws
 
@@ -92,9 +104,25 @@ class CompleteDominoChain(BaseTask):
         board = self.objects["Board"]
         select_variant(board, "Near", self.ends[0])
         select_variant(board, "Far", self.ends[1])
+        for key, value in zip(("LeftOuter", "RightOuter"), outer_ends(seed)):
+            select_variant(board, key, value)
+
+        def shift(name, dx, dy):
+            x, y, z = self.config.objects[name].position
+            UsdGeom.XformCommonAPI(self.objects[name]).SetTranslate(Gf.Vec3d(x + dx*.001, y + dy*.001, z))
+
+        shift("Board", *sample_xy(seed, "domino.board", *self.config.board_range_mm))
         self._gap = local_frame(board, "Gap")
         if reverse:
             self._gap = self._gap @ np.diag([-1., -1., 1., 1.])
+        for rack, slots in zip(RACKS, (SLOTS[:3], SLOTS[3:])):
+            dx, dy = sample_xy(seed, "domino." + rack, *self.config.rack_range_mm)
+            shift(rack, dx, dy)
+            angle = np.radians(self.config.objects[rack].yaw)
+            for slot in slots:
+                # Move each piece along the wooden rail, preserving its seat.
+                slide = sample_uniform(seed, "domino." + slot, -self.config.slide_mm, self.config.slide_mm)
+                shift(slot, dx - np.sin(angle)*slide, dy + np.cos(angle)*slide)
         for slot, numbers, yaw in zip(SLOTS, order, yaws):
             tile = self.objects[slot]
             select_variant(tile, "First", numbers[0])
@@ -131,15 +159,19 @@ class CompleteDominoChain(BaseTask):
         # long edge so the wrist can end in the same pose for either order.
         grip = tile[:3, :3] @ gap[:3, :3].T @ p.vertical(0)
         centre = tile[:3, 3] - 10.25 * grip[:, 2]
-        p.move(side, centre - 38 * grip[:, 2], rot=grip, gap=54, t=2.52, tag="select tile")
+        p.move(side, centre - 21 * grip[:, 2], rot=grip, gap=54, t=2.52, tag="select tile")
         p.move(side, centre, rot=grip, t=.96, wait=.20, linear=True, tag="align")
         p.grip(side, 35.64, t=.48, wait=.20, tag="grasp")
         p.move(side, (*centre[:2], 180), rot=grip, t=1.48, wait=.20, linear=True, tag="lift")
         p.move(side, (-128, 120 if side == "L" else -120, 140), t=2.4, tag="turn face up")
         above = (*gap[:2, 3], 82)
         p.move(side, above, t=1.48, linear=True, tag="over board")
-        p.guide(side, self.slot, gap, (0, 0, 1), 1.28, "lower tile")
-        p.grip(side, 54, t=.48, tag="release")
+        # Bring both edges into contact range before easing the pinch. With
+        # a larger gap, one pad can drag the tile as the other loses contact.
+        p.guide(side, self.slot, gap, (0, 0, 3.5), 1.28, "above seat")
+        p.guide(side, self.slot, gap, (0, 0, .085), .68, "lower tile")
+        p.grip(side, 40.12, t=.40, wait=.16, tag="ease grip")
+        p.grip(side, 47, t=.32, wait=.16, tag="release")
         p.move(side, above, t=1.0, linear=True, tag="clear")
         p.home(side, t=2.56)
 
@@ -147,7 +179,7 @@ class CompleteDominoChain(BaseTask):
         limits = self.config.success
         board, tile = body_pose(self._board), body_pose(self._tile)
         board_mm = corner_motion_mm(board, self._board_start, (118, 272, 60))
-        rack_mm = max(corner_motion_mm(body_pose(r), start, (70, 176, 65)) for r, start in self._racks)
+        rack_mm = max(corner_motion_mm(body_pose(r), start, (70, 236, 65)) for r, start in self._racks)
         other_mm = max(float(np.linalg.norm((body_pose(b) - start) @ TILE_CORNERS, axis=0).max())
                        for b, start in self._others)
         if board_mm > limits.board_motion_mm:

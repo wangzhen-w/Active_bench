@@ -25,8 +25,8 @@ def support_tests(ctx):
             select_variant(root, *variant)
         models[name] = (asset, variant[1] if variant else "default")
 
-    # The index points along +Y toward the left tear tab. Test die pressure on the raised lid.
-    sample("Carton", "shipping_carton", -320, 274, variant=("Opening", "left"))
+    # The index points along +Y toward OPEN on the left wall. Test pressure on the lid.
+    sample("Carton", "shipping_carton", -320, 274, variant=("MarkedFace", "left"))
     sample("Stamp", "arrow_stamp", -320, 274, 61., 0., ("Angle", 90))
     mass = UsdGeom.Cube.Define(stage, "/World/Load")
     mass.CreateSizeAttr(.022)
@@ -38,12 +38,6 @@ def support_tests(ctx):
     sample("Pad", "ink_pad", -127, 281)
     sample("Idle", "arrow_stamp", -127, 281, 11, variant=("Angle", 0))
     cases["Idle"] = ("Pad", (0, 0, 10))
-
-    sample("Sorter", "parcel_sorter", -20, 0, variant=("Order", "BCA"))
-    for i, key in enumerate("BCA"):
-        sample("Mail"+key, "addressed_parcel", -2, (i-1)*96, 14)
-        select_variant(stage.GetPrimAtPath("/World/Mail"+key), "Address", key)
-        cases["Mail"+key] = ("Sorter", (18, (i-1)*96, 6))
 
     for i, z in enumerate((80, 127, 174)):
         sample(f"Rack{i}", "tray_rack", -320, 162*i-282, variant=("Vacancy", i))
@@ -62,6 +56,15 @@ def support_tests(ctx):
             # Sample after settling and before PhysX puts the supported bodies to sleep.
             if 40 <= step < 85:
                 forces.append([contact.read(.01).support[0, 2] for contact in contacts.values()])
+
+        carton = body_pose(bodies["/World/Carton"])
+        # The box bottom is Z=0 in product coordinates. Check the corners,
+        # since a convex hull approximation can sink just one edge.
+        corners = np.array([[x, y, 0., 1.] for x in (-.050, .050) for y in (-.085, .085)])
+        heights = (corners @ carton[2]) * 1000
+        print("loaded carton base heights (mm)", np.round(heights, 4), flush=True)
+        np.testing.assert_allclose(heights, 765., atol=.03)
+        assert tilt_deg(carton) < .02
 
         for i, (name, (station, expected)) in enumerate(cases.items()):
             item = bodies["/World/"+name]

@@ -132,7 +132,7 @@ def check_path(camera_actions, record):
     marks = record["phases"]
     expected = np.tile(camera_actions[0], (len(camera_actions), 1))
     cursor = round(0.4 / dt)
-    views = load_views(task)
+    views = load_views(task, record.get("seed"))
     if not record["views"]:
         raise ValueError(f"{task}: missing head movements")
     for start, tag in record["views"]:
@@ -181,11 +181,11 @@ def check_phone(root, record):
     phone = record.get("phone_frames", {})
     phases = {tag: frame for frame, tag in record["phases"]}
     if not (
-        {"shadow", "ready", "take photo"} <= phases.keys()
-        and set(phone) == {"initial", "shadow", "exposure"}
+        {"framed", "ready", "take photo"} <= phases.keys()
+        and set(phone) == {"initial", "framed", "exposure"}
         and all(type(frame) is int for frame in phone.values())
-        and phone["initial"] == 0 < phone["shadow"] == phases["shadow"]
-        and phone["shadow"] < phases["ready"] < phone["exposure"] <= phases["take photo"]
+        and phone["initial"] == 0 < phone["framed"] == phases["framed"]
+        and phone["framed"] < phases["ready"] < phone["exposure"] <= phases["take photo"]
     ):
         raise ValueError("Phone images do not match the shutter sequence")
     for tag in phone:
@@ -199,7 +199,8 @@ def check(root, *, gallery=None, layout=None):
     """Only the published gallery uses layout-specific captions and cue frames."""
     record = json.loads((root / "result.json").read_text())
     task = record["task"]
-    spec = load_task(task).config
+    definition = load_task(task)
+    spec = definition.config
     expected = (task, CATALOG[task]["seed"]) if layout is None else layout
     scene = record["scene"]
     defaults = load_config()
@@ -217,7 +218,7 @@ def check(root, *, gallery=None, layout=None):
         and scene["table"] == (spec.table or defaults.table.default)
         and scene["finish"] == defaults.tabletop.default
         and scene["lamps"] == lamps
-        and record["instruction"] == spec.instruction
+        and record["instruction"] == definition.instruction_for(record["seed"])
     ):
         raise ValueError(f"{task}: check layout, scene, recording mode and instruction")
     if result["success"] is not True or result["reason"] != "success":

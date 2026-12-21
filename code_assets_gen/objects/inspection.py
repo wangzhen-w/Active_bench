@@ -106,7 +106,9 @@ def marker():
                     for z in range(7, 27, 3) for sign in (-1, 1))
     cross = union([box(0, 0, 32, 5, 24, .16), box(0, 0, 32, 24, 5, .16)]).rotate((0, 0, 45))
     inlay(m, "Body", blank - grooves, "Vermilion", "ReworkCross", cross, "Print")
-    m.convex_collider("Grip", blank, "Vermilion")
+    # Keep the planar footprint inside the rounded lower edge and flush with the moulding.
+    m.convex_collider("Grip", blank ^ box(0, 0, 16.2, 36, 36, 31.6), "Vermilion")
+    m.collider("Foot", (0, 0, .2), (29, 29, .4), "Vermilion", contact_offset_mm=.16)
     m.export(["ABS quality-control marker. Flush two-colour moulding. The shallow grip lines "
               "are approximated by a flat pad contact.", ESTIMATES], [ABS])
 

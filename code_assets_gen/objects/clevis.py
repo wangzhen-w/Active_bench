@@ -78,8 +78,10 @@ def frame():
         bush(m, f"Cheek{i}", (0, y, AXIS_MM), 54, 16, 6.5, "Ultramarine")
     prism(m, "Rail", (0, 0, AXIS_MM-43), (164, 24, 24), "Alloy", 2, .45)
     prism(m, "Runner", (0, 0, AXIS_MM-27), (164, 12, 8), "Steel", 1, .25)
+    # Stop the shoes at ±30 mm while clearing the upright grip, which
+    # dips below the outrigger in this inclined guide frame.
     for i, sign in enumerate((-1, 1)):
-        prism(m, f"Stop{i}", (sign*85, 0, AXIS_MM-34), (6, 24, 42), "Ultramarine", 1)
+        prism(m, f"Stop{i}", (sign*85, 0, AXIS_MM-37), (6, 24, 36), "Ultramarine", 1)
     m.part("Badge", upright(text_solid("12 mm", 6).translate((44, -88, 12))), "Alloy")
     smooth_turns(m, "Footplate", "Hardware", "Rail")
     m.export(NOTES + ["Metal guide bushings use 16 sectors around the open throats."], REFS)
@@ -97,10 +99,13 @@ def handle(m, x, y, start, tint, label):
     grip = upright(plate(0, 0, 12, 26, 28, 46, 3, 1.))
     m.part("Grip", grip, tint)
     m.convex_collider("Grip", grip, tint)
+    # Flat adhesive pads. Orient the contact boxes with the handle so that
+    # the jaws meet the two 1.4 mm strips on their actual outer planes.
     for i, s in enumerate((-1, 1)):
-        pad = upright(plate(s*13.7, 0, 20, 1.4, 21, 24, .6))
-        m.part(f"Pad{i}", pad, "Rubber")
-        m.convex_collider(f"Pad{i}", pad, "Rubber")
+        size = (1.4, 21, 24)
+        centre = (x + s*13.7, y + 20*sin(SLOPE), 20*cos(SLOPE))
+        m.part(f"Pad{i}", upright(box(s*13.7, 0, 20, *size)), "Rubber")
+        m.collider(f"Pad{i}", centre, size, "Rubber", angles=(-SLOPE_DEG, 0, 0))
     m.part("Label", upright(text_solid(label, 6).rotate((0, 0, 180)).translate((0, 0, 35))), "Ivory")
     m.frame("Handle", (x, y + 22*sin(SLOPE), 22*cos(SLOPE)))
 
@@ -126,8 +131,10 @@ def pin():
     m.material("Frosted", (.8, .94, 1.), .58, 0, 1180)
     source = UsdShade.Shader.Get(m.looks, "/Looks/Frosted/Surface")
     source.CreateInput("emissiveColor", Sdf.ValueTypeNames.Color3f).Set(Gf.Vec3f(.68, 1.4, 1.75))
-    rod = lathe([(4.3, -89), (6, -89), (6, -1.4), (4.6, 0), (4.3, 0)]).rotate((-90, 0, 0))
-    light = disk(0, 0, 0, 4.3, 89).rotate((-90, 0, 0)).translate((0, -44.5, 0))
+    # Use the same polygon for the bore and the mating acrylic cylinder.
+    segments = 80
+    rod = lathe([(4.3, -89), (6, -89), (6, -1.4), (4.6, 0), (4.3, 0)], segments=segments).rotate((-90, 0, 0))
+    light = disk(0, 0, 0, 4.3, 89, segments=segments).rotate((-90, 0, 0)).translate((0, -44.5, 0))
     m.part("Pin", rod, "Steel")
     m.part("LightPipe", light, "Frosted")
     m.convex_collider("Pin", rod, "Steel")

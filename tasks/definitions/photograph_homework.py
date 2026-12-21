@@ -1,9 +1,10 @@
-"""Frame a page, move the light past the phone silhouette and take a photograph."""
+"""Square a worksheet in a phone viewfinder and take a photograph with a remote shutter."""
 
 import numpy as np
 from pydantic import Field, PositiveFloat
 
-from env.seed import sample_choice
+from env.camera.viewfinder import Viewfinder
+from env.seed import sample_choice, sample_uniform, sample_xy
 from tasks.core.base_task import BaseTask, Config, Outcome, StableRelease, body_pose, local_frame, report_contacts
 from tasks.core.contact_sensors import Contacts
 from tasks.core.sightlines import arm_bounds, arm_solids, bounds_in_link, sightlines
@@ -11,13 +12,21 @@ from tasks.core.transfer_task import WorkstationConfig, arrange, tilt_deg
 
 
 def layout(seed):
-    return (sample_choice(seed, "photo.phone", (0, 180)), sample_choice(seed, "photo.page", (-61, -38)),
-            sample_choice(seed, "photo.side", (-6, 6)), sample_choice(seed, "photo.lamp", (-5, 5)))
+    return (sample_choice(seed, "photo.page", (-62, -40)),
+            sample_choice(seed, "photo.side", (-14, 14)),
+            sample_choice(seed, "photo.skew", (-8, 8)))
+
+
+def stand(seed):
+    x, y = sample_xy(seed, "photo.stand", 18., 20.)
+    return x, y, sample_uniform(seed, "photo.mount_angle", -3., 3.)
 
 
 class PhotoLimits(Config):
     contact_n: PositiveFloat
     shutter_travel_mm: PositiveFloat
+    skew_deg: float = Field(gt=0., lt=10.)
+    centre_mm: float = Field(gt=0., lt=15.)
     minimum_fill: float = Field(gt=0., le=1.)
     light_visible: float = Field(gt=0., le=1.)
     relative_irradiance: float = Field(gt=0., le=1.)
@@ -51,21 +60,36 @@ def on_plane(local, frame):
 class PhotographHomework(BaseTask):
     Config = PhotoConfig
 
+    def camera_offsets(self, seed):
+        x, y, turn = stand(seed)
+        # The screen is offset from the rear camera in both dimensions.
+        a = np.radians(turn)
+        shift = (x + 63*(1-np.cos(a)) + 25*np.sin(a), y - 63*np.sin(a) + 25*(1-np.cos(a)), 0.)
+        return {"viewfinder": shift, "review": shift}
+
     def setup(self, stage, *, seed):
         from pxr import Gf, UsdGeom, UsdLux
 
         super().setup(stage, seed=seed)
-        turn, dx, dy, angle = layout(seed)
+        dx, dy, skew = layout(seed)
+        x, y, yaw = stand(seed)
+        bx, by = sample_xy(seed, "photo.page_shift", 7., 7.)
+        rx, ry = sample_xy(seed, "photo.remote", 26., 20.)
         board, phone = self.objects["Board"], self.objects["Phone"]
-        arrange(phone, self.config.objects["Phone"], yaw_deg=turn)
-        arrange(board, self.config.objects["Board"], dx_mm=dx, dy_mm=dy)
+        arrange(phone, self.config.objects["Phone"], dx_mm=x, dy_mm=y, yaw_deg=yaw)
+        arrange(board, self.config.objects["Board"], dx_mm=x+dx+bx, dy_mm=y+dy+by,
+                yaw_deg=yaw+skew+sample_uniform(seed, "photo.page_angle", -3., 3.))
+        arrange(self.objects["Remote"], self.config.objects["Remote"], dx_mm=rx, dy_mm=ry)
+        # Start with a clear light path from beyond the top edge of the phone.
+        arrange(self.objects["Lamp"], self.config.objects["Lamp"], dx_mm=x)
         lamp = self.objects["Lamp"].GetChild("Boom")
+        angle = sample_uniform(seed, "photo.lamp_angle", -34., -30.)
         UsdGeom.XformCommonAPI(lamp).SetRotate(Gf.Vec3f(0, 0, angle))
         self._lens = local_frame(phone, "Lens")
+        self.viewfinder = Viewfinder("/World/Phone/Lens", "/World/Phone/Looks/Viewfinder")
         self._light = local_frame(lamp, "Diffuser")
         self._sheet = local_frame(board, "Sheet")
-        self._handle = local_frame(lamp, "Handle")
-        self._edge = local_frame(board, "Edge")
+        self._grip = local_frame(board, "Grip")
         camera = UsdGeom.Camera(phone.GetChild("Lens"))
         self._aperture = np.array([camera.GetHorizontalApertureAttr().Get(),
                                    camera.GetVerticalApertureAttr().Get()]) / camera.GetFocalLengthAttr().Get()
@@ -96,46 +120,47 @@ class PhotographHomework(BaseTask):
         self._photo = {}
 
     def play_once(self, p):
-        p.look("frame")
+        p.look("viewfinder")
+        # Hold the returned clip, keeping the page on the desk. First square
+        # the long edges in the preview, then centre the top and bottom margins.
+        board = p.pose("Board")
         lens = p.fixture("Phone", self._lens)
-        edge = p.fixture("Board", self._edge)[:3, 3]
-        press = p.rotation("y", -30) @ p.vertical(0)
-        # Push the folded steel clip, leaving the written face untouched.
-        start = edge + [-21, 0, 6]
-        p.move("L", start+[0, 0, 44], rot=press, t=2.52, tag="over clip")
-        p.move("L", start, rot=press, linear=True, t=.88, tag="behind clip")
-        travel = lens[0, 3] - p.fixture("Board", self._sheet)[0, 3]
-        end = start + [travel+10.6, 0, 0]
-        p.move("L", end, rot=press, linear=True, t=1.6, tag="frame page")
-        p.move("L", start+[-8, 0, 28], rot=press, linear=True, t=1.12, tag="back away")
-        p.home("L", t=2.16)
-        p.look("shadow")
-        p.look("lamp")
-        handle = p.fixture("Lamp/Boom", self._handle)
-        grip = handle[:3, :3] @ p.rotation("y", -26) @ p.vertical(0)
-        target = handle[:3, 3]
-        p.move("R", target-44*grip[:, 2], rot=grip, gap=37, t=2.52, tag="reach lever")
-        p.move("R", target, rot=grip, linear=True, t=.88, tag="at lever")
-        p.grip("R", 19.55, tag="grip lever")
-        p.look("watch light")
-        # The lens is near the corner of the phone. Illuminate from its exposed side.
-        boom = p.pose("Lamp/Boom")
-        angle = np.rad2deg(np.arctan2(boom[1, 0], boom[0, 0]))
-        goal = -32 * np.sign(p.pose("Phone")[0, 0])
-        p.swing("R", boom[:3, 3], goal-angle, 2.32, "swing lamp", axis="z")
-        p.grip("R", 37, tag="release lamp")
-        current = p.tcp("R")
-        p.move("R", current[:3, 3]-42*current[:3, 2], rot=current[:3, :3], linear=True,
-               t=.8, tag="clear lamp")
-        p.home("R", t=2.48)
-        p.look("light clear")
-        p.look("remote")
+        rot = board[:3, :3] @ p.rotation("y", -36) @ p.vertical(0)
+        # The tilted fingertips extend below the TCP. Straddle the rubber
+        # cheeks high enough to clear the wider spring plate underneath.
+        grip = p.fixture("Board", self._grip)[:3, 3] + [0., 0., 8.]
+        high = np.array([-22., 0., 55.])
+        # Enter between the phone and the camera-arm pedestal at wrist height.
+        approach = np.array([-213., -86., 78.])
+        p.move("R", approach, rot=rot, gap=70., t=2.32, tag="approach desk")
+        p.move("R", grip+high, rot=rot, linear=True, t=1.32, tag="over clip")
+        p.move("R", grip, rot=rot, linear=True, t=1.04, tag="straddle clip")
+        # Hold the 52 mm clip just firmly enough to overcome desk friction.
+        p.grip("R", 49.4, t=.5, tag="hold clip")
+        target = board.copy()
+        target[:3, :3] = p.pose("Phone")[:3, :3]
+        target[1, 3] = lens[1, 3]
+        p.guide("R", "Board", target, (0, 0, 0), 1.4, "square page")
+        target[0, 3] = lens[0, 3]
+        p.guide("R", "Board", target, (0, 0, 0), 1.52, "frame page")
+        p.guide("R", "Board", target, (0, 0, 0), .68, "centre margins")
+        # Release both rubber pads before opening wider for withdrawal.
+        p.grip("R", 53., t=.36, tag="relax grip")
+        p.grip("R", 70., t=.4, tag="release clip")
+        hand = p.tcp("R")
+        p.move("R", hand[:3, 3]+high, rot=hand[:3, :3], linear=True, t=1.08, tag="back away")
+        # Withdraw past the end of the phone before the wrist swings up to park.
+        p.move("R", approach, rot=hand[:3, :3], linear=True, t=1.24, tag="clear phone")
+        p.home("R", t=2.04)
+        p.hold(.8, "framed")
+        p.look("shutter")
         button = p.pose("Remote/Button")[:3, 3]
-        p.move("L", button+[0, 0, 64], t=2.32, tag="over shutter")
-        p.move("L", button+[0, 0, 17], t=.88, linear=True, tag="ready")
-        p.move("L", button+[0, 0, 12.7], t=.36, wait=.28, linear=True, tag="take photo")
-        p.move("L", button+[0, 0, 54], t=.76, linear=True, tag="release shutter")
-        p.home("L", t=2.12)
+        p.move("R", button+[0, 0, 64], t=2.32, tag="over shutter")
+        p.move("R", button+[0, 0, 17], t=.88, linear=True, tag="ready")
+        p.move("R", button+[0, 0, 12.7], t=.36, wait=.28, linear=True, tag="take photo")
+        p.move("R", button+[0, 0, 54], t=.76, linear=True, tag="release shutter")
+        p.home("R", t=2.12)
+        p.look("review")
 
     def _expose(self, poses):
         """Evaluate the most recent exposure, never a subsequent, better view."""
@@ -145,6 +170,10 @@ class PhotographHomework(BaseTask):
         corners = on_plane(self._corners, sheet)
         writing = on_plane(self._print, sheet)
         framed, area = framing(corners, lens, self._aperture)
+        # The page's long edge (+X) should point to the top of the image (+Y).
+        relative = np.linalg.solve(lens, sheet)
+        skew = abs(float(np.degrees(np.arctan2(relative[0, 0], relative[1, 0]))))
+        centre = float(1000 * np.linalg.norm(relative[:2, 3]))
         solids = [(poses[key], boxes) for key, boxes in self._bounds.items()]
         solids.extend(arm_solids(self._arms))
         clear = sightlines(np.vstack([writing, corners]), lens[None, :3, 3], solids).all()
@@ -157,9 +186,11 @@ class PhotographHomework(BaseTask):
         output = np.maximum(0., ray @ light[:3, 2])
         irradiance = visible * incidence * output * (.45 / np.maximum(distance, 1.e-6))**2
         self._photo = dict(corners_in_frame=framed, page_fraction=area, writing_clear=bool(clear),
+                           skew_deg=skew, centre_mm=centre,
                            minimum_visible_light=float(visible.min()), weakest_illumination=float(irradiance.min()))
         limit = self.config.success
         self._valid = bool(framed and clear and area >= limit.minimum_fill
+                           and skew <= limit.skew_deg and centre <= limit.centre_mm
                            and visible.min() >= limit.light_visible and irradiance.min() >= limit.relative_irradiance
                            and tilt_deg(poses["Phone"]) <= limit.stand_tilt_deg)
 
@@ -174,6 +205,7 @@ class PhotographHomework(BaseTask):
         elif travel >= limit.shutter_travel_mm and not self._pressed and contacts["Remote/Button"].touched:
             self._pressed = True
             self._count += 1
+            self.viewfinder.shutter()
             self._expose({k: body_pose(obj) for k, obj in self._bodies.items()})
         released = all(c.released for c in contacts.values())
         resting = self._rest.update(placed=released and travel < .35, contact=self._valid)

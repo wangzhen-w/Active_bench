@@ -10,9 +10,13 @@ from tasks.core.transfer_task import corner_motion_mm
 
 
 def layout(seed):
-    return (sample_choice(seed, "monitor.depth", (-22, 22)),
-            sample_choice(seed, "monitor.height", (-14, 14)),
-            sample_choice(seed, "monitor.yaw", (-5, 5)))
+    # The stationary screen is adjustable too. Neither its depth nor height
+    # can be inferred from the initial swivel or travel of the moving screen.
+    return (sample_choice(seed, "monitor.depth", (-22, -16, 16, 22)),
+            sample_choice(seed, "monitor.height", (-18, -11, 11, 18)),
+            sample_choice(seed, "monitor.yaw", (-8, -4, 4, 8)),
+            sample_choice(seed, "monitor.right_depth", (-7, 7)),
+            sample_choice(seed, "monitor.right_height", (-5, 5)))
 
 
 class DisplayLimits(Limits):
@@ -35,15 +39,28 @@ class AlignDualMonitors(InstrumentTask):
         from pxr import Gf, UsdGeom, UsdPhysics
 
         super().setup(stage, seed=seed)
-        depth, height, yaw = layout(seed)
+        depth, height, yaw, right_x, right_z = layout(seed)
         # The reference clamps are locked at independently sampled detents.
-        for name, x, z in (("LeftLift", 0, height), ("LeftArm", depth, height), ("Left", depth, height)):
-            prim = self.device.GetChild(name)
-            pos = UsdGeom.Xformable(prim).GetLocalTransformation().ExtractTranslation()
-            UsdGeom.XformCommonAPI(prim).SetTranslate(pos + Gf.Vec3d(x, 0, z)*.001)
+        for side, x, z in (("Left", depth, height), ("Right", right_x, right_z)):
+            for item in ("Lift", "Arm", ""):
+                prim = self.device.GetChild(side + item)
+                pos = UsdGeom.Xformable(prim).GetLocalTransformation().ExtractTranslation()
+                delta = Gf.Vec3d(0 if item == "Lift" else x, 0, z)*.001
+                UsdGeom.XformCommonAPI(prim).SetTranslate(pos + delta)
         for name, delta in (("Clamp", (0, 0, height)), ("Lock", (depth, 0, 0))):
             anchor = UsdPhysics.FixedJoint(self.device.GetChild(name)).GetLocalPos0Attr()
             anchor.Set(anchor.Get() + Gf.Vec3f(*delta)*.001)
+        # Re-zero each passive slide at its start, preserving physical stops
+        # and the constant-force spring law in the stand's coordinates.
+        for name, axis, shift in (("Depth", 0, right_x*.001), ("Height", 2, right_z*.001)):
+            prim = self.device.GetChild(name)
+            slide = UsdPhysics.PrismaticJoint(prim)
+            anchor = slide.GetLocalPos0Attr().Get()
+            anchor[axis] += shift
+            slide.GetLocalPos0Attr().Set(anchor)
+            target = UsdPhysics.DriveAPI(prim, "linear").GetTargetPositionAttr()
+            for attr in (slide.GetLowerLimitAttr(), slide.GetUpperLimitAttr(), target):
+                attr.Set(attr.Get() - shift)
         right = self.device.GetChild("Right")
         UsdGeom.XformCommonAPI(right).SetRotate(Gf.Vec3f(0, 0, yaw))
         self._grasp = local_frame(right, "Top")

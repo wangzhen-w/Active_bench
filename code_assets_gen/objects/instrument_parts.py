@@ -86,11 +86,11 @@ def label(text, height, thickness=.08):
     return CrossSection(paths, FillRule.EvenOdd).extrude(thickness)
 
 
-def prism(m, name, center, size, mat, radius=0, bevel=0):
+def prism(m, name, center, size, mat, radius=0, bevel=0, *, contact_offset_mm=.04):
     """Visible rectangular part with a separate box collider."""
     shape = plate(*center, *size, radius, bevel) if radius else box(*center, *size)
     m.part(name, shape, mat)
-    m.collider(name, center, size, mat)
+    m.collider(name, center, size, mat, contact_offset_mm=contact_offset_mm)
 
 
 def footplate(m, length, depth, height, material, x=0, y=0):

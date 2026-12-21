@@ -1,13 +1,85 @@
-"""A loose wedge, a four-legged shelf and a free-standing portable display."""
+"""A monitor shelf with a working ball level, portable display and loose wedge."""
 
 from itertools import product
 
-from manifold3d import CrossSection
+from manifold3d import CrossSection, Manifold
+from pxr import Sdf, Usd, UsdGeom, UsdShade
 
-from .craft import ABS, ALUMINIUM, BEECH, ESTIMATES, STEEL, disk, slot_screws, smooth_turns
+from .craft import ABS, ALUMINIUM, BEECH, ESTIMATES, STEEL, annular_contacts, disk, lathe, slot_screws, smooth_turns
 from .dispatch import SILICONE
 from .instrument_parts import MATERIALS
-from .model import Model, box, face, plate, union
+from .model import Model, _physx, box, face, plate, union
+
+LEVEL_X = -56
+FLOOR = 115.2
+RADIUS = 4
+
+
+def ball_level(m):
+    """The ball rolls on a shallow, graduated dish. All dimensions are in mm."""
+    m.material("Ivory", (.91, .89, .78), .48, 0, 1040, (.16, .10), .01)
+    m.material("Green", (.012, .42, .11), .46, 0, 1040)
+    m.material("Tick", (.021, .031, .03), .48, 0, 1040)
+    m.material("Acrylic", (.74, .84, .89), .22, 0, 1180, (.24, .15))
+    cover = UsdShade.Shader.Get(m.looks, "/Looks/Acrylic/Surface")
+    # Model an optically clear, flat anti-reflection window. A translucent
+    # surface would scatter light across the face of this small instrument.
+    # Keep the complete cap in the mass and contact geometry.
+    cover.CreateInput("opacity", Sdf.ValueTypeNames.Float).Set(0.)
+    cover.CreateInput("opacityThreshold", Sdf.ValueTypeNames.Float).Set(.5)
+    cover.CreateInput("ior", Sdf.ValueTypeNames.Float).Set(1.49)
+    centre = (LEVEL_X, 0, 0)
+    # Successive slopes of roughly .6, 1.35, 2.3 and 3.5 degrees. The
+    # slightly conical centre returns the sphere to the target at rest.
+    track = [(0, FLOOR), (5, 115.252), (10, 115.37), (15, 115.57), (21, 115.94)]
+    # Use the same radial divisions at both press fits and on the rolling track.
+    sectors, segments = 16, 6
+    sides = sectors * segments
+    dish = lathe([(0, 114), (21, 114), *reversed(track)], sides)
+    ring = disk(0, 0, 116, 7, 2) - disk(0, 0, 116, 5, 3)
+    marks = disk(0, 0, 116, 14, 2) - disk(0, 0, 116, 13.35, 3)
+    marks += union(box(18, 0, 116, 4, 1.2, 2).rotate((0, 0, deg)) for deg in range(0, 360, 90))
+    target, rest = dish.split(ring)
+    index, background = rest.split(marks)
+    for name, body, colour in (("LevelBowl", background, "Ivory"), ("Target", target, "Green"),
+                               ("Crosshair", index, "Tick")):
+        m.part(name, body.translate(centre), colour)
+    # Four annuli, each split into shallow convex sectors. A single convex
+    # hull would put an invisible flat surface across the mouth of the dish.
+    for i, (a, b) in enumerate(zip(track, track[1:])):
+        profile = CrossSection([[(a[0], 114), (b[0], 114), b, a]])
+        sector = profile.revolve(segments, 360 / sectors)
+        for j in range(sectors):
+            patch = sector.rotate((0, 0, 360 * j / sectors)).translate(centre)
+            m.convex_collider(f"Dish{i}_{j}", patch, "Ivory")
+    mount = lathe([(21, 114), (25, 114), (25, 124.5), (24, 125.5), (21, 125.5)], sides)
+    m.part("LevelMount", mount.translate(centre), "Charcoal")
+    annular_contacts(m, "LevelWall", 21, 25, 114, 125.5, "Charcoal", n=20, center=centre)
+    window = disk(LEVEL_X, 0, 125, 21, 1, sides)
+    m.part("Lens", window, "Acrylic")
+    m.convex_collider("Lens", window, "Acrylic")
+    m.frame("LevelCentre", (LEVEL_X, 0, FLOOR + RADIUS))
+    smooth_turns(m, "LevelMount", "Lens", "LevelBowl")
+
+
+def level_ball():
+    m = Model("level_ball", "LevelBall")
+    m.material("Red", (.84, .017, .009), .30, .17, 7850, (.16, .10), .01)
+    m.finish(["Red"], tile_mm=8, pattern="powder")
+    m.part("Ball", Manifold.sphere(RADIUS, 64), "Red")
+    smooth_turns(m, "Ball")
+    # Analytic sphere contact avoids artificial stable poses on mesh facets.
+    shape = UsdGeom.Sphere.Define(m.geometry, m._path("", "Collision", "Ball"))
+    shape.CreateRadiusAttr(.001 * RADIUS)
+    m._bind(shape.GetPrim(), "Red", True)
+    m.export([
+        "An 8 mm red enamelled steel bead. The thin coating shares the bulk density.",
+        "Linear and angular resistance approximate fluid damping in the sealed indicator.",
+        "The steel bead is unpowered and rolls freely under gravity.", ESTIMATES,
+    ], [STEEL])
+    stage = Usd.Stage.Open(str(m.path/"object.usda"))
+    _physx(stage.GetDefaultPrim(), "RigidBody", linearDamping=5., angularDamping=5., sleepThreshold=1e-9)
+    stage.GetRootLayer().Save()
 
 
 def shelf():
@@ -26,6 +98,7 @@ def shelf():
     m.part("Shelf", deck - holes, "Beech")
     m.part("CapScrews", caps, "Steel")
     m.convex_collider("Shelf", deck, "Beech")
+    ball_level(m)
     variants = {}
     for name, x, y in feet:
         post = disk(x, y, 57, 14, 74)
@@ -50,6 +123,9 @@ def shelf():
     m.export([
         "396 x 186 x 114 mm beech riser. Four sliding levelling feet with 20 mm flat pads.",
         "One stem sits further into its tube. The collars are locked for the duration of the task.",
+        "The bull's-eye level has a curved dish, green centre ring and clear acrylic cap.",
+        "Reflection and refraction in the 1 mm anti-reflection cap are neglected.",
+        "The rolling steel ball is a separate rigid object. The cap and track physically constrain it.",
         "Colliders fill the inaccessible bores of the posts. No weld or screw threads.",
         ESTIMATES,
     ], [BEECH, STEEL, ALUMINIUM, SILICONE], variants, variant_set="Feet")
@@ -99,13 +175,13 @@ def wedge():
     m = Model("furniture_wedge", "FurnitureWedge")
     m.material("Terra", (.86, .16, .033), .56, 0, 1110, (.76, .53))
     m.finish(["Terra"], tile_mm=32)
-    # A 1:7 taper, 1 mm at the leading edge, 14 mm where it enters the grip.
-    profile = CrossSection([[(10, 0), (101, 0), (101, 1), (10, 14)]])
+    # A 1:5 taper, 1 mm at the leading edge, 19.2 mm where it enters the grip.
+    profile = CrossSection([[(10, 0), (101, 0), (101, 1), (10, 19.2)]])
     slope = profile.extrude(28).rotate((90, 0, 0)).translate((0, 14, 0))
-    ramp = slope ^ plate(55, 0, 8, 92, 28, 16, 2)
+    ramp = slope ^ plate(55, 0, 10, 92, 28, 20, 2)
     grip = plate(-1, 0, 12, 22, 28, 24, 4, 1)
     # Recessed traction lines leave the contacts on the continuous outer taper.
-    grooves = union(box(x, 0, 1 + (101-x)/7, 1.2, 24, .86) for x in range(15, 99, 4))
+    grooves = union(box(x, 0, 1 + (101-x)/5, 1.2, 24, .86) for x in range(15, 99, 4))
     flute = union(box(x, 0, 24, 1.3, 22, 1.7) for x in range(-7, 8, 4))
     m.part("Tread", (ramp - grooves) + (grip - flute), "Terra")
     m.convex_collider("Grip", grip, "Terra")
@@ -117,10 +193,16 @@ def wedge():
         "TPE-like compound. Bulk density and friction are estimates. Local compression is omitted.",
         "The ramp collider spans the shallow tread grooves.", ESTIMATES,
     ], [SILICONE])
+    # The loaded shelf is over fifty times heavier than the loose shim.
+    # Converge the contact velocities between the two inclined surfaces.
+    stage = Usd.Stage.Open(str(m.path/"object.usda"))
+    _physx(stage.GetDefaultPrim(), "RigidBody", solverVelocityIterationCount=16)
+    stage.GetRootLayer().Save()
 
 
 def build():
     shelf()
+    level_ball()
     display()
     wedge()
 

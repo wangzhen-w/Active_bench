@@ -1,7 +1,11 @@
 """Capture camera signals. Simulator poses and optional segmentation stay with the evaluator."""
 
+import warnings
+
 from gymnasium import spaces
 import numpy as np
+
+from .warmup import frame_attempts
 
 
 def vision_space(cameras, stage):
@@ -97,8 +101,8 @@ class CameraObservations:
                 mask.attach(sensor.get_render_product_path())
                 self.annotators[name] = mask
 
-    def capture(self, step):
-        vision = {}
+    def _read(self):
+        vision, masks, missing = {}, {}, []
         for name, sensor in self.sensors.items():
             image = {
                 "rgb": np.asarray(sensor.get_rgb()).copy(),
@@ -107,9 +111,33 @@ class CameraObservations:
             if "depth" in self.env.cameras.outputs[name]:
                 image["depth"] = np.asarray(sensor.get_depth(), dtype=np.float32).copy()
             vision[name] = image
+            # A newly attached render product can still yield None or a zero-length buffer.
+            missing.extend(f"{name}.{key}" for key, data in image.items() if not data.ndim or not data.size)
             if self.cue is not None:
                 frame = self.annotators[name].get_data()
-                record_visibility(self.visibility.setdefault(name, {}), frame, self.cue, step)
+                if (not frame or not getattr(frame.get("data"), "size", 0)
+                        or not (frame.get("info") or {}).get("idToLabels")):
+                    missing.append(f"{name}.instances")
+                masks[name] = frame
+        return vision, masks, missing
+
+    def wait_for_streams(self, render):
+        """Wait during reset, before warming up textures and settling the scene."""
+        for attempt in frame_attempts(render):
+            _, _, missing = self._read()
+            if not missing:
+                return
+            if attempt == 0:
+                warnings.warn(f"Waiting for camera data: {', '.join(missing)}", RuntimeWarning, stacklevel=2)
+        raise RuntimeError(f"Missing camera data after {attempt} extra renders for {', '.join(missing)}")
+
+    def capture(self, step):
+        vision, masks, missing = self._read()
+        if missing:
+            raise RuntimeError(f"Missing camera data at step {step} for {', '.join(missing)}")
+        # Only the frame actually sent to the policy contributes to visibility.
+        for name, frame in masks.items():
+            record_visibility(self.visibility.setdefault(name, {}), frame, self.cue, step)
         return vision
 
     def detach(self):

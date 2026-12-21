@@ -83,15 +83,17 @@ def gap(ctx):
     task = load_task("complete_domino_chain")
     board = task.config.objects["Board"]
     tile = task.config.objects["TileA"]
-    # A glancing hit can tip the tile back into the gap. Measure the impact itself.
-    drops = [(0., 0., 0.), (0., .052, .30), (-.021, .084, -.30)]
+    # Keep three high drops to distinguish the opening from the two canopies.
+    # The controlled drop starts 0.12 mm up, slightly above the expert's final approach.
+    drops = [(0., 0., 0., 0., .090), (0., .052, 0., .30, .090),
+             (-.021, .084, 0., -.30, .090), (0., 0., .180, 0., .01812)]
     radians = np.deg2rad(board.yaw)
     along = np.array([np.cos(radians), np.sin(radians), 0.])
     across = np.array([-along[1], along[0], 0.])
-    for i, (x, offset, lateral) in enumerate(drops):
-        pos = np.array([0., 0., board.position[2]]) + across * lateral
+    for i, (x, offset, longitudinal, lateral, height) in enumerate(drops):
+        pos = np.array([0., 0., board.position[2]]) + along * longitudinal + across * lateral
         place_object(stage, f"Board{i}", board.model_copy(update={"position": pos}))
-        start = pos + along * x + across * offset + [0., 0., .09]
+        start = pos + along * x + across * offset + [0., 0., height]
         spec = tile.model_copy(update={"position": start, "yaw": board.yaw})
         report_contacts(place_object(stage, f"Tile{i}", spec))
     sim = SimulationRuntime.create(SimulationSettings())
@@ -104,13 +106,16 @@ def gap(ctx):
                                                    max_contact_data_count=32) for i in range(len(drops))]
         hits = np.full(len(drops), np.nan)
 
-        def centre(i):
+        def relative_pose(i):
             base = body_pose(objects[f"/World/Board{i}"])
-            rel = np.linalg.solve(base, body_pose(objects[f"/World/Tile{i}"]))
-            return rel[:3, 3] * 1000
+            return np.linalg.solve(base, body_pose(objects[f"/World/Tile{i}"]))
 
+        lowest = np.inf
         for _ in range(250):
             sim.step(render=False)
+            pose = relative_pose(3)
+            gap_mm = pose[2, 3] * 1000 - 10 - np.abs(pose[2, :3]) @ [40., 20., 8.]
+            lowest = min(lowest, gap_mm)
             for i in np.flatnonzero(np.isnan(hits)):
                 force, points, normals, _, counts, starts = views[i].get_contact_data(dt=sim.settings.dt)
                 start, count = int(starts[0, 0]), int(counts[0, 0])
@@ -121,14 +126,18 @@ def gap(ctx):
                     point = points[start + int(vertical.argmax())].cpu().numpy()
                     base = body_pose(objects[f"/World/Board{i}"])
                     hits[i] = np.linalg.solve(base, np.r_[point, 1.])[2] * 1000
-        results = [centre(i) for i in range(len(drops))]
+        results = [relative_pose(i)[:3, 3] * 1000 for i in range(len(drops))]
         print("First upward contact heights (mm)", hits, flush=True)
         print("Settled tile centres relative to base (mm)", results, flush=True)
-        expected = np.array([10., 60., 60.])
-        step_mm = np.sqrt(2 * 9.81 * (82. - expected) * .001) * sim.settings.dt * 1000
+        print("Lowest clearance during controlled placement (mm)", lowest, flush=True)
+        assert lowest >= -.1, lowest
+        expected = np.array([10., 60., 60., 10.])
+        start_mm = np.array([d[-1]*1000 - 8 for d in drops])
+        step_mm = np.sqrt(2 * 9.81 * (start_mm - expected) * .001) * sim.settings.dt * 1000
         assert np.all(np.abs(hits - expected) <= step_mm + .25), hits
         np.testing.assert_allclose(results[0], [0., 0., 18.], atol=.35)
         np.testing.assert_allclose(results[2], [-21., 84., 68.], atol=.35)
+        np.testing.assert_allclose(results[3], [0., 0., 18.], atol=.05)
     finally:
         sim.stop()
 

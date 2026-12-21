@@ -1,0 +1,86 @@
+"""The preview follows the lens while the thumbnail records actual shutter events."""
+
+from importlib.util import find_spec
+from unittest import TestCase
+from unittest.mock import Mock, patch
+
+import numpy as np
+
+from env.camera.viewfinder import Viewfinder
+from tasks.registry import load_task
+
+
+class DisplayTests(TestCase):
+    def test_initial_preview_waits_for_the_lens_without_reusing_stale_frames(self):
+        screen = Viewfinder("lens", "material")
+        screen.sensor = Mock()
+        screen._provider = Mock()
+        render = Mock()
+        frame = np.full((1200, 900, 4), 255, dtype=np.uint8)
+        screen.sensor.get_data.side_effect = [None, np.array([]), frame, None]
+        screen.update(warmup_render=render)
+        self.assertEqual(render.call_count, 2)
+        self.assertTrue(screen._texture[:400, :, :3].all())
+        with self.assertRaisesRegex(RuntimeError, "Missing viewfinder frame"):
+            screen.update()
+        screen._provider.set_data_array.assert_called_once()
+
+    def test_permanently_missing_preview_fails_during_warmup(self):
+        screen = Viewfinder("lens", "material")
+        screen.sensor = Mock()
+        screen.sensor.get_data.return_value = np.array([])
+        render = Mock()
+        with patch("env.camera.warmup.monotonic", side_effect=[50., 50., 79., 80.]):
+            with self.assertRaisesRegex(RuntimeError, "Missing viewfinder frame"):
+                screen.update(warmup_render=render)
+        self.assertEqual(render.call_count, 2)
+
+    def test_live_view_and_last_exposure_are_independent(self):
+        screen = Viewfinder("lens", "material")
+        screen.sensor = Mock()
+        screen._provider = Mock()
+        screen.sensor.get_data.return_value = frame = np.zeros((1200, 900, 4), dtype=np.uint8)
+        frame[:] = [190, 100, 40, 255]
+        frame[600:] = [60, 80, 120, 255]
+        screen.update()
+        self.assertFalse(screen._texture[400:, :, :3].any())
+        screen.shutter()
+        screen.update()
+        self.assertTrue((screen._texture[0] == 255).all())
+        frame[:] = [30, 40, 50, 255]
+        for _ in range(5):
+            screen.update()
+        published, resolution = screen._provider.set_data_array.call_args.args
+        self.assertEqual(resolution, [300, 500])
+        image = published.reshape(500, 300, 4)
+        # The shader receives linear emission at the panel brightness. The
+        # live view changed while the thumbnail retained both original halves.
+        np.testing.assert_array_equal(image[0, 0], [1, 2, 2, 255])
+        np.testing.assert_array_equal(image[410, 20], [39, 10, 2, 255])
+        np.testing.assert_array_equal(image[490, 20], [3, 6, 14, 255])
+        screen.shutter()
+        screen.update()
+        np.testing.assert_array_equal(screen._texture[410, 20], [1, 2, 2, 255])
+
+    def test_screen_windows_match_the_lens_and_texture_regions(self):
+        if not find_spec("pxr"):
+            self.skipTest("Run with scripts/usd_python.sh for USD checks")
+        from pxr import Usd, UsdGeom, UsdShade
+
+        stage = Usd.Stage.CreateInMemory()
+        task = load_task("photograph_homework")
+        task.setup(stage, seed=0)
+        viewer = task.viewfinder
+        lens = UsdGeom.Camera.Get(stage, viewer.lens)
+        self.assertAlmostEqual(lens.GetHorizontalApertureAttr().Get() / lens.GetVerticalApertureAttr().Get(), .75)
+        for part, bounds in (("LiveView", (0., .2, 1., 1.)), ("LastExposure", (0., 0., .25, .2))):
+            mesh = UsdGeom.Mesh.Get(stage, "/World/Phone/Visuals/" + part)
+            material, _ = UsdShade.MaterialBindingAPI(mesh).ComputeBoundMaterial()
+            self.assertEqual(str(material.GetPath()), viewer.material)
+            xyz = np.asarray(mesh.GetPointsAttr().Get())
+            uv = np.asarray(UsdGeom.PrimvarsAPI(mesh).GetPrimvar("st").Get())
+            np.testing.assert_allclose(np.r_[uv.min(axis=0), uv.max(axis=0)], bounds, atol=1e-6)
+            # The physical screen and lens both have +X up, -Y right.
+            self.assertAlmostEqual(np.ptp(xyz[:, 1]) / np.ptp(xyz[:, 0]), .75, places=5)
+            self.assertGreater(np.corrcoef(xyz[:, 0], uv[:, 1])[0, 1], .999)
+            self.assertLess(np.corrcoef(xyz[:, 1], uv[:, 0])[0, 1], -.999)

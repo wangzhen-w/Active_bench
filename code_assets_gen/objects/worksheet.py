@@ -62,9 +62,13 @@ def print_sheet(m):
         [(58, 77), (55, 77), (54, 74), (56, 74), (58, 77), (58, 74), (60, 74.5)],
     ]
     shaded = [line((-54+i, -18), (-44+i, -33), .31) for i in range(0, 29, 3)]
-    for name, parts in (("Rules", border+shaded), ("Teal", drawings), ("Ink", letters),
-                        ("Blue", [stroke(points) for points in ink])):
-        m.part(name, union(parts).rotate((0, 0, -90)).translate((0, 0, 5.36)), name)
+    # Knock out the hatch lines under the printed outline and dimension label.
+    blue = [stroke(points) for points in ink]
+    teal, text = union(drawings), union(letters)
+    rules = union(border + shaded) - teal - text
+    for name, layer in (("Rules", rules), ("Teal", teal), ("Ink", text),
+                        ("Blue", union(blue))):
+        m.part(name, layer.rotate((0, 0, -90)).translate((0, 0, 5.36)), name)
 
 
 def build():
@@ -81,25 +85,40 @@ def build():
     m.finish(["Steel"], tile_mm=31, pattern="brushed")
     board = plate(-5, 0, 2.5, 238, 166, 5, 8, .9)
     m.part("Board", board, "Navy")
-    m.convex_collider("Board", board, "Navy")
+    # A continuous flat back bears against the desk while the clip is pulled.
+    # Keep the corners of this contact patch within the moulded bevel.
+    m.convex_collider("Board", board ^ box(-5, 0, 2.7, 240, 170, 4.6), "Navy")
+    # Divide the original contact face into coplanar rectangles so a corner
+    # can keep supporting the board while the grip changes its load.
+    width, depth = 231.8/2, 159.8/2
+    for row in range(2):
+        for column in range(2):
+            centre = (-5 + (column - 0.5)*width, (row - .5)*depth, .2)
+            m.collider(f"Back{row*2+column}", centre, (width, depth, .4), "Navy", contact_offset_mm=.16)
     sheets = box(0, 0, 5.18, 210, 148, .36)
     m.part("Notebook", sheets, "Paper")
     m.collider("Notebook", (0, 0, 5.18), (210, 148, .36), "Paper")
     print_sheet(m)
-    # The clip is closed at the near margin. The returned steel edge can
-    # take a push without putting the fingertips in the photographed area.
+    # A folded steel clip with silicone end caps. Its outer faces can be
+    # held while sliding the board, without fingers touching the writing.
     lip = plate(-99, 0, 6.36, 5, 58, 2, 1.4)
     m.part("Lip", lip, "Rubber")
     m.convex_collider("Lip", lip, "Rubber")
     arch = plate(-110, 0, 8, 27, 60, 1.28, 3)
-    handle = plate(-116, 0, 15.32, 14, 48, 13.36, 3)
-    hinge = handle - plate(-115, 0, 15.32, 13, 53, 10.72, 2)
+    handle = plate(-115, 0, 18.64, 17, 48, 20, 1)
+    hinge = handle - plate(-114, 0, 18.64, 16.5, 53, 17.36, 1)
     m.part("Clip", arch+hinge, "Steel")
     m.part("Pads", union(disk(-116, y, 6.18, 3.5, 2.36) for y in (-24, 24)), "Navy")
     m.convex_collider("Spring", arch, "Steel")
     m.convex_collider("Handle", handle, "Steel")
+    for i, y in enumerate((-25, 25)):
+        pad = plate(-115, y, 18.64, 17, 2, 20, .7, .35)
+        m.part(f"Grip{i}", pad, "Rubber")
+        # Flat silicone face inside the rounded trim. Keep the full 52 mm
+        # outside span and a stable normal throughout the sideways slide.
+        m.collider(f"Grip{i}", (-115, y, 18.64), (15.6, 2, 19.3), "Rubber")
     m.frame("Sheet", (0, 0, 5.41))
-    m.frame("Edge", (-123, 0, 14))
+    m.frame("Grip", (-115, 0, 19.5))
     m.export([
         "Three A5 sheets on a 5 mm clipboard. The stack, printed ink and clip are bonded for this task.",
         "Assumed paper bulk density 820 kg/m³. Raised type is exaggerated to 0.05 mm for rendering.",

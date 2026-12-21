@@ -4,6 +4,7 @@ from contextlib import nullcontext, redirect_stdout
 from io import StringIO
 import json
 from pathlib import Path
+import sys
 from tempfile import TemporaryDirectory
 from types import SimpleNamespace
 import unittest
@@ -18,9 +19,9 @@ from tasks import registry
 from tasks.core.base_task import Cue, Outcome
 from env.camera.observation import CameraObservations, cue_pixels
 from env.motion.control import action_space, commands, joint_state
-from env.task_env import TaskEnv
+from env.task_env import TaskEnv, _check_initial_observation
 from scripts.episode_log import EpisodeLog
-from scripts.episode_plan import REFERENCE_SCENES, cases, scene_pool
+from scripts.episode_plan import REFERENCE_SCENES, cases, scene_pool, select_layouts
 from scripts.evaluate import compare, environment_settings, evaluate, load_policy, main, suite_report
 
 
@@ -341,8 +342,7 @@ class EvaluationTests(unittest.TestCase):
         report = evaluate(env, policy)
         self.assertEqual(report["summary"]["success_rate"], .5)
         self.assertEqual(report["summary"]["head_visibility_rate"], .5)
-        self.assertEqual([(v["seed"], None) for v in report["episodes"]],
-                         cases("test", "clean", [4, 5], None, 0))
+        self.assertEqual([v["seed"] for v in report["episodes"]], select_layouts("test", [4, 5], seed=0))
         self.assertEqual(env.step.call_count, 2)
         self.assertEqual(policy.reset.call_count, 2)
         self.assertEqual(policy.act.call_count, 2)
@@ -396,6 +396,7 @@ class EvaluationTests(unittest.TestCase):
         env._head_travel = env._head_rotation = 0.
         env._last_head = None
         env._steps = 0
+        env._sim = Mock()
         env._cameras = Mock()
         turned = np.eye(4)
         turned[:2, :2] = [[0., -1.], [1., 0.]]
@@ -425,9 +426,89 @@ class EvaluationTests(unittest.TestCase):
         self.assertEqual(capture.visibility, {})
         capture.sensors["rgb"].get_depth.assert_not_called()
 
+    def test_warmup_waits_for_all_streams_without_contributing_to_visibility(self):
+        camera = SimpleNamespace(outputs={"head": ["rgb"], "wrist": ["rgb", "depth"]})
+        cue = SimpleNamespace(paths=["/cue"], min_pixels=1, require_all=False)
+        capture = CameraObservations(SimpleNamespace(cameras=camera), cue)
+        renders = Mock()
+        frames = [np.full((2, 2, 3), n, np.uint8) for n in range(5)]
+        for name in camera.outputs:
+            capture.sensors[name] = Mock()
+            capture.sensors[name].get_intrinsics_matrix.return_value = np.eye(3)
+            capture.sensors[name].get_rgb.side_effect = frames
+            capture.annotators[name] = Mock()
+        masks = [{"data": np.full((2, 2), n), "info": {"idToLabels": {"0": "/cue"}}}
+                 for n in range(5)]
+        masks[3] = masks[0]  # The cue is present in the first complete warm-up frame.
+        capture.annotators["head"].get_data.side_effect = masks
+        capture.annotators["wrist"].get_data.side_effect = [*masks[:2], {}, *masks[3:]]
+        capture.sensors["wrist"].get_rgb.side_effect = [np.array([]), *frames[1:]]
+        capture.sensors["wrist"].get_depth.side_effect = [None, None, np.zeros((2, 2)), np.zeros((2, 2)), np.ones((2, 2))]
+        with self.assertWarnsRegex(RuntimeWarning, "wrist.rgb, wrist.depth"):
+            capture.wait_for_streams(renders)
+        self.assertEqual(capture.visibility, {})
+        result = capture.capture(0)
+        self.assertEqual(renders.call_count, 3)
+        for name in camera.outputs:
+            np.testing.assert_array_equal(result[name]["rgb"], frames[-1])
+            self.assertEqual(capture.visibility[name]["initial_pixels"], 0)
+            self.assertIsNone(capture.visibility[name]["first_seen_step"])
+        np.testing.assert_array_equal(result["wrist"]["depth"], np.ones((2, 2)))
+
+    def test_initial_stream_can_take_more_than_24_renders_to_attach(self):
+        camera = SimpleNamespace(outputs={"head": ["rgb"]})
+        capture = CameraObservations(SimpleNamespace(cameras=camera))
+        sensor = capture.sensors["head"] = Mock()
+        frame = np.full((2, 2, 3), 42, np.uint8)
+        sensor.get_rgb.side_effect = [None] * 31 + [np.zeros_like(frame), frame]
+        sensor.get_intrinsics_matrix.return_value = np.eye(3)
+        render = Mock()
+        with self.assertWarnsRegex(RuntimeWarning, "head.rgb"):
+            capture.wait_for_streams(render)
+        self.assertEqual(render.call_count, 31)
+        result = capture.capture(0)
+        np.testing.assert_array_equal(result["head"]["rgb"], frame)
+
+    def test_empty_stream_stops_after_warmup_and_never_retries_a_timed_step(self):
+        camera = SimpleNamespace(outputs={"wrist": ["rgb"]})
+        capture = CameraObservations(SimpleNamespace(cameras=camera))
+        sensor = capture.sensors["wrist"] = Mock()
+        sensor.get_rgb.return_value = None
+        sensor.get_intrinsics_matrix.return_value = np.eye(3)
+        render = Mock()
+        with patch("env.camera.warmup.monotonic", side_effect=[5., 5., 34., 35.]):
+            with self.assertWarnsRegex(RuntimeWarning, "wrist.rgb"), self.assertRaisesRegex(RuntimeError, "wrist.rgb"):
+                capture.wait_for_streams(render)
+        self.assertEqual(render.call_count, 2)
+        render.reset_mock()
+        with self.assertRaisesRegex(RuntimeError, "wrist.rgb"):
+            capture.capture(1)
+        render.assert_not_called()
+
+    def test_initial_observation_names_the_offending_field(self):
+        camera = gym.spaces.Dict({
+            "rgb": gym.spaces.Box(0, 255, (2, 2, 3), np.uint8),
+            "depth": gym.spaces.Box(0, np.inf, (2, 2), np.float32),
+        })
+        space = gym.spaces.Dict({
+            "state": gym.spaces.Dict({"left_arm": gym.spaces.Box(-np.inf, np.inf, (7,), np.float32)}),
+            "vision": gym.spaces.Dict({"cam_head": camera}),
+        })
+        obs = space.sample()
+        obs["vision"]["cam_head"]["depth"][:] = np.inf
+        _check_initial_observation(space, obs)
+        obs["vision"]["cam_head"]["rgb"] = np.zeros((2, 2, 4), np.uint8)
+        with self.assertRaisesRegex(RuntimeError, r"vision.cam_head.rgb.*shape \(2, 2, 4\)"):
+            _check_initial_observation(space, obs)
+        obs = space.sample()
+        obs["state"]["left_arm"][0] = np.inf
+        with self.assertRaisesRegex(RuntimeError, "state.left_arm"):
+            _check_initial_observation(space, obs)
+
     def test_no_segmentation_gives_no_fabricated_visibility_rate(self):
-        config = registry.load_task("set_dosing_volume").config
-        obs = {"instruction": config.instruction}
+        task = registry.load_task("set_dosing_volume")
+        config = task.config
+        obs = {"instruction": task.instruction_for(0)}
         info = dict(steps=2, success=False, head_travel_m=.1, head_rotation_rad=.3, visibility={})
         env = SimpleNamespace(scene_mode="clean", scene={}, task_name="set_dosing_volume", config=config, dt=.04, fixed_camera=False,
                               reset=Mock(return_value=(obs, {})),
@@ -468,6 +549,18 @@ class EvaluationTests(unittest.TestCase):
 
 
 class ResumeTests(unittest.TestCase):
+    def test_compare_cannot_use_a_previous_result_during_a_new_run(self):
+        with TemporaryDirectory() as folder:
+            output = Path(folder) / "run.json"
+            output.write_text('{"task": "old"}')
+            log = EpisodeLog(output, {}, resume=False)
+            log.save()
+            cli = ["evaluate", "compare", str(output), str(output)]
+            with patch("sys.argv", cli), self.assertRaisesRegex(ValueError, "run.json.partial"):
+                main()
+            self.assertTrue(log.partial.exists())
+            self.assertEqual(json.loads(output.read_text()), {"task": "old"})
+
     def test_interrupted_task_only_replays_the_incomplete_episode(self):
         config = registry.load_task("clear_printer_jam").config
         obs = {"instruction": config.instruction}
@@ -513,6 +606,7 @@ class ResumeTests(unittest.TestCase):
             log.finish(json.dumps(report))
             self.assertEqual(json.loads(output.read_text()), report)
             self.assertEqual(list(output.parent.iterdir()), [output])
+            self.assertFalse(log.partial.exists())
 
     def test_run_all_and_compare_through_cli_without_kit(self):
         class OneStepEnv:
@@ -532,29 +626,41 @@ class ResumeTests(unittest.TestCase):
                 pass
 
             def reset(self, seed):
-                return {"instruction": self.config.instruction}, {}
+                return {"instruction": registry.load_task(self.task_name).instruction_for(seed)}, {}
 
             def step(self, action):
                 info = dict(steps=1, success=False, head_travel_m=0., head_rotation_rad=0., visibility={})
                 return {}, 0., False, True, info
 
+        def check_arguments(*args):
+            self.assertEqual(sys.argv, ["evaluate"])
+            return {}
+
         policy = Mock()
-        policy.act.return_value = {}
+        policy.reset.side_effect = check_arguments
+        policy.act.side_effect = check_arguments
+
+        def factory(reference):
+            check_arguments()
+            return policy
+
         with (
             TemporaryDirectory() as folder,
             patch("scripts.evaluate.TaskEnv", OneStepEnv),
             patch("scripts.evaluate.application", return_value=nullcontext()),
-            patch("scripts.evaluate.load_policy", return_value=policy) as load,
+            patch("scripts.evaluate.load_policy", side_effect=factory) as load,
             patch("builtins.print") as display,
         ):
             files = [str(Path(folder) / name) for name in ("active.json", "fixed.json")]
             for output, mode in zip(files, ([], ["--fixed-camera"])):
-                cli = ["evaluate", "run", "all", "--policy", "stub:Policy", "--output", output, *mode]
+                cli = ["evaluate", "run", "all", "--policy", "stub:Policy", "--output", output,
+                       "--seed", "301", "--rounds", "2", *mode]
                 with patch("sys.argv", cli):
                     main()
+                    self.assertIs(sys.argv, cli)
             self.assertEqual(load.call_count, 2)
             names = registry.list_tasks()
-            total = sum(len(registry.load_task(n).config.evaluation_seeds) for n in names)
+            total = 2 * len(names)
             self.assertEqual(policy.reset.call_count, 2*total)
             with patch("sys.argv", ["evaluate", "compare", *files]):
                 main()

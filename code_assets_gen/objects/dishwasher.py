@@ -2,16 +2,16 @@
 
 from itertools import product
 
-from manifold3d import Manifold
-from pxr import Sdf, UsdLux, UsdPhysics
+from manifold3d import CrossSection, Manifold
+from pxr import Sdf, Usd, UsdLux, UsdPhysics
 
 from .craft import ABS, BEECH, ESTIMATES, STEEL, disk, lathe, smooth_turns, text_solid, wrap_grain
 from .instrument_parts import Assembly, link, prism
-from .model import Model, box, face, plate, shaft, union
+from .model import Model, _physx, box, face, plate, shaft, union
 
 FOLDER = "compact_dishwasher"
 PIVOT = (210, 0, 893)
-BASKET = (105, 0, 705)
+BASKET = (145, 0, 705)
 NOTE = [ESTIMATES, "Dry loading operation. The door rests open against its stops. No water or pump model."]
 
 
@@ -39,41 +39,50 @@ def _cabinet(m):
 def _door(m):
     # Rollers run onto pressed channels in the open door.
     lid = plate(-123, 0, 620, 330, 484, 36, 10, 2)
+    # Seat the hinge barrels through the two skins and the gasket.
+    pins = [disk(0, 0, 0, 12, 26).rotate((90, 0, 0)).translate((42, y, 630)) for y in (-227, 227)]
+    hinge = union(pins)
     skin = lid - plate(-123, 0, 620, 327, 481, 33, 9, 1)
-    m.part("Door", skin, "Ivory")
+    m.part("Door", skin - hinge, "Ivory")
     m.collider("Door", (-123, 0, 620), (330, 484, 36), "Ivory")
-    for i, sign in enumerate((-1, 1)):
-        pin = disk(0, 0, 0, 12, 26).rotate((90, 0, 0)).translate((42, sign*227, 630))
+    for i, pin in enumerate(pins):
         m.part(f"Hinge{i}", pin, "Charcoal")
         m.convex_collider(f"Hinge{i}", pin, "Charcoal")
     pan = plate(-120, 0, 642, 324, 438, 8, 12, 1.5)
-    m.part("SteelPanel", pan - plate(-120, 0, 641, 320, 434, 8, 11), "Alloy")
+    m.part("SteelPanel", pan - plate(-120, 0, 641, 320, 434, 8, 11) - hinge, "Alloy")
     m.convex_collider("SteelPanel", pan, "Alloy")
     rim = plate(-120, 0, 643, 331, 446, 10, 14, 1) - plate(-120, 0, 643, 324, 438, 13, 12)
-    m.part("Seal", rim, "Rubber")
+    m.part("Seal", rim - hinge, "Rubber")
     for side in (-1, 1):
         m.collider("Seal" + ("Front" if side < 0 else "Rear"),
                    (-120+side*164, 0, 643), (3, 420, 10), "Rubber")
         m.collider("Seal" + ("Left" if side > 0 else "Right"),
                    (-120, side*221, 643), (307, 3, 10), "Rubber")
     prism(m, "Dispenser", (-223, 32, 648), (80, 211, 4), "Frost", 8, 1)
-    prism(m, "TabletLid", (-223, 68, 653), (71, 126, 6), "Slate", 7, 1)
+    tablet = plate(-223, 68, 653, 71, 126, 6, 7, 1)
+    tablet_hinge = plate(-187, 65, 654, 7, 104, 5, 3)
+    m.part("TabletLid", tablet - tablet_hinge, "Slate")
+    m.collider("TabletLid", (-223, 68, 653), (71, 126, 6), "Slate")
     grooves = union(plate(x, 61, 656.5, 2, 92, 1, .9) for x in (-249, -243, -237))
     m.part("Ribs", grooves, "Charcoal")
     prism(m, "Latch", (-216, 110, 657), (22, 25, 2), "Charcoal", 3)
     cap = disk(-223, -36, 653, 28, 6)
-    m.part("RinseCap", cap - box(-223, -36, 656, 36, 6, 4), "Slate")
+    grip = plate(-223, -36, 656, 35, 6, 6, 2.5, .75)
+    m.part("RinseCap", cap - box(-223, -36, 656, 36, 6, 4) - grip, "Slate")
     m.convex_collider("RinseCap", cap, "Slate")
-    prism(m, "RinseGrip", (-223, -36, 656), (35, 6, 6), "Charcoal", 2.5, .75)
-    prism(m, "TabletHinge", (-187, 65, 654), (7, 104, 5), "Slate", 3)
+    m.part("RinseGrip", grip, "Charcoal")
+    m.collider("RinseGrip", (-223, -36, 656), (35, 6, 6), "Charcoal")
+    m.part("TabletHinge", tablet_hinge, "Slate")
+    m.collider("TabletHinge", (-187, 65, 654), (7, 104, 5), "Slate")
     prism(m, "TabletEdge", (-196, 61, 657), (4, 93, 2), "Charcoal", 1)
+    return hinge + rim
 
 
 def _case():
     m = link(FOLDER, "Case", ("Charcoal", "Alloy", "Slate", "Ivory", "Rubber", "Ink"), brushed=True)
     m.material("Frost", (.41, .46, .49), .34, .12, 1040, (.4, .31))
     _cabinet(m)
-    _door(m)
+    door_recess = _door(m)
     # Bent sheet shell and inner liner with a gap between the two.
     outer = face(244, 0, 815, 404, 488, 426, 14)
     casing = outer - face(242, 0, 815, 405, 484, 422, 12)
@@ -81,12 +90,16 @@ def _case():
     front = face(43, 0, 815, 2, 484, 422, 12) - aperture
     tub = face(231, 0, 811, 374, 455, 329, 9) - aperture
     m.part("Shell", casing, "Ivory")
-    m.part("Sill", front, "Ivory")
-    m.part("Tub", tub, "Alloy")
+    # Recess the fixed skins around the hinge, the gasket and the side guides.
+    guides = [plate(63, y, 656, 660, 6, 16, 2) for y in (-216, 216)]
+    sockets = door_recess + union(guides)
+    m.part("Sill", front - sockets, "Ivory")
+    m.part("Tub", tub - sockets, "Alloy")
     for i, sign in enumerate((-1, 1)):
         m.collider(f"Side{i}", (244, sign*235, 811), (404, 18, 326), "Ivory")
         prism(m, f"Track{i}", (63, sign*203, 649.5), (660, 20, 3), "Charcoal", 6, .6)
-        prism(m, f"Guide{i}", (63, sign*216, 656), (660, 6, 16), "Alloy", 2)
+        m.part(f"Guide{i}", guides[i], "Alloy")
+        m.collider(f"Guide{i}", (63, sign*216, 656), (660, 6, 16), "Alloy")
         # Recessed side lamps send light below the bar and across the grips.
         prism(m, f"Diffuser{i}", (160, sign*224, 915), (141, 4, 20), "Frost", 1.8, .45)
     m.collider("Roof", (244, 0, 1001), (404, 488, 54), "Ivory")
@@ -131,15 +144,29 @@ def _spray():
     m.part("Manifold", vane - hub - trim, "Lagoon")
     m.part("Seam", (vane ^ trim) - hub, "Ivory")
     m.part("Hub", hub - disk(0, 0, 12, 11, 31), "Lagoon")
-    m.convex_collider("Spray", body, "Lagoon")
+    # Separate the rounded end facets to keep the contact edge during hull cooking.
+    middle, near = body.split_by_plane((1, 0, 0), -128)
+    far, middle = middle.split_by_plane((1, 0, 0), 128)
+    m.convex_collider("SprayMiddle", middle, "Lagoon")
+    near, near_back = near.split_by_plane((0, 1, 0), 0)
+    far, far_back = far.split_by_plane((0, 1, 0), 0)
+    m.convex_collider("Spray", near, "Lagoon")
+    m.convex_collider("SprayNearBack", near_back, "Lagoon")
+    m.convex_collider("SprayFar", far, "Lagoon")
+    m.convex_collider("SprayFarBack", far_back, "Lagoon")
     m.convex_collider("Hub", hub, "Lagoon")
     smooth_turns(m, "Hub", "Seam", "Manifold")
     m.frame("Tip", (-160, 0, 0))
     m.frame("Bottom", (0, 0, -10))
-    m.export([*NOTE, "Hollow ABS manifold. The nozzles open downwards. Contact ignores the jet holes."], [ABS])
+    m.export([*NOTE, "Hollow ABS manifold. The nozzles open downwards. Contact ignores the jet holes.",
+              "Viscous resistance at the spindle is an estimate for a freely turning dry bearing."], [ABS])
+    # A light touch should turn the vane even before the main push.
+    stage = Usd.Stage.Open(str(m.path/"object.usda"))
+    _physx(stage.GetDefaultPrim(), "RigidBody", angularDamping=.1, sleepThreshold=1e-7)
+    stage.GetRootLayer().Save()
 
 
-def _caddy(m):
+def _caddy(m, frame):
     # A continuous carrying frame joins the perforated cells. The narrow connecting
     # rails sit outside the usable slots, so their openings are clear all the way down.
     for i, (y, d) in enumerate(((-122, 40), (0, 84), (122, 40))):
@@ -158,7 +185,7 @@ def _caddy(m):
     for i, y in enumerate((-172, -72, 72, 172)):
         deck = plate(0, y, -2, 46, 60, 4, 5)
         holes = union(disk(x, y+u, -2, 2.1, 6, 12) for x, u in product((-12, 0, 12), (-17, 0, 17)))
-        m.part(f"Cell{i}", deck-holes, "Frost")
+        m.part(f"Cell{i}", deck - holes - frame, "Frost")
         m.collider(f"Cell{i}", (0, y, -2), (46, 60, 4), "Frost")
         walls = []
         for j, sign in enumerate((-1, 1)):
@@ -167,7 +194,7 @@ def _caddy(m):
                 holes = union(box(x0+n*t, y0+(1-n)*t, 38, 7, 7, 59) for t in range(-6*count+6, 6*count, 12))
                 walls.append(bar-holes)
                 m.collider(f"Wall{i}_{j}_{n}", (x0, y0, 38), (w, d, 76), "Frost")
-        m.part(f"Lattice{i}", union(walls), "Frost")
+        m.part(f"Lattice{i}", union(walls) - frame, "Frost")
         collar = plate(0, y, 78, 44, 60, 4, 5, .5) - box(0, y, 78, 30, 46, 9)
         m.part(f"Collar{i}", collar, "Slate")
         for j, sign in enumerate((-1, 1)):
@@ -183,40 +210,54 @@ def _rack():
     m.material("Lagoon", (.013, .225, .323), .35, .0, 1040, (.54, .41))
     m.finish(["Frost", "Wire", "Lagoon"], tile_mm=35)
     # Lower wire rack. Small gaps between rods are bridged on the load-bearing plane.
-    wires = [shaft(119, y, -6.5, 2.5, 334) for y in range(-192, 193, 24)]
+    wires = [shaft(102, y, -6.5, 2.5, 300) for y in range(-192, 193, 24)]
     ties = [disk(0, 0, 0, 2.4, 400).rotate((90, 0, 0)).translate((x, 0, -11.4))
-            for x in (-46, -17, 17, 49, 81, 113, 145, 177, 209, 241, 273, 285)]
-    m.part("Wires", union(wires+ties), "Wire")
-    m.collider("Grid", (119, 0, -9), (334, 397, 10), "Wire")
+            for x in (-46, -17, 17, 49, 81, 113, 145, 177, 209, 241, 250)]
+    # Weld the rods to the faces of the two continuous perimeter guards.
+    rims = [plate(102, 0, z, 306, 406, 6, 13) - plate(102, 0, z, 296, 396, 8, 9) for z in (-3, 47)]
+    guards = union(rims)
+    uprights = []
+    grid = union(wires+ties)
+    m.part("Wires", grid - rims[0], "Wire")
+    m.collider("Grid", (102, 0, -9), (300, 397, 10), "Wire")
     for i, sign in enumerate((-1, 1)):
-        prism(m, f"Runner{i}", (119, sign*198, -12), (334, 7, 14), "Slate", 2)
-        for j, x in enumerate((-12, 241)):
+        # Cut the rail around the welded grid, wheel wells and carriers.
+        runner = plate(102, sign*198, -12, 300, 7, 14, 2) - grid - rims[0]
+        m.collider(f"Runner{i}", (102, sign*198, -12), (300, 7, 14), "Slate")
+        for j, x in enumerate((-12, 216)):
             wheel = disk(0, 0, 0, 19, 12).rotate((90, 0, 0)).translate((x, sign*204, -35))
             m.part(f"Wheel{i}_{j}", wheel, "Charcoal")
             m.convex_collider(f"Wheel{i}_{j}", wheel, "Charcoal")
-            prism(m, f"Carrier{i}_{j}", (x, sign*196, -26), (13, 4, 21), "Slate", 1)
-        rim = plate(119, 0, 22+sign*25, 340, 406, 6, 13) - plate(119, 0, 22+sign*25, 330, 396, 8, 9)
-        m.part(f"Guard{i}", rim, "Wire")
-        for axis, x, y, w, d in (("Side", 119, 200*sign, 340, 6), ("End", 119+sign*167, 0, 6, 398)):
+            carrier = plate(x, sign*196, -26, 13, 4, 21, 1)
+            m.part(f"Carrier{i}_{j}", carrier, "Slate")
+            m.collider(f"Carrier{i}_{j}", (x, sign*196, -26), (13, 4, 21), "Slate")
+            runner = runner - wheel - carrier
+        m.part(f"Runner{i}", runner, "Slate")
+        m.part(f"Guard{i}", rims[i], "Wire")
+        for axis, x, y, w, d in (("Side", 102, 200*sign, 306, 6), ("End", 102+sign*150, 0, 6, 398)):
             m.collider(axis+str(i), (x, y, 22), (w, d, 55), "Wire")
-        verticals = [disk(x, sign*200, 22, 2, 48) for x in range(-27, 265, 32)]
-        verticals += [disk(119+sign*167, y, 22, 2, 48) for y in range(-180, 181, 24)]
-        m.part(f"Tines{i}", union(verticals), "Wire")
-        # Twin recessed grips leave the centre of the front free to view the rotor.
-        for j, y in enumerate((sign*95, sign*139)):
-            prism(m, f"Bracket{i}_{j}", (-68, y, 43), (36, 7, 11), "Slate", 2)
-        prism(m, f"Grip{i}", (-95, sign*117, 43), (18, 65, 20), "Lagoon", 4, 1)
-        m.frame(f"Handle{i}", (-95, sign*117, 43))
+        verticals = [disk(x, sign*200, 22, 2, 48) for x in range(-27, 239, 32)]
+        verticals += [disk(102+sign*150, y, 22, 2, 48) for y in range(-180, 181, 24)]
+        posts = union(verticals)
+        uprights.append(posts)
+        m.part(f"Tines{i}", posts - guards, "Wire")
+        # Each pull bridges two uprights. Its 30 × 64 mm finger opening is
+        # unobstructed all the way down. The closed rack clears the door.
+        for j, y in enumerate((sign*84, sign*156)):
+            prism(m, f"Bracket{i}_{j}", (-65.5, y, 20), (31, 8, 13), "Slate", 2)
+        prism(m, f"Grip{i}", (-89, sign*120, 20), (16, 94, 20), "Lagoon", 4, 1.6)
+        m.frame(f"Handle{i}", (-89, sign*120, 20))
     # Upturned, capped wires locate cups and bowls, leaving the rinse water a path out.
-    guides = [(x, y) for x in (97, 265) for y in (-144, -96, -48, 0, 48, 96, 144)]
-    guides += [(x, 0) for x in (129, 161, 193, 225)]
+    guides = [(x, y) for x in (84, 244) for y in (-144, -96, -48, 0, 48, 96, 144)]
+    guides += [(x, 0) for x in (116, 148, 180, 212)]
     prongs = []
     for i, (x, y) in enumerate(guides):
         stave = disk(x, y, 21, 2.35, 50)
         prongs.append(stave + disk(x, y, 47, 2.65, 4))
         m.collider(f"Prong{i}", (x, y, 22.5), (5, 5, 53), "Wire")
     m.part("Supports", union(prongs), "Wire")
-    _caddy(m)
+    # Notch the outer caddy cells where they clip over the wire frame.
+    _caddy(m, guards + union(uprights))
     smooth_turns(m, "Wires", "Tines0", "Tines1", "Supports")
     m.export([*NOTE, "Vinyl-coated wire basket. The rollers, grips and partitioned caddy travel with the rack.",
               "Flat collision planes span gaps in the basket wire and perforated cell walls."], [STEEL, ABS])
@@ -231,7 +272,13 @@ def _scraper(name, height):
     paddle = Manifold.batch_hull([plate(0, 0, z, w, d, 1, r) for z, w, d, r in (
         (.5, 18, 35, 3.7), (5, 18, 36, 3.8), (52, 19, 36, 4.2), (70.5, 14, 21, 4.5))])
     m.part("Paddle", paddle, "Apricot")
-    m.convex_collider("Paddle", paddle, "Apricot")
+    # The loose blade settles on the perforated caddy floor. Use a planar
+    # contact patch inset just inside its radiused corners for the last mm.
+    if name == "baking_spatula":
+        m.convex_collider("Paddle", paddle - box(0, 0, -.6, 40, 48, 3.2), "Apricot")
+        m.collider("Lip", (0, 0, .5), (15.8, 32.8, 1), "Apricot", contact_offset_mm=.24)
+    else:
+        m.convex_collider("Paddle", paddle, "Apricot")
     # Matching tools have the same ferrule and accent ring. The exposed neck cannot
     # identify a hidden handle by its colour or by the length of the steel shaft.
     grip_start = 102
@@ -247,7 +294,15 @@ def _scraper(name, height):
     shell = hand - end - cavity
     m.part("Handle", shell - band, "Grip")
     m.part("Ring", shell ^ band, "Apricot")
-    m.convex_collider("Grip", hand, "Grip")
+    if name == "baking_spatula":
+        # Retain both sides of the straight contact band under convex reduction.
+        profile = CrossSection.square((8, 10), True).offset(7, circular_segments=28)
+        barrel = profile.extrude(height-grip_start-2.6).translate((0, 0, grip_start+1.3))
+        m.convex_collider("Grip", barrel, "Grip", cook_scale=100.)
+        m.convex_collider("UpperRim", hand ^ box(0, 0, height-.65, 32, 32, 1.3), "Grip", cook_scale=100.)
+        m.convex_collider("LowerRim", hand ^ box(0, 0, grip_start+.65, 32, 32, 1.3), "Grip", cook_scale=100.)
+    else:
+        m.convex_collider("Grip", hand, "Grip")
     m.frame("Top", (0, 0, height))
     m.frame("Clasp", (0, 0, height-34))
     smooth_turns(m, "Paddle", "Stem", "Handle", "Ring")

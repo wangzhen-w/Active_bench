@@ -2,9 +2,11 @@
 
 import argparse
 from collections.abc import Mapping
+from contextlib import contextmanager
 from importlib import import_module
 import json
 from pathlib import Path
+import sys
 from typing import Protocol
 
 import numpy as np
@@ -16,8 +18,8 @@ from env.scene.config import load_config as scene_config
 from env.simulation.config import load_config as simulation_config
 from env.simulation.runtime import application
 from env.task_env import TaskEnv
-from scripts.episode_log import EpisodeLog
-from scripts.episode_plan import cases, episode_key, scene_pool, start
+from scripts.episode_log import EpisodeLog, read_report
+from scripts.episode_plan import DEFAULT_ROUNDS, cases, episode_key, scene_pool, select_layouts, start
 from tasks.registry import list_tasks, load_task
 
 
@@ -37,21 +39,20 @@ def environment_settings(scene_mode="clean", scene_seeds=None):
     return settings
 
 
-def evaluation_seeds(config, seeds):
-    seeds = list(config.evaluation_seeds if seeds is None else seeds)
-    if not seeds or any(type(s) is not int or s < 0 for s in seeds) or len(set(seeds)) != len(seeds):
-        raise ValueError("Expected unique, non-negative integer seeds")
-    return seeds
-
-
-def evaluate(env, policy: Policy, *, seeds=None, scene_seeds=None, order_seed=0, progress: EpisodeLog | None = None):
+def evaluate(env, policy: Policy, *, seed=None, rounds=None, all_layouts=False, seeds=None,
+             scene_seeds=None, order_seed=None, progress: EpisodeLog | None = None):
     """Score only the submitted state or final frame. A failure may be irreversible."""
-    order = order_seed if seeds is None else None
-    plan = cases(env.task_name, env.scene_mode, evaluation_seeds(env.config, seeds), scene_seeds, order)
+    layouts = select_layouts(env.task_name, env.config.evaluation_seeds, seed=seed, rounds=rounds,
+                             seeds=seeds, all_layouts=all_layouts)
+    if seeds is not None and order_seed is not None:
+        raise ValueError("--seeds specifies an exact order and cannot be combined with --order-seed")
+    indices = {layout: index for index, layout in enumerate(layouts)}
+    experiment_seed = (seed or 0) if seeds is None else None
+    plan = cases(env.task_name, env.scene_mode, layouts, scene_seeds, order_seed)
     settings = environment_settings(env.scene_mode, scene_seeds)
     episodes = progress.episodes(env.task_name, env.dt, plan) if progress else []
-    for seed, scene_seed in plan[len(episodes):]:
-        obs, _ = start(env, seed, scene_seed)
+    for layout, scene_seed in plan[len(episodes):]:
+        obs, _ = start(env, layout, scene_seed)
         instruction = obs["instruction"]
         policy.reset()
         done = False
@@ -71,7 +72,8 @@ def evaluate(env, policy: Policy, *, seeds=None, scene_seeds=None, order_seed=0,
                 done = terminated or truncated
                 if done:
                     break
-        episodes.append(dict(seed=seed, scene=env.scene, instruction=instruction, policy_calls=calls, **info))
+        episodes.append(dict(round=indices[layout], seed=layout, scene=env.scene, instruction=instruction,
+                             policy_calls=calls, **info))
         if progress:
             progress.save()
     measured = [e["visibility"]["cam_head"]["first_seen_step"] is not None
@@ -80,7 +82,9 @@ def evaluate(env, policy: Policy, *, seeds=None, scene_seeds=None, order_seed=0,
         "task": env.task_name,
         "task_config": env.config.model_dump(mode="json"),
         "environment": settings,
-        "order_seed": order,
+        "experiment_seed": experiment_seed,
+        "rounds": len(layouts),
+        "order_seed": order_seed,
         "policy": f"{type(policy).__module__}:{type(policy).__qualname__}",
         "camera": "fixed" if env.fixed_camera else "active",
         "step_seconds": env.dt,
@@ -174,6 +178,17 @@ def compare(active, fixed):
     return compare_task(active, fixed)
 
 
+@contextmanager
+def _without_evaluation_flags():
+    """Keep adapters that use argparse from inheriting the evaluator's seeds and mode."""
+    original = sys.argv
+    sys.argv = original[:1]
+    try:
+        yield
+    finally:
+        sys.argv = original
+
+
 def load_policy(reference) -> Policy:
     module, separator, name = reference.partition(":")
     if not separator or not module or not name.isidentifier():
@@ -185,8 +200,8 @@ def load_policy(reference) -> Policy:
     return policy
 
 
-def check(env, seeds=None, scene_seeds=None):
-    plan = cases(env.task_name, env.scene_mode, evaluation_seeds(env.config, seeds), scene_seeds)
+def check(env, layouts, scene_seeds=None):
+    plan = cases(env.task_name, env.scene_mode, layouts, scene_seeds)
     for seed, scene_seed in plan:
         obs, _ = start(env, seed, scene_seed)
         action = {k: np.clip(q, env.action_space[k].low, env.action_space[k].high)
@@ -197,7 +212,7 @@ def check(env, seeds=None, scene_seeds=None):
         if not env.observation_space.contains(next_obs):
             raise RuntimeError(f"Invalid observation after one step for seed {seed}")
         print(json.dumps({
-            "task": env.task_name, "seed": seed, "instruction": obs["instruction"],
+            "task": env.task_name, "round": layouts.index(seed), "seed": seed, "instruction": obs["instruction"],
             "scene": env.scene,
             "rgb": {k: list(v["rgb"].shape) for k, v in obs["vision"].items()},
             "vision_fields": {k: sorted(v) for k, v in obs["vision"].items()},
@@ -213,11 +228,17 @@ def main():
     listing.add_argument("suite", nargs="?", choices=("core", "all"), default="all")
     show = commands.add_parser("describe", help="Validate the config and object entries without starting Isaac")
     show.add_argument("task")
-    smoke = commands.add_parser("check", help="Check each layout and its first observation and action in Isaac")
+    plan = commands.add_parser("plan", help="Print reproducible layout seeds by round without starting Isaac")
+    smoke = commands.add_parser("check", help="Check selected layouts and their first observations and actions")
     run = commands.add_parser("run", help="Evaluate an external policy")
-    for cmd in (smoke, run):
+    for cmd in (plan, smoke, run):
         cmd.add_argument("task", help="A task ID, 'core' for a varied selection or 'all' for the full benchmark")
-        cmd.add_argument("--seeds", nargs="+", type=int, help="Override the evaluation seeds")
+        cmd.add_argument("--seed", type=int, help="One experiment seed per run (benchmark 0, 1, 2, default 0)")
+        count = cmd.add_mutually_exclusive_group()
+        count.add_argument("--rounds", type=int, help=f"Distinct layouts per task and scene (default {DEFAULT_ROUNDS})")
+        count.add_argument("--all-layouts", action="store_true", help="Use the full bank of verified layouts")
+        count.add_argument("--seeds", nargs="+", type=int, help="Replay exact layout IDs in order, bypassing sampling")
+    for cmd in (smoke, run):
         cmd.add_argument("--renderer-gpu", type=int, default=0, help="Physical Vulkan device index")
         cmd.add_argument("--scene-mode", choices=["clean", "random"], default="clean",
                          help="Use the fixed baseline or sample a reproducible environment per episode")
@@ -227,7 +248,7 @@ def main():
                          help="Collect optional mesh pixel counts for tasks defining cue paths")
     run.add_argument("--policy", required=True, help="Zero-argument policy factory, e.g. my_model:Policy")
     run.add_argument("--fixed-camera", action="store_true", help="Hold the camera arm at its initial target")
-    run.add_argument("--order-seed", type=int, default=0, help="Shuffle full sweeps, preserving explicit --seeds order")
+    run.add_argument("--order-seed", type=int, help="Shuffle execution order after selecting rounds")
     run.add_argument("--output", type=Path, help="Save results to JSON and checkpoint completed episodes")
     run.add_argument("--resume", action="store_true", help="Resume a matching --output file from its .partial file")
     pair = commands.add_parser("compare", help="Compare active and fixed-camera JSON results by seed")
@@ -235,39 +256,45 @@ def main():
     pair.add_argument("fixed", type=Path)
     args = parser.parse_args()
     if args.command == "compare":
-        reports = [json.loads(path.read_text(encoding="utf-8")) for path in (args.active, args.fixed)]
-        print(json.dumps(compare(*reports), indent=2))
+        print(json.dumps(compare(read_report(args.active), read_report(args.fixed)), indent=2))
         return
     if args.command == "list":
         for name in list_tasks(args.suite):
-            config = load_task(name, check_assets=False).config
-            print(name, config.cue.kind, config.instruction, config.cue.description, sep="\t")
+            task = load_task(name, check_assets=False)
+            config = task.config
+            print(name, config.cue.kind, task.instruction_for(config.evaluation_seeds[0]), config.cue.description, sep="\t")
         return
     if args.command == "describe":
         print(load_task(args.task).config.model_dump_json(indent=2))
         return
+    suite = args.task in ("core", "all")
+    tasks = list_tasks(args.task) if suite else [args.task]
+    configs = {name: load_task(name, check_assets=args.command != "plan").config for name in tasks}
+    selection = dict(seed=args.seed, rounds=args.rounds, seeds=args.seeds, all_layouts=args.all_layouts)
     try:
+        layouts = {name: select_layouts(name, cfg.evaluation_seeds, **selection) for name, cfg in configs.items()}
+        if args.command == "plan":
+            print(json.dumps(layouts, indent=2))
+            return
         scene_order = scene_pool(args.scene_mode, args.scene_seeds)
     except ValueError as exc:
         parser.error(str(exc))
-    suite = args.task in ("core", "all")
-    tasks = list_tasks(args.task) if suite else [args.task]
-    configs = {name: load_task(name).config for name in tasks}
     for name, config in configs.items():
-        evaluation_seeds(config, args.seeds)
         if args.measure_visibility and not config.cue.paths:
             parser.error(f"{name} has no mesh visibility diagnostics. Use --measure-visibility on a supported task.")
     progress = None
     if args.command == "run":
+        if args.seeds is not None and args.order_seed is not None:
+            parser.error("--seeds specifies an exact order and cannot be combined with --order-seed")
         if args.resume and not args.output:
             parser.error("--resume requires --output")
         if args.output:
-            settings = dict(policy=args.policy, fixed_camera=args.fixed_camera, seeds=args.seeds,
+            settings = dict(policy=args.policy, fixed_camera=args.fixed_camera, **selection,
                             measure_visibility=args.measure_visibility, scene_order=scene_order,
                             order_seed=args.order_seed, environment=environment_settings(args.scene_mode, args.scene_seeds),
                             tasks={name: cfg.model_dump(mode="json") for name, cfg in configs.items()})
             progress = EpisodeLog(args.output, settings, resume=args.resume)
-    with application(args.renderer_gpu):
+    with application(args.renderer_gpu), _without_evaluation_flags():
         policy = load_policy(args.policy) if args.command == "run" else None
         results = {}
         for name in tasks:
@@ -275,9 +302,9 @@ def main():
                          scene_mode=args.scene_mode,
                          measure_visibility=args.measure_visibility) as env:
                 if args.command == "check":
-                    check(env, args.seeds, args.scene_seeds)
+                    check(env, layouts[name], args.scene_seeds)
                 else:
-                    report = evaluate(env, policy, seeds=args.seeds, scene_seeds=args.scene_seeds,
+                    report = evaluate(env, policy, **selection, scene_seeds=args.scene_seeds,
                                       order_seed=args.order_seed, progress=progress)
                     report["policy"] = args.policy
                     results[name] = report

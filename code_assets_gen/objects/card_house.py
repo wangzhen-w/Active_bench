@@ -1,4 +1,4 @@
-"""A wooden construction puzzle with a laminated sample drawing and three loose pieces."""
+"""Five beech building blocks and a laminated elevation of a two-storey house."""
 
 from itertools import product
 
@@ -11,6 +11,9 @@ WOOD = 700  # kg/m³, solid beech, including the thin stain and painted details
 FRICTION = (.52, .37)
 BLUE = (.027, .178, .53)
 GOLD = (.87, .377, .037)
+JADE = (.017, .372, .176)
+LILAC = (.457, .174, .63)
+WALL_COLOURS = {"Blue": BLUE, "Gold": GOLD, "Jade": JADE, "Lilac": LILAC}
 RED = (.59, .059, .036)
 IVORY = (.86, .78, .60)
 INK = (.027, .043, .066)
@@ -24,12 +27,24 @@ def _circle(x, y, r):
     return CrossSection.circle(r, circular_segments=40).translate((x, y))
 
 
-def _wall_art(blue):
+def _wall_art(name):
     """Front elevation, with the horizontal coordinate increasing to the viewer's right."""
-    if blue:
+    if name == "Blue":
         trim = _rect(0, 19, 22, 21, 2) + _rect(0, 8.5, 26, 3, 1)
         panes = [_rect(x, y, 7.2, 6.7, .6) for x, y in product((-4.75, 4.75), (14.5, 23.5))]
         return trim, CrossSection.compose(panes)
+    if name == "Jade":
+        trim = _rect(0, 8.4, 29, 3, 1)
+        glass = CrossSection()
+        for x in (-6.4, 6.4):
+            trim += _rect(x, 16, 11.8, 15, .6) + _circle(x, 23.1, 5.9)
+            glass += _rect(x, 16.8, 7.3, 12.6, .4) + _circle(x, 23.1, 3.65)
+        return trim, glass
+    if name == "Lilac":
+        glass = _circle(0, 18.5, 9.8)
+        bars = _rect(0, 18.5, 2.2, 23, .4) + _rect(0, 18.5, 23, 2.2, .4)
+        return _circle(0, 18.5, 12.4), glass - bars
+    assert name == "Gold"
     surround = _rect(0, 13, 21, 21, .5) + _circle(0, 22, 10.5)
     door = _rect(0, 14, 15.5, 18, .5) + _circle(0, 22, 7.75)
     return surround, door - _circle(4.1, 15, 1.55)
@@ -45,8 +60,11 @@ def _decorate(m, solid, mat, depth, artwork):
     trim, wood = solid.split(stencil(artwork[0]))
     m.part("Block", wood, mat)
     inlay(m, "Border", trim, "Ivory", "Detail", stencil(artwork[1]), "Ink")
-    # The shallow paint lines do not change finger contact or mass distribution.
-    m.convex_collider("Block", solid, mat)
+
+
+def _bearing(m, name, z, size, material="Stain"):
+    """Keep a separate, planar contact patch inside the bevel at the real face height."""
+    m.collider(name, (0, 0, z), size, material, contact_offset_mm=.16)
 
 
 def _block(folder, name, colour):
@@ -58,11 +76,15 @@ def _block(folder, name, colour):
     return m
 
 
-def wall(blue):
-    m = (_block("house_blue_wall", "BlueWall", BLUE) if blue
-         else _block("house_gold_wall", "GoldWall", GOLD))
+def wall(name):
+    m = _block(f"house_{name.lower()}_wall", name + "Wall", WALL_COLOURS[name])
     solid = plate(0, 0, 18.5, 36, 36, 37, 3, 1.2)
-    _decorate(m, solid, "Stain", 36, _wall_art(blue))
+    _decorate(m, solid, "Stain", 36, _wall_art(name))
+    # Leave the rounded sides for the fingers. The cut planes at 0.9 and
+    # 36.1 mm meet the inset bearing boxes without overlapping them.
+    m.convex_collider("Block", solid ^ box(0, 0, 18.5, 40, 40, 35.2), "Stain")
+    _bearing(m, "Foot", .45, (32, 32, .9))
+    _bearing(m, "Top", 36.55, (32, 32, .9))
     smooth_turns(m, "Block", "Border", "Detail")
     m.export([ESTIMATES, "Rounded beech block, stained and printed on opposite faces. "
               "The parallel grain faces are 36 mm apart."], [BEECH])
@@ -79,6 +101,8 @@ def roof():
     core = section.extrude(42.2).translate((0, 0, -21.1))
     gable = Manifold.batch_hull([rim, core]).rotate((90, 0, -90))
     _decorate(m, gable, "Stain", 44, (_circle(0, 13.8, 7), _circle(0, 13.8, 4.2)))
+    m.convex_collider("Block", gable ^ box(0, 0, 20.9, 48, 110, 40), "Stain")
+    _bearing(m, "Underside", .45, (42.2, 100, .9))
 
     # Chimney foot is cut to the pitch. Keep the centreline clear for a pinch
     # between the gable ends. From the -X side the chimney is on the left.
@@ -92,49 +116,51 @@ def roof():
               "The circular decoration is a flush print on each gable end."], [BEECH])
 
 
-def _drawing(left, chimney):
+def _drawing(lower, upper, chimney):
     """Diagram printed in plan, with +X up the card and +Y to its reader's left."""
     # Use the same door and window motifs on the pieces and the card. Squeeze
     # the elevation slightly in X to keep the silhouette legible from -X.
     shapes = {}
-    white = _circle(0, 5.8, 2.3)
-    ink = _circle(0, 5.8, 1.15)
-    for name, u in (("Blue", -10.6 if left == "Blue" else 10.6),
-                    ("Gold", 10.6 if left == "Blue" else -10.6)):
-        shapes[name] = _rect(u, -6.8, 19.4, 13.4, .8)
-        frame, panes = _wall_art(name == "Blue")
-        white += frame.scale((.52, .35)).translate((u, -13.35))
-        ink += panes.scale((.52, .35)).translate((u, -13.35))
+    white = _circle(0, 11.1, 2.4)
+    ink = _circle(0, 11.1, 1.25)
+    for name in WALL_COLOURS:
+        u = -11.5 if name in (lower, upper) else 11.5
+        base = -18.9 if name in ("Blue", "Gold") else -6.15
+        shapes[name] = _rect(u, base + 6, 18, 12, .8)
+        frame, panes = _wall_art(name)
+        white += frame.scale((.5, .324)).translate((u, base))
+        ink += panes.scale((.5, .324)).translate((u, base))
 
     u = -14 if chimney == "Left" else 14
-    shapes["Red"] = CrossSection([[(-25, .85), (25, .85), (0, 14)]])
-    white += (_rect(u, 8.7, 6.1, 8.1, .4) - shapes["Red"]) + _rect(u, 13.1, 8.4, 2, .45)
+    shapes["Red"] = CrossSection([[(-27, 6.6), (27, 6.6), (0, 18)]])
+    white += (_rect(u, 15.3, 6, 7.3, .4) - shapes["Red"]) + _rect(u, 19.1, 8, 2, .45)
     shapes["White"] = white
     shapes["Ink"] = ink
     return shapes
 
 
 def _card(m):
-    pigments = {"Blue": BLUE, "Gold": GOLD, "Red": RED, "White": IVORY,
+    pigments = {**WALL_COLOURS, "Red": RED, "White": IVORY,
                 "Ink": (.009, .014, .022), "Card": (.026, .032, .043)}
     m.material("Laminate", (.5, .48, .4), .12, 0., 1250, (.43, .32))
     for name, rgb in pigments.items():
         m.material(name, rgb, .12, 0., 1250)
     m.gloss(["Laminate", *pigments])
     m.part("SealedEdge", plate(50, 0, 74.5, 48, 94, .4, 3.5, .12), "Laminate")
-    m.convex_collider("Card", plate(50, 0, 74.65, 48, 94, .7, 3.5), "Laminate")
+    # A native box keeps the thin laminate solid over the entire print.
+    m.collider("Card", (50, 0, 74.65), (46, 92, .7), "Laminate")
 
     # All pigments are perfectly flush. The card stays solid, with one uniform
-    # optical finish and one collision shape for all four printed elevations.
+    # optical finish and one collision shape for all eight printed elevations.
     surface = plate(50, 0, 74.85, 46, 92, .3, 2.5)
     variants = m.geometry.GetDefaultPrim().GetVariantSets().AddVariantSet("Design")
-    for left, chimney in product(("Blue", "Gold"), ("Left", "Right")):
-        name = left + chimney
+    for lower, upper, chimney in product(("Blue", "Gold"), ("Jade", "Lilac"), ("Left", "Right")):
+        name = lower + upper + chimney
         variants.AddVariant(name)
         variants.SetVariantSelection(name)
         with variants.GetVariantEditContext():
             blank = surface
-            for part, shape in reversed(_drawing(left, chimney).items()):
+            for part, shape in reversed(_drawing(lower, upper, chimney).items()):
                 stencil = shape.extrude(.5).rotate((0, 0, -90)).translate((50, 0, 74.6))
                 colour, blank = blank.split(stencil)
                 m.part(part + "Print", colour, part)
@@ -162,9 +188,11 @@ def board():
         boundary = plate(-50, y, 10, 42, 42, .35, 6)
         markings.append(boundary - plate(-50, y, 10, 38, 38, 1, 4))
         m.frame(side, (-50, y, 10))
+        m.frame("Upper" + side, (-50, y, 47))
     inlay(m, "Deck", deck, "WalnutStain", "Footprints", union(markings), "Paint")
-    m.convex_collider("Deck", deck, "WalnutStain")
-    m.frame("Gable", (-50, 0, 47))
+    m.convex_collider("Deck", deck ^ box(0, 0, 4.5, 210, 200, 9), "WalnutStain")
+    _bearing(m, "Floor", 9.5, (196, 180, 1), "WalnutStain")
+    m.frame("Gable", (-50, 0, 84))
 
     # Real supports keep the card horizontal and clear of the building area.
     for i, y in enumerate((-57, 57)):
@@ -185,8 +213,8 @@ def board():
 
 def build():
     board()
-    wall(True)
-    wall(False)
+    for name in WALL_COLOURS:
+        wall(name)
     roof()
 
 

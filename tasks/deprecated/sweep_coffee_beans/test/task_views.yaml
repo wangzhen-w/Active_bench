@@ -1,0 +1,10 @@
+sweep_coffee_beans:
+  title: 清扫咖啡豆
+  seed: 1
+  goal: 用木刷把撒在桌上的咖啡豆都扫进簸箕，提起簸箕，不能把豆子扫到地上。
+  initial: 木刷前方有几粒咖啡豆，簸箕斜面下的桌面被挡住。
+  shots:
+    - anchor: Pan
+      target: [53, 69, 4]
+      offset: [184, -30, 10]
+      caption: 从侧面可以看到，簸箕底部与桌面之间还藏着一粒咖啡豆。

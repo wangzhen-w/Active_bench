@@ -85,9 +85,12 @@ def _tab_shape(m, *, fixed=False):
     hit("Tongue", (-64., 0, 0), (29.9, 26., 10.), "Leather")
     hit("Hinge", (-43., 0, 0), (12., 24., 4.), "Leather")
     add("TongueRivet", union(disk(-43, 0, sign*2.16, 3., .32) for sign in (-1., 1.)), "Brass")
-    add("Crimp", plate(31., 0, 0, 8., 32., 5., 2., .25), "Lining")
+    crimp = plate(31., 0, 0, 8., 32., 5., 2., .25)
+    rivets = union(disk(21, v, s*2.72, 2., .44) for s in (-1., 1.) for v in (-9., 9.))
+    add("Crimp", crimp, "Lining")
     hit("Crimp", (31., 0., 0.), (8., 31., 5.), "Lining")
-    add("Rivets", union(disk(21, v, s*2.72, 2., .44) for s in (-1., 1.) for v in (-9., 9.)), "Brass")
+    add("Rivets", rivets, "Brass")
+    return crimp.translate(offset), rivets.translate(offset)
 
 
 def _stud(m, index, y):
@@ -114,14 +117,14 @@ def _casing(m):
     front = plate(183, 0, 12, 306, 243, 24, 46., 8.)
     m.part("FrontPocket", front, "Lining")
     m.convex_collider("FrontPocket", front, "Lining")
-    for name, material, z0, z1, bevel in (
-            ("Body", "Canvas", 24., 55., 12.), ("Gusset", "Lining", 55., 68., 1.),
-            ("Pack", "Canvas", 68., 147., 5.), ("Bead", "Binding", 147., 151., 1.1),
-            ("Base", "Lining", 151., 167., 5.)):
-        m.part(name, _shell(z0, z1, bevel), material)
+    pack = _shell(68., 147., 5.)
+    m.part("Body", _shell(24., 55., 12.), "Canvas")
+    m.part("Gusset", _shell(55., 68., 1.), "Lining")
+    m.part("Pack", pack, "Canvas")
+    m.part("Bead", _shell(147., 151., 1.1), "Binding")
+    m.part("Base", _shell(151., 167., 5.), "Lining")
     m.convex_collider("Case", _shell(24, 167, 10.), "Canvas")
     teeth = _shell(60., 63., .6, 1.3)-_shell(59., 64.)
-    m.part("Zip", teeth, "Alloy")
     sliders, pulls = [], []
     for j, sign in enumerate((-1., 1.)):
         x = 155+sign*13
@@ -129,8 +132,10 @@ def _casing(m):
         pulls.append((plate(0, 0, 0, 12, 5, 37, 1, .8)-box(0, 0, 2, 6, 7, 23))
                      .rotate((0, -sign*19, 0)).translate((x+6*sign, -167., 48)))
         m.collider(f"ZipPull{j}", (x+6*sign, -164., 48), (12., 11., 36.), "Leather", angles=(0., -sign*19., 0.))
-    m.part("Sliders", union(sliders), "Alloy")
-    m.part("ZipPulls", union(pulls), "Leather")
+    slides = union(sliders)
+    m.part("Zip", teeth - slides, "Alloy")
+    m.part("Sliders", slides, "Alloy")
+    m.part("ZipPulls", union(pulls) - slides, "Leather")
     # Stitched contrast strip on the foot. The side pocket has a gathered elastic cuff.
     foot = plate(0, 0, 0, 86, 212, 1.5, 9., .5).rotate((0, 90, 0)).translate((-.75, 0, 108))
     m.part("ReinforcedFoot", foot, "Lining")
@@ -138,13 +143,14 @@ def _casing(m):
                                 for z in (72., 144.) for y in range(-96, 97, 6)), "Binding")
     pocket = Manifold.batch_hull([plate(133., 158., 116., 160., 9., 39., 3., 1.),
                                   plate(132., 158., 84., 141., 7., 28., 3., 1.)])
-    m.part("BottlePocket", pocket, "Mesh")
+    # Count only the gathered mesh and edging outside the packed shell.
+    m.part("BottlePocket", pocket - pack, "Mesh")
     m.convex_collider("Pocket", pocket, "Mesh")
     trim = plate(133, 159, 140, 164, 12., 9, 4., 2.)
-    m.part("PocketBinding", trim, "Binding")
+    m.part("PocketBinding", trim - pack, "Binding")
     m.convex_collider("PocketBinding", trim, "Binding")
-    m.part("Ribs", union(plate(x, 162.5, 108, 3.5, 1., 50., .45, .2)
-                         for x in range(73, 201, 10)), "Lining")
+    ribs = union(plate(x, 162.5, 108, 3.5, 1., 50., .45, .2) for x in range(73, 201, 10))
+    m.part("Ribs", ribs - pocket, "Lining")
     # The loop is sewn into the crown, leaving the gap under the hand grip open.
     loop = plate(444, 0, 165, 84, 128, 22, 31, 2) - plate(444, 0, 165, 63, 107, 27, 20.5)
     m.part("CarryLoop", loop-box(381, 0, 165, 98, 150, 26), "Lining")
@@ -157,6 +163,13 @@ def _casing(m):
                    angles=(0., 0., -sign*43.))
 
 
+def _band(solid, axis, start, end):
+    """Cut a continuous bearing strip with the original rounded edges on either side."""
+    upper, low = solid.split_by_plane(axis, start)
+    high, middle = upper.split_by_plane(axis, end)
+    return middle.hull(), low.hull(), high.hull()
+
+
 def _padding(m, index, y):
     # Two raised back cushions leave a ventilation channel down the spine.
     wing = Manifold.batch_hull([
@@ -165,7 +178,17 @@ def _padding(m, index, y):
         plate(241, y, 186, 47, 68, 1., 17., .4),
     ])
     m.part(f"Wing{index}", wing, "Lining")
-    m.convex_collider(f"Wing{index}", wing, "Lining")
+    # Keep the full-thickness profile between the two lines of the textile
+    # bevel. The shallow slopes above this lip must survive convex cooking.
+    vertices = wing.to_mesh64().vert_properties[:, :3]
+    shoulder = vertices[:, 2]
+    bearing = Manifold.hull_points(vertices[(shoulder <= DECK) | (shoulder >= DECK+.8)])
+    strip, left, right = _band(bearing, (0, 1, 0), y-16., y+16.)
+    m.convex_collider(f"Wing{index}", strip, "Lining", cook_scale=128.)
+    for side, rim in enumerate((left, right)):
+        crown, foot = rim.split_by_plane((1, 0, 0), 194.)
+        m.convex_collider(f"Wing{index}Foot{side}", foot.hull(), "Lining", cook_scale=128.)
+        m.convex_collider(f"Wing{index}Crown{side}", crown.hull(), "Lining", cook_scale=128.)
     # Raised shoulder pad curves inwards on its way to the neck.
     inner = y*.74
     for name, mat, z, h, bevel, margin in (
@@ -196,22 +219,30 @@ def _padding(m, index, y):
     stitches.extend(box(0, 0, 0, 24., .72, .24).rotate((0, 0, angle)).translate((341, y, 216.52))
                     for angle in (-45., 45.))
     m.part(f"Stitch{index}", union(stitches), "Thread")
+    return cap
 
 
 def _harness(m):
     back = _shell(167., DECK, 2.5, -4.)
-    m.convex_collider("Back", back, "Mesh")
+    # Keep the long flat edge intact between the two curved ends.
+    deck, foot, crown = _band(back, (1, 0, 0), 49., 213.)
+    m.convex_collider("Back", deck, "Mesh", cook_scale=128.)
+    m.convex_collider("BackFoot", foot, "Mesh", cook_scale=128.)
+    m.convex_collider("BackCrown", crown, "Mesh", cook_scale=128.)
+    # The fixed tab seats in the leather. Trim its strap at the two fittings
+    # so the same volume doesn't contribute to both the hardware and the tape.
+    crimp, rivets = _tab_shape(m, fixed=True)
+    caps = []
     for i, y in enumerate((-SIDE, SIDE)):
         _stud(m, i, y)
-        _padding(m, i, y)
+        caps.append(_padding(m, i, y))
         patch = plate(39., y, 176.2, 61., 58., 1.6, 12., .35)
         back -= patch
-        m.part(f"Anchor{i}", patch, "Leather")
+        m.part(f"Anchor{i}", patch - rivets, "Leather")
         stitches = union(box(x, v, 177.06, 3., .8, .12) for x in range(20, 60, 5) for v in (y-26., y+26.))
         m.part(f"AnchorSeam{i}", stitches, "Thread")
     m.part("Back", back, "Mesh")
     # The other strap is fastened. Its edge stripe and hardware match the loose side.
-    _tab_shape(m, fixed=True)
     p0 = np.array([POST+LATCH+CRIMP, -SIDE, DECK+2.5])
     p1 = np.array([START[0], -SIDE, START[2]])
     mid = (p0+p1)/2
@@ -220,7 +251,7 @@ def _harness(m):
     for name, y, width, material in (("FixedStrap", 2., 22., "Tape"),
                                       ("FixedEdge", -10.5, 3., "Thread"), ("Cord", -12.5, 1., "Lining")):
         band = box(0, y, 0, run, width, THICK).rotate((0., angle, 0.)).translate(mid)
-        m.part(name, band, material)
+        m.part(name, band - crimp - caps[0], material)
     m.collider("FixedStrap", mid, (run, WIDTH, THICK), "Tape", angles=(0., angle, 0.))
 
 

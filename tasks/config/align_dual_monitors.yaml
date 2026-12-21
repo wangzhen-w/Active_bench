@@ -1,6 +1,13 @@
 instruction: Adjust the right monitor so the screens sit side by side, level and flush. Leave the left monitor in place.
 max_steps: 1250
-evaluation_seeds: [0, 1, 2, 6, 12, 14, 15, 23]
+evaluation_seeds: [
+    1, 2, 4, 6, 9, 13, 14, 20, 21, 23, 27, 30,
+    82, 84, 87, 88, 94, 95, 104, 110, 118, 119, 140, 145,
+    152, 167, 181, 185, 189, 196, 213, 215, 216, 220, 240, 250,
+    256, 258, 275, 276, 281, 282, 301, 302, 344, 347, 353, 389,
+    399, 422, 436, 461, 532, 554, 555, 584, 622, 623, 644, 645,
+    904, 1047, 1572, 1587,
+]
 table: robot_island
 objects:
   Stand: {asset: dual_monitors, position: [0, -0.106, 0.00004]}

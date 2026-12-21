@@ -14,6 +14,7 @@ from scipy.spatial.transform import Rotation
 from tasks.definitions.balance_scale import BalanceScale
 from tasks.registry import list_tasks, load_task
 from test.demos.catalog import CATALOG, moments, select_tasks
+from test.demos.contacts import ArmContacts
 from test.demos.check import check, check_path, check_phone, final_view, motion
 from test.demos.compat import video_sources
 from test.demos.compilation import timecode, timeline
@@ -25,13 +26,54 @@ from test.demos.record import observer_pose
 from test.demos.runner import jobs, layouts, take_dir
 from test.demos.replay import command, measured
 from test.demos.verify import phone_stills, replay_evidence, viewing_guide
-from test.demos.views import samples, trajectory
+from test.demos.views import load_views, samples, trajectory
 
 
 PATHS = json.loads((Path(__file__).parent / "demos" / "paths.json").read_text())
 
 
 class DemoTests(unittest.TestCase):
+    def test_contact_actor_id_can_be_reused_by_the_next_scene(self):
+        from test.demos.contacts import _path
+
+        paths = Mock()
+        paths.intToSdfPath.side_effect = ("/World/Gallery/Head", "/World/Timer/Knob")
+        with patch.dict("sys.modules", {"pxr": SimpleNamespace(PhysicsSchemaTools=paths)}):
+            self.assertEqual(_path(987), "/World/Gallery/Head")
+            self.assertEqual(_path(987), "/World/Timer/Knob")
+
+    def test_arm_contacts_distinguish_contact_forces_from_proximity(self):
+        fingers = ["/World/left_arm/link7", "/World/left_arm/link8"]
+        other_arm = ["/World/left_arm/link4", "/World/camera_arm/link2"]
+        scene = SimpleNamespace(settings=SimpleNamespace(dt=.004), scene=object())
+        env = SimpleNamespace(_steps=23, _sim=scene, _task=SimpleNamespace(objects={"Drive": object()}))
+        with patch("test.demos.contacts.robot_links", return_value=(fingers + other_arm, [(0, 1)])), \
+                patch.dict("sys.modules", {"omni.physx": Mock()}):
+            sensor = ArmContacts(env)
+        self.addCleanup(sensor.close)
+
+        def contact(a, b, impulse=.016):
+            header = SimpleNamespace(actor0=a, actor1=b, num_contact_data=2, contact_data_offset=0)
+            points = [SimpleNamespace(impulse=[impulse, 0, 0], separation=-.00008),
+                      SimpleNamespace(impulse=[0, 0, 0], separation=-.0004)]
+            with patch("test.demos.contacts._path", side_effect=lambda name: name):
+                sensor._update([header], points)
+
+        contact(*fingers)
+        contact(other_arm[0], "/World/Table/tabletop", 0.)
+        with self.assertRaisesRegex(ValueError, "No measured gripper contact"):
+            sensor.check()
+        contact("/World/Drive/Case", fingers[1])
+        sensor.check()
+        self.assertEqual(sensor.report[fingers[1] + " <> /World/Drive/Case"],
+                         dict(allowed=True, peak_n=4., depth_mm=.08, action_index=23))
+        for pair in [(fingers[0], "/World/Table/tabletop"), (other_arm[0], "/World/Drive/Case"),
+                     (fingers[0], other_arm[1]), tuple(other_arm)]:
+            sensor.report.clear()
+            contact(*pair)
+            with self.assertRaisesRegex(ValueError, "Unexpected robot contacts"):
+                sensor.check()
+
     def test_gallery_verifies_the_requested_suite_in_order(self):
         with TemporaryDirectory() as tmp:
             root = Path(tmp)
@@ -85,10 +127,11 @@ class DemoTests(unittest.TestCase):
         frame = np.eye(4)
         beam = np.eye(4)
         poise = np.eye(4)
-        poise[0, 3] = 28
+        beam[:3, :3] = Rotation.from_euler("y", -3.5, degrees=True).as_matrix()
+        poise[:3, 3] = beam[:3, 0] * 40
         pilot.pose.side_effect = {"Scale/Frame": frame, "Scale/Beam": beam, "Scale/Poise": poise}.__getitem__
         # Read a positive deflection after the trial, then a level beam after correction.
-        readings = iter(((2., 65.), (0., 61.)))
+        readings = iter(((2., 92.), (0., 83.)))
 
         def settle(seconds, tag):
             angle, position = next(readings)
@@ -98,8 +141,25 @@ class DemoTests(unittest.TestCase):
         pilot.hold.side_effect = settle
         task.play_once(pilot)
         pilot.look.assert_called_once_with("poise and needle")
-        np.testing.assert_allclose([call.args[4] for call in pilot.slide.call_args_list], [37., -4.])
+        np.testing.assert_allclose([call.args[4] for call in pilot.slide.call_args_list], [52., -9.])
+        for call in pilot.slide.call_args_list:
+            # Follow a change of push direction with the fingertip, not the palm.
+            self.assertLess(call.kwargs["lean"] * call.args[4], 0.)
         pilot.home.assert_called_once()
+
+    def test_wrist_lean_rotates_about_the_transverse_axis_without_tilting_the_push_path(self):
+        direction = np.array([0., -1., 0.])
+        centre = np.array([20., 30., 135.])
+        for travel, lean in ((12., -4.), (-12., 4.)):
+            pilot = Mock(spec=Pilot)
+            Pilot.slide(pilot, "L", "poise", centre, direction, travel, 22., 0., tilt=48., lean=lean)
+            align, push = pilot.move.call_args_list[1:3]
+            np.testing.assert_allclose(align.args[1], centre)
+            np.testing.assert_allclose(push.args[1] - centre, np.sign(travel) * 15. * direction)
+            # In this mounting the transverse axis is world X and the rail points along -Y.
+            expected = Rotation.from_euler("XY", [lean, -48.], degrees=True).as_matrix() @ Pilot.vertical(0.)
+            for call in pilot.move.call_args_list:
+                np.testing.assert_allclose(call.kwargs["rot"], expected, atol=1e-10)
 
     def test_experts_cover_the_registered_set_and_preserve_seed_zero(self):
         expected = [(name, seed) for name in CATALOG for seed in load_task(name).config.evaluation_seeds]
@@ -123,8 +183,13 @@ class DemoTests(unittest.TestCase):
             with self.assertRaises(FileExistsError):
                 jobs(folder, cases, resume=False, standalone=True)
             verify.assert_not_called()
+            verify.return_value = {"task": "balance_scale"}
             self.assertEqual(jobs(folder, cases, resume=True, standalone=True), cases[1:])
             verify.assert_called_once_with(take, layout=cases[0])
+            with self.assertRaisesRegex(ValueError, "contact report"):
+                jobs(folder, cases, resume=True, standalone=True, check_contacts=True)
+            verify.return_value["arm_contacts"] = {"pair": {"allowed": True}}
+            self.assertEqual(jobs(folder, cases, resume=True, standalone=True, check_contacts=True), cases[1:])
             verify.side_effect = ValueError("wrong layout")
             with self.assertRaisesRegex(ValueError, "wrong layout"):
                 jobs(folder, cases, resume=True, standalone=True)
@@ -158,15 +223,15 @@ class DemoTests(unittest.TestCase):
     def test_phone_stills_match_framing_and_shutter(self):
         from PIL import Image
 
-        phone = dict(initial=0, shadow=15, exposure=39)
-        phases = [[0, "initial"], [15, "shadow"], [31, "ready"], [43, "take photo"], [52, "end"]]
+        phone = dict(initial=0, framed=15, exposure=39)
+        phases = [[0, "initial"], [15, "framed"], [31, "ready"], [43, "take photo"], [52, "end"]]
         record = dict(phases=phases, phone_frames=phone)
         with TemporaryDirectory() as tmp:
             root = Path(tmp)
             for tag in phone:
                 Image.new("RGB", (900, 1200), "white").save(root / f"phone_{tag}.png")
             check_phone(root, record)
-            for bad in (dict(shadow=14), dict(exposure=31), dict(exposure=44), dict(exposure=38.5)):
+            for bad in (dict(framed=14), dict(exposure=31), dict(exposure=44), dict(exposure=38.5)):
                 with self.assertRaisesRegex(ValueError, "shutter"):
                     check_phone(root, dict(record, phone_frames=phone | bad))
             with self.assertRaisesRegex(ValueError, "shutter"):
@@ -178,7 +243,7 @@ class DemoTests(unittest.TestCase):
     def test_phone_movie_is_recorded_separately_and_agrees_with_its_stills(self):
         from PIL import Image
 
-        record = dict(task="photograph_homework", phone_frames=dict(initial=0, shadow=8, exposure=20))
+        record = dict(task="photograph_homework", phone_frames=dict(initial=0, framed=8, exposure=20))
         with TemporaryDirectory() as tmp:
             folder = Path(tmp)
             root = folder / "episodes" / record["task"]
@@ -347,54 +412,89 @@ class DemoTests(unittest.TestCase):
         for name, segments in PATHS.items():
             with self.subTest(task=name):
                 joints = [camera.home]
+                prefixes = {}
                 pilot = SimpleNamespace(
                     chains=chains, env=SimpleNamespace(dt=0.04), current=lambda _: joints[-1]
                 )
+
+                def validate_motion():
+                    poses = np.stack([camera.fk(q) for q in joints])
+                    poses[:, :3, 3] /= 1000
+                    nominal = np.zeros((len(poses), 20))
+                    nominal[:, 14:] = joints
+                    stats = motion(nominal[1:], nominal, poses, 25)
+                    self.assertGreater(stats["travel_m"], 0.01)
+                    self.assertLess(stats["max_speed_m_s"], 0.35)
+                    return poses, stats
+
                 for segment in segments:
                     if segment.get("alternative"):
+                        validate_motion()
                         joints = [camera.home]
+                    if "start_after" in segment:
+                        # Check the completed search branch before following a
+                        # different continuation of exactly the same prefix.
+                        validate_motion()
+                        joints = prefixes[segment["start_after"]].copy()
                     self.assertFalse(segment.get("shoulders") and segment.get("track"))
                     for side, angle in segment.get("shoulders", {}).items():
                         self.assertIn(side, ("L", "R"))
                         self.assertTrue(chains[side].low[0] <= angle <= chains[side].high[0])
                     joints.extend(trajectory(pilot, segment["q"], segment["t"]))
-                poses = np.stack([camera.fk(q) for q in joints])
-                poses[:, :3, 3] /= 1000
-                nominal = np.zeros((len(poses), 20))
-                nominal[:, 14:] = joints
-                stats = motion(nominal[1:], nominal, poses, 25)
-                self.assertGreater(stats["travel_m"], 0.01)
-                self.assertLess(stats["max_speed_m_s"], 0.35)
+                    prefixes[segment["tag"]] = joints.copy()
+                poses, stats = validate_motion()
                 if name == "build_card_house":
-                    # A sideways glance must keep the camera above the work area.
-                    shift = poses[:, :3, 3] - poses[0, :3, 3]
-                    self.assertLess(stats["travel_m"], 0.20)
-                    self.assertLess(np.max(np.abs(shift[:, 2])), 0.12)
-                    self.assertGreater(abs(shift[-1, 1]), abs(shift[-1, 2]))
-                if name == "mark_surface_defect":
-                    from pxr import Usd, UsdGeom
+                    stops = {tag: camera.fk(path[-1]) for tag, path in prefixes.items()}
+                    self.assertGreater(stats["travel_m"], .8)
+                    # Check the two alternate working views on opposite
+                    # sides of the board, including the actual tracking stops.
+                    self.assertLess(stops["turn left"][1, 3], -50)
+                    self.assertGreater(stops["turn right"][1, 3], 50)
+                    np.testing.assert_allclose(stops["turn left"], stops["first wall"], atol=.001)
+                    for tag in ("verify left", "verify right"):
+                        eye = stops[tag]
+                        # Finish in front of the house and below the working gaze.
+                        self.assertLess(eye[2, 3], stops["turn left"][2, 3] - 20)
+                        self.assertLess(eye[0, 3], -275.)
+                        self.assertLess(eye[2, 3], 185.)
 
-                    task = load_task(name)
-                    stage = Usd.Stage.CreateInMemory()
-                    task.setup(stage, seed=0)
-                    strip = task.objects["Lamp"].GetChild("Strip")
-                    light = UsdGeom.XformCache().GetLocalToWorldTransform(strip)
-                    # A strip's reflection moves with the eye even if the
-                    # optical axis stays on the same spot. Mirror the actual
-                    # emitter across the polished face of the three coupons.
-                    mirror = np.asarray(light.ExtractTranslation()) * 1000
-                    mirror[2] = 2 * 29 - (mirror[2] - TABLE_HEIGHT)
-                    views = [v for v in segments if not v.get("track")]
-                    for view, row in zip(views, (74, 0, -74), strict=True):
-                        frame = camera.fk(np.asarray(view["q"][-1]))
-                        eye = frame[:3, 3]
-                        ray = mirror - eye
-                        hit = eye + ray * ((29 - eye[2]) / ray[2])
-                        np.testing.assert_allclose(hit, [18, row, 29], atol=2.)
-                        x, y, z = frame[:3, :3].T @ (hit - eye)
-                        self.assertLess(np.hypot(x, y), -.31 * z)
+    def test_reflection_crosses_each_sample_for_every_registered_lamp_position(self):
+        try:
+            from pxr import Usd, UsdGeom
+        except ImportError:
+            self.skipTest("Run with scripts/usd_python.sh for the assembled kinematics")
+
+        name = "mark_surface_defect"
+        camera = offline_chains()["C"]
+        task = load_task(name)
+        for seed in task.config.evaluation_seeds:
+            with self.subTest(seed=seed):
+                stage = Usd.Stage.CreateInMemory()
+                task.setup(stage, seed=seed)
+                cache = UsdGeom.XformCache()
+
+                def position(prim):
+                    world = cache.GetLocalToWorldTransform(prim).ExtractTranslation()
+                    return np.asarray(world)*1000 - [0, 0, TABLE_HEIGHT]
+
+                tray = position(task.objects["Tray"])
+                plane = tray[2]+29
+                # Mirror the actual emitter across the polished surface.
+                mirror = position(task.objects["Lamp"].GetChild("Strip"))
+                mirror[2] = 2*plane - mirror[2]
+                views = [v for v in load_views(name, seed, camera).values() if not v.get("track")]
+                for view, row in zip(views, (74, 0, -74), strict=True):
+                    frame = camera.fk(np.asarray(view["q"][-1]))
+                    eye = frame[:3, 3]
+                    ray = mirror - eye
+                    hit = eye + ray * ((plane - eye[2]) / ray[2])
+                    np.testing.assert_allclose(hit - tray, [35, row, 29], atol=2.)
+                    x, y, z = frame[:3, :3].T @ (hit - eye)
+                    self.assertLess(np.hypot(x, y), -.31 * z)
 
     def test_domino_front_view_exposes_both_ends(self):
+        from itertools import product
+
         try:
             from pxr import Usd, UsdGeom
         except ImportError:
@@ -402,7 +502,8 @@ class DemoTests(unittest.TestCase):
         import trimesh
 
         name = "complete_domino_chain"
-        spec = load_task(name).config.objects["Board"]
+        config = load_task(name).config
+        spec = config.objects["Board"]
         stage = Usd.Stage.Open(str(spec.entry))
         board = stage.GetDefaultPrim()
         camera = offline_chains()["C"]
@@ -416,22 +517,24 @@ class DemoTests(unittest.TestCase):
                 process=False,
             )
 
-        # The number five includes every possible dot centre on each half.
+        # Five covers the centre and corners, six adds both edge centres.
         ends = ("Near", "Far")
         parts = ("Left", "Right", "BackPanel", "Cap", "Trim")
         covers = trimesh.util.concatenate([mesh(end + part) for end in ends for part in parts])
         to_board = Rotation.from_euler("z", -spec.yaw, degrees=True)
-        for end in ends:
-            board.GetVariantSet(end).SetVariantSelection("5")
+        for end, number in product(ends, (5, 6)):
+            board.GetVariantSet(end).SetVariantSelection(str(number))
             dots = mesh(end + "Pips").split()
-            self.assertEqual(len(dots), 5)
+            self.assertEqual(len(dots), number)
             points = np.vstack([d.vertices[np.isclose(d.vertices[:, 2], d.bounds[1, 2])] for d in dots])
             for label, joints in {"initial": camera.home, "front": read}.items():
-                with self.subTest(end=end, pose=label):
-                    lens = camera.fk(np.asarray(joints))[:3, 3] + [0, 0, TABLE_HEIGHT]
-                    eye = to_board.apply(lens / 1000 - spec.position)
-                    blocked = covers.ray.intersects_any(points, eye - points)
-                    self.assertTrue(np.all(~blocked if label == "front" else blocked))
+                lens = camera.fk(np.asarray(joints))[:3, 3] + [0, 0, TABLE_HEIGHT]
+                for signs in ((0, 0), *product((-1, 1), repeat=2)):
+                    with self.subTest(end=end, pose=label, number=number, corner=signs):
+                        shift = np.r_[np.multiply(config.board_range_mm, signs), 0.]
+                        eye = to_board.apply((lens - shift) / 1000 - spec.position)
+                        blocked = covers.ray.intersects_any(points, eye - points)
+                        self.assertTrue(np.all(~blocked if label == "front" else blocked))
 
     def test_camera_plot_uses_displacement_and_signed_roll(self):
         poses = np.tile(np.eye(4), (3, 1, 1))

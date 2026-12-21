@@ -41,7 +41,9 @@ def rack():
         m.frame(f"Bay{index}", (-3, 0, h))
         panel = plate(2, 0, h-2, 100, 96, 4, 1.5, .5)
         m.part(f"Shelf{index}", panel, "Alloy")
-        m.convex_collider(f"Shelf{index}", panel, "Alloy")
+        # A flat contact face at the bay datum lets the entire tray floor
+        # take the load as the wrist releases the projecting handle.
+        m.collider(f"Shelf{index}", (2, 0, h-2), (100, 96, 4), "Alloy")
     cover = plate(0, 0, 219, 104, 104, 4, 3.5, .75)
     bosses = union(disk(x, y, 220.5, 2.8, 1) for x in (-43, 43) for y in (-47.5, 47.5))
     slots = union(box(x, y, 220.8, .65, 4.2, .4) for x in (-43, 43) for y in (-47.5, 47.5))

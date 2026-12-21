@@ -20,33 +20,28 @@ CLIPS = {
     "clear_printer_jam": (2, -67),
     "recover_remote": (2, -82),
     "serve_tea_tin": (1, -92),
-    "route_parcel": (2, -74),
     "stamp_carton": (2, -29),
     "build_card_house": (1, -73),
     "insert_usb": (2, -88),
     "mark_surface_defect": (1, -21),
     "fit_clevis_pin": (2, -90),
     "set_audio_mix": (1, -60),
-    "reset_service_panel": (2, -60),
     "pack_spare_battery": (2, -86),
     "balance_scale": (2, -60),
     "shelve_tray": (2, -58),
     "set_dosing_volume": (2, -72),
     "set_timer_dial": (2, -63),
     "complete_domino_chain": (1, -88),
-    "serve_breakfast": (2, -90),
     "aim_spotlight": (2, -9),
-    "rack_clean_plate": (2, -70),
     "unplug_fan": (2, -64),
     "align_dual_monitors": (2, -63),
-    "sweep_coffee_beans": (2, -82),
     "steady_monitor_riser": (2, -69),
     "untwist_bag_strap": (1, 116),
     "clear_spray_arm": (2, -78),
     "photograph_homework": (2, -221),
     "hang_picture": (2, -102),
 }
-FOUR = {"serve_breakfast", "aim_spotlight", "unplug_fan", "clear_spray_arm"}
+FOUR = {"aim_spotlight", "unplug_fan", "clear_spray_arm"}
 PAPER, INK, SECONDARY = "0xf6f5f0", "0x192421", "0x526059"
 
 

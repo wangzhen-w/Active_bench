@@ -2,7 +2,7 @@
 
 import numpy as np
 
-from env.seed import sample_choice
+from env.seed import sample_choice, sample_xy
 from tasks.core.base_task import local_frame, select_variant
 from tasks.core.transfer_task import SelectionLimits, TransferTask, WorkstationConfig, arrange, tilt_deg
 
@@ -23,13 +23,24 @@ class MarkSurfaceDefect(TransferTask):
     station_mm = (168, 246, 29)
     item_mm = (188, 198, 320)  # Bounding envelope of the lamp about its weighted base.
 
+    def camera_offsets(self, seed):
+        x, y = sample_xy(seed, "inspection.tray", 25, 30)
+        lx, ly = sample_xy(seed, "inspection.lamp", 18, 16)
+        # The specular viewing direction moves opposite the light about the normal.
+        return {view: (x-.89*lx, y-.89*ly, 0.) for view in ("raking light", "inspect middle", "inspect right")}
+
     def setup(self, stage, *, seed):
         super().setup(stage, seed=seed)
         self._damaged, side = layout(seed)
         tray = self.objects[self.station]
         select_variant(tray, "Scuff", self._damaged)
         self._well = local_frame(tray, f"Well{self._damaged}")
-        arrange(self.objects[self.item], self.config.objects[self.item], dy_mm=side*196)
+        x, y = sample_xy(seed, "inspection.tray", 25, 30)
+        lx, ly = sample_xy(seed, "inspection.lamp", 18, 16)
+        mx, my = sample_xy(seed, "inspection.marker_start", 30, 20)
+        arrange(tray, self.config.objects["Tray"], dx_mm=x, dy_mm=y)
+        arrange(self.objects["Lamp"], self.config.objects["Lamp"], dx_mm=x+lx, dy_mm=y+ly)
+        arrange(self.objects[self.item], self.config.objects[self.item], dx_mm=mx, dy_mm=side*196+my)
 
     def play_once(self, p):
         """Sweep the reflection over all three samples before placing the marker."""
@@ -38,8 +49,18 @@ class MarkSurfaceDefect(TransferTask):
         p.look("inspect right")
         p.look("mark sample")
         side = "L" if p.pose("Marker")[1, 3] > 0 else "R"
-        p.transfer(self.item, "Tray", self._well, height=24.0, opening=46.0, pinch=30.3,
-                   high=86.0, drop=2.0, side=side, tilt=-32)
+        rot = p.rotation("y", -32) @ p.vertical(0)
+        p.pick(side, self.item, (0, 0, 24), rot, 46., 32.5, 86.)
+        well = p.fixture(self.station, self._well)
+        above = [*well[:2, 3], 86.]
+        p.move(side, above, rot=rot, t=1.52, linear=True, wait=.2, tag="carry Marker")
+        # Re-measure the grip inside the rim. The marker stays in the fingers
+        # until its flat base reaches the bottom of the recess.
+        p.guide(side, self.item, well, (0, 0, 4), 1.12, "enter rim")
+        p.guide(side, self.item, well, (0, 0, .08), .52, "seat Marker")
+        p.grip(side, 46., t=.36, wait=.24, tag="release Marker")
+        p.move(side, above, rot=rot, t=.96, linear=True, tag="clear Marker")
+        p.home(side, t=2.44)
 
     def placement(self, relative):
         limits = self.config.success

@@ -18,9 +18,11 @@ USD = unittest.skipUnless(find_spec("pxr"), "Run via bash scripts/usd_python.sh"
 
 
 class LayoutTests(unittest.TestCase):
-    def test_every_sample_occurs_once_with_each_marker_start(self):
+    def test_every_sample_occurs_with_each_marker_start(self):
         config = load_task(TASK).config
-        self.assertEqual(Counter(map(layout, config.evaluation_seeds)), Counter(product(range(3), (-1, 1))))
+        counts = Counter(map(layout, config.evaluation_seeds))
+        self.assertEqual(set(counts), set(product(range(3), (-1, 1))))
+        self.assertLessEqual(max(counts.values()) - min(counts.values()), 1)
         self.assertEqual(config.cue.kind, "glare")
         self.assertFalse(config.cue.paths)
 
@@ -96,7 +98,7 @@ class InspectionTests(unittest.TestCase):
         self.assertTrue(np.any(rough & bent))
         self.assertLess(np.mean(rough | bent), .2)  # Abrasion stays local to the tracks.
 
-    def test_all_six_layouts_match_the_visible_wear_and_supported_release(self):
+    def test_all_layouts_match_the_visible_wear_and_supported_release(self):
         from pxr import Usd, UsdGeom, UsdShade
 
         for seed in load_task(TASK).config.evaluation_seeds:
@@ -107,7 +109,7 @@ class InspectionTests(unittest.TestCase):
                 sample, side = layout(seed)
                 self.assertEqual(task.instruction, task.config.instruction)
                 self.assertEqual(tray.GetVariantSet("Scuff").GetVariantSelection(), str(sample))
-                self.assertAlmostEqual(episode.start["Marker"][1, 3]*1000, 196*side)
+                self.assertAlmostEqual(episode.start["Marker"][1, 3]*1000, 196*side, delta=20.)
                 wells = [episode.start["Tray"] @ local_frame(tray, f"Well{i}") for i in range(3)]
                 cache = UsdGeom.BBoxCache(Usd.TimeCode.Default(), [UsdGeom.Tokens.default_])
                 coupons = []

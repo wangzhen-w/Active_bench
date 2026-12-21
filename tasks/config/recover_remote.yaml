@@ -1,11 +1,17 @@
 instruction: Use the orange hook to pull the remote from under the stereo. Leave the whole remote buttons up on the table in front, set the tool down clear of it and keep the stereo in place.
 max_steps: 1000
-# Three lateral positions, two depths under the stereo and two independent handle starts.
-evaluation_seeds: [0, 1, 2, 3, 5, 6, 8, 10, 11, 23, 28, 29]
+# Vary the stereo, the remote within its footprint and the hook independently.
+evaluation_seeds: [
+  0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15,
+  16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 31, 32,
+  33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 48, 49,
+  50, 52, 53, 55, 57, 58, 61, 64, 66, 69, 76, 78, 83, 87, 112, 140
+]
 objects:
   Stereo: {asset: desktop_stereo, position: [0.120, -0.046, 0.76504]}
   Remote: {asset: stereo_remote, position: [0.147, -0.046, 0.76504]}
-  Hook: {asset: retrieval_hook, position: [-0.310, -0.232, 0.76504]}
+  # Leave room for the 56 mm return beside the recovered case, even at the nearest offset.
+  Hook: {asset: retrieval_hook, position: [-0.324, -0.262, 0.76504]}
 cue:
   kind: hidden
   description: Where is the remote between the legs of the stereo and where can the hook pass beside it to reach its far end?

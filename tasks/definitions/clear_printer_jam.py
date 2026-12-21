@@ -6,7 +6,7 @@ from math import atan2, degrees, pi
 import numpy as np
 from pydantic import Field, PositiveFloat
 
-from env.seed import sample_choice
+from env.seed import sample_choice, sample_uniform, sample_xy
 from tasks.core.base_task import (
     BaseTask, Config, Outcome, StableRelease, body_pose, local_frame, report_contacts, select_variant,
 )
@@ -57,6 +57,7 @@ def _hinge(stage, printer, cover):
 
 
 # Contact envelope in millimetres, including the low tongue and upper overhang.
+DRAW_MM = 17.
 LINER = tuple(product((-8., 43.), (-15.5, 15.5), (0., 3.)))
 PAPER = np.asarray([(*point, 1000.) for point in (
     *LINER,
@@ -85,8 +86,16 @@ class ClearPrinterJam(BaseTask):
         # retain the same pose for either jam at this strip location.
         paper = self.objects["Paper"]
         select_variant(paper, "roller", self.roller)
-        arrange(paper, specs["Paper"], dy_mm=strip)
-        arrange(self.objects["Tray"], specs["Tray"], dy_mm=tray)
+        x, y = sample_xy(seed, "printer.chassis", 16, 15)
+        for key in ("Printer", "Cover"):
+            arrange(self.objects[key], specs[key], dx_mm=x, dy_mm=y)
+        # The folded stack can skew slightly within the feed guides. Both
+        # edges of the backing must still fit between the rollers after a draw.
+        skew = sample_uniform(seed, "printer.skew", -6., 6.)
+        lateral = strip + sample_uniform(seed, "printer.margin", -15., 15.)
+        arrange(paper, specs["Paper"], dx_mm=x, dy_mm=y+lateral, yaw_deg=skew)
+        tx, ty = sample_xy(seed, "printer.bin", 25, 15)
+        arrange(self.objects["Tray"], specs["Tray"], dx_mm=tx, dy_mm=tray+ty)
         printer, cover = self.objects["Printer"], self.objects["Cover"]
         _hinge(stage, printer, cover)
         self._pivot = local_frame(printer, "Pivot")
@@ -110,7 +119,7 @@ class ClearPrinterJam(BaseTask):
 
     def play_once(self, p):
         """Inspect the underside of the fold, draw the liner flat and lift the scrap clear."""
-        self._move_cover(p, 84.)
+        self._move_cover(p, 96.)
         tray = p.fixture("Tray", self._floor)
         side = "L" if tray[1, 3] > 0 else "R"
         # Look in from the side opposite the working hand. Rise just enough
@@ -122,12 +131,15 @@ class ClearPrinterJam(BaseTask):
         axis = printer[:3, 0]
         trapped = np.sign(axis @ (end[:3, 3] - printer[:3, 3]))
         p.look("watch crease" if side == "R" else "watch crease right")
-        rot = p.rotation("y", -27) @ p.vertical(0)
+        yaw = degrees(atan2(paper[1, 0], paper[0, 0]))
+        rot = p.rotation("z", yaw) @ p.rotation("y", -27) @ p.vertical(0)
         grip = paper[:3, 3] + (0, 0, 40) - 5 * rot[:, 2]
         p.move(side, grip + (0, 0, 70), rot=rot, gap=53, t=2.56, tag="above crease")
         p.move(side, grip, rot=rot, t=1.08, linear=True, tag="crease")
-        p.grip(side, 34, t=.36, tag="pinch labels")
-        shifted = grip - axis * trapped * 18.5
+        p.grip(side, 36, t=.36, tag="pinch labels")
+        # Centre both the long liner end and the opposite edge of the
+        # accordion in the 58 mm throat, including the sampled skew.
+        shifted = grip - axis * trapped * DRAW_MM
         p.move(side, shifted, rot=rot, linear=True, t=.84, tag="liner free")
         high = shifted + (0, 0, 78)
         p.move(side, high, rot=rot, linear=True, t=1.08, tag="paper clear")
@@ -135,12 +147,15 @@ class ClearPrinterJam(BaseTask):
         above = np.array([*tray[:2, 3], high[2]])
         p.move(side, above, rot=rot, t=1.96, linear=True, tag="over scrap tray")
         seat = above + tray[:3, 3] - p.pose("Paper")[:3, 3]
-        p.move(side, seat + (0, 0, 3), rot=rot, t=1.20, linear=True, tag="set down")
+        # Slow the last few millimetres so the liner settles on the tray
+        # floor while supported between the pads, before releasing the grip.
+        p.move(side, seat + (0, 0, 6), rot=rot, t=1.2, wait=0, linear=True, tag="inside tray")
+        p.move(side, seat, rot=rot, t=.44, linear=True, tag="set down")
         p.grip(side, 53, t=.4, wait=.28, tag="release labels")
         p.move(side, above, rot=rot, t=1., linear=True, tag="empty hand")
         homes = {arm: np.r_[p.chains[arm].home, 0.] for arm in ("L", "R")}
         p.interpolate(homes, t=2.44, wait=.12, tag="hands clear")
-        self._move_cover(p, 18.)
+        self._move_cover(p, 1.)
 
     def _move_cover(self, p, target):
         frame, cover = p.pose("Printer"), p.pose("Cover")
@@ -151,13 +166,16 @@ class ClearPrinterJam(BaseTask):
         tab = p.fixture("Cover", self._tab)[:3, 3]
         rot = p.rotation("y", -34.) @ p.vertical(0)
         grip = tab - 5 * rot[:, 2]
-        p.move("R", grip + (-16, 0, 34), rot=rot, gap=50., t=2.6, tag="approach cover")
+        # Descend vertically at the near edge so the wrist clears the
+        # camera pedestal. Follow the lid almost to its stops before release.
+        approach = (0 if opening else -16, 0, 34)
+        p.move("R", grip + approach, rot=rot, gap=50., t=2.6, tag="approach cover")
         p.move("R", grip, rot=rot, t=1., linear=True, tag="at tab")
         p.grip("R", 31.5, t=.36, tag="grip tab")
-        p.swing("R", pivot, target-angle, 2.52, "open cover" if opening else "close cover", swivel=True)
+        p.swing("R", pivot, target-angle, 3., "open cover" if opening else "close cover", swivel=True)
         p.grip("R", 50., t=.4, wait=.32, tag="release tab")
         above = pivot + p.rotation("y", target-angle) @ (tab-pivot) - 5 * rot[:, 2]
-        retreat = (-40 if opening else -24, 0, 36)
+        retreat = (-40 if opening else 0, 0, 36)
         p.move("R", above + retreat, rot=rot, t=.92, linear=True, tag="clear cover")
         p.home("R", t=2.6)
 

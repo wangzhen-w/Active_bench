@@ -103,7 +103,8 @@ def cue_card(m):
     edge = plate(0, 0, 74.5, 48, 102, .4, 3.5, .12)
     face = plate(0, 0, 74.85, 46, 100, .3, 2.5)
     m.part("SealedEdge", edge, "Laminate")
-    m.convex_collider("CueCard", plate(0, 0, 74.65, 48, 102, .7, 3.5), "Laminate")
+    # A convex mesh this thin can collapse to a tetrahedron in PhysX.
+    m.collider("CueCard", (0, 0, 74.65), (46, 100, .7), "Laminate")
     header = union([lettering("MIC", 5.5, 16, 24, 74.6, .5),
                     lettering("MUSIC", 5.5, 16, -24, 74.6, .5),
                     box(0, 0, 74.85, 38, .7, .5)])
@@ -162,9 +163,14 @@ def fader(name, colour):
     stripe = box(0, 0, 6.5, 1.6, 34, 15)
     inlay(m, "Grip", cap - grooves - stem, colour, "IndexLine", stripe, "Index")
     smooth_turns(m, "Grip", "IndexLine", "Carriage")
-    # Four convex bands follow the saddle within 0.11 mm.
+    # Use the long flat sides as the pushing surfaces. Split them from
+    # the curved shoulder so the convex hull approximation of the saddle
+    # cannot move a contact inside the face of the fader.
     for i, x in enumerate((-6, -2, 2, 6)):
-        m.convex_collider(f"Grip{i}", cap ^ box(x, 0, 6.5, 4, 34, 15), colour)
+        band = box(x, 0, 6.5, 4, 34, 15) ^ box(0, 0, 6.5, 15, 34, 15)
+        m.convex_collider(f"Grip{i}", cap ^ band, colour)
+    for side, key in ((1, "Plus"), (-1, "Minus")):
+        m.collider(f"Push{key}", (side*7.75, 0, 6.5), (.5, 25.2, 11.7), colour)
     m.export(NOTES + [
         "Steel lever and a captive acetal runner of estimated density 1400 kg/m³. "
         "Groove relief and ink are omitted from the gripper contact surface.",

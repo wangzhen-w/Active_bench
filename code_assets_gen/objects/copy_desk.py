@@ -21,11 +21,17 @@ def phone():
     for mat in ("Steel", "Alloy", "Charcoal", "Ink", "Rubber", "Ivory"):
         m.material(mat, *MATERIALS[mat])
     m.material("Cell", (.026, .07, .08), .36, .21, 1620)
-    m.material("Glass", (.012, .019, .032), .17, .28, 2410)
+    m.material("Glass", (.009, .013, .021), .38, .1, 2410)
     m.finish(["Alloy"], tile_mm=36, pattern="brushed")
     m.finish(["Charcoal"], tile_mm=38, pattern="powder")
     luminous(m, "Display", (.77, .89, 1.), .53)
     luminous(m, "Ready", (.13, 1., .47), .65)
+    luminous(m, "Mode", (1., .71, .16), .75)
+    # Matte anti-reflection coating on the live preview and photo thumbnail.
+    m.material("Viewfinder", (.001, .001, .001), .35, 0., 1140)
+    panel = UsdShade.Shader.Get(m.looks, "/Looks/Viewfinder/Surface")
+    panel.CreateInput("useSpecularWorkflow", Sdf.ValueTypeNames.Int).Set(1)
+    panel.CreateInput("specularColor", Sdf.ValueTypeNames.Color3f).Set(Gf.Vec3f(.005))
 
     foot = plate(-91, 190, 11, 123, 94, 16, 14, 2)
     mat = plate(-91, 190, 1.5, 117, 88, 3, 12)
@@ -37,9 +43,9 @@ def phone():
     m.part("Post", post - disk(-91, 190, 130, 8, 225), "Alloy")
     m.convex_collider("Post", post, "Alloy")
     collar = disk(-91, 190, 221, 17, 29)
-    m.part("Collar", collar - post, "Charcoal")
-    m.convex_collider("Collar", collar, "Charcoal")
     knob = disk(0, 0, 0, 10, 12).rotate((90, 0, 0)).translate((-91, 212, 221))
+    m.part("Collar", collar - post - knob, "Charcoal")
+    m.convex_collider("Collar", collar, "Charcoal")
     m.part("ThumbNut", knob, "Ink")
     m.convex_collider("ThumbNut", knob, "Ink")
     boom = plate(-91, 93, 221, 21, 164, 14, 3, .8)
@@ -72,18 +78,33 @@ def phone():
         m.part(f"Glass{i}", window, "Glass")
         m.convex_collider(f"Lens{i}", lens, "Charcoal")
     m.part("Flash", disk(-15, 0, 229.45, 2.7, .3), "Ivory")
-    # Remote shutter mode. Keep the display free of a fabricated preview image.
+    # The physical display occupies a 3:4 window on the glass. Its emissive
+    # channel is driven by the rear lens when the simulator starts rendering.
+    def window(name, x, y, width, height, u, v0, v1):
+        m.part(name, box(x, y, 240.52, height, width, .04), "Viewfinder")
+        display = UsdGeom.Mesh.Get(m.geometry, "/OverheadPhone/Visuals/"+name)
+        uv = UsdGeom.PrimvarsAPI(display).CreatePrimvar("st", Sdf.ValueTypeNames.TexCoord2fArray,
+                                                       UsdGeom.Tokens.vertex)
+        uv.Set([(u*(.5 + (y-1000*py)/width), v0+(v1-v0)*(.5 + (1000*px-x)/height))
+                for px, py, _ in display.GetPointsAttr().Get()])
+
+    # One texture carries the live picture and the last exposure below it.
+    window("LiveView", -58, -25, 63, 84, 1., .2, 1.)
+    window("LastExposure", -119, -3, 11.4, 15.2, .25, 0., .2)
+
     def word(text, h, x, y=-25):
         return text_solid(text, h, .05).rotate((0, 0, -90)).translate((x, y, 240.5))
 
-    ring = disk(-117, -25, 240.525, 9.5, .05) - disk(-117, -25, 240.525, 8.4, .09)
-    m.part("Status", union([ring, disk(-117, -25, 240.525, 6.9, .05),
-                            word("REMOTE", 4.1, -54), word("4 : 3    JPG", 2.3, -63),
-                            word("1x", 2.6, -86), word("PHOTO", 2.3, -99)]), "Display")
-    m.part("Online", disk(-40, -25, 240.53, 1.6, .06), "Ready")
+    ring = disk(-119, -25, 240.525, 9.5, .05) - disk(-119, -25, 240.525, 8.4, .09)
+    m.part("Status", union([ring, disk(-119, -25, 240.525, 6.9, .05),
+                            word("4 : 3", 2.7, -7, -3), word("1x", 2.8, -7),
+                            word("JPG", 2.7, -7, -46), plate(-134, -25, 240.525, 1, 20, .05, .4)]),
+           "Display")
+    m.part("PhotoMode", word("PHOTO", 2.5, -105), "Mode")
+    m.part("Online", disk(5, -36, 240.53, 1.1, .06), "Ready")
     m.part("Notch", plate(5, -25, 240.54, 3.7, 13, .08, 1.8), "Ink")
     smooth_turns(m, "Collar", "Post", "ThumbNut", "Ring0", "Ring1", "Rim")
-    # The optional evaluation camera shares the rear lens' entrance pupil.
+    # Place the optical centre just outside the rear lens cover.
     lens = UsdGeom.Camera.Define(m.geometry, "/OverheadPhone/Lens")
     lens.AddTranslateOp().Set(Gf.Vec3d(0, 0, .2279))
     lens.AddRotateZOp().Set(-90)
@@ -93,7 +114,7 @@ def phone():
     lens.CreateClippingRangeAttr(Gf.Vec2f(.0005, 4.))
     m.export([
         "154 x 72 x 8.5 mm phone on a desktop copy stand. The clamp and collar are locked.",
-        "The rear camera covers a 4:3 image, 178 x 237 mm at the sheet. No image enters the policy.",
+        "The rear camera covers 178 x 237 mm at the sheet. Its live image is seen on the phone display.",
         "The phone core represents battery and circuitry at 1620 kg/m³. Cover glass estimated at 2410 kg/m³.",
         "Rubber linings share the clamp's collision envelope. Buttons and internal wiring omitted.", ESTIMATES,
     ], [STEEL, ALUMINIUM, ABS, SILICONE])
@@ -103,7 +124,7 @@ def lamp():
     folder = "swing_desk_lamp"
     base = link(folder, "Base", ("Charcoal", "Steel", "Rubber"), brushed=True)
     foot = disk(0, 0, 1.5, 79, 3)
-    steel = disk(0, 0, 10, 79, 14)
+    steel = disk(0, 0, 10, 79, 14, segments=80)
     edge = lathe([(0, 17), (79, 17), (79, 3), (82, 3), (82, 17), (79, 20),
                   (32, 20), (30, 23), (30, 30), (0, 30)])
     base.part("Pad", foot, "Rubber")
@@ -135,7 +156,7 @@ def lamp():
                    (33, 432), (25, 433.5), (0, 433.5)]).translate((0, 337, 0))
     luminous(m, "Opal", (1., .947, .86), 2.5)
     m.part("Shade", shell, "Charcoal")
-    m.part("Diffuser", disk(0, 337, 428, 31, 6), "Opal")
+    m.part("Diffuser", disk(0, 337, 428, 31, 6, segments=80), "Opal")
     m.convex_collider("Shade", disk(0, 337, 429.25, 35, 8.5), "Charcoal")
     emitter = UsdLux.DiskLight.Define(m.geometry, "/Boom/Diffuser")
     # Leave 2 mm to the optical face so shadow rays clear the diffuser.
@@ -179,13 +200,15 @@ def remote():
              [ABS, STEEL, SILICONE])
     m = link(folder, "Button", ("Ivory", "Ink"))
     button = disk(0, 0, 0, 13.5, 7)
-    m.part("Key", button, "Ivory")
-    m.convex_collider("Key", button, "Ivory")
     icon = plate(0, 0, 3.55, 10, 14, .1, 1.7) + plate(4.5, 0, 3.55, 4, 7, .1, 1)
     hole = disk(0, 0, 3.55, 3.6, .3) - disk(0, 0, 3.55, 2.4, .4)
-    m.part("Camera", icon - hole, "Ink")
+    # A flush inlay keeps the plunger's contact plane flat.
+    mark = (icon - hole).translate((0, 0, -.1))
+    m.part("Key", button - mark, "Ivory")
+    m.convex_collider("Key", button, "Ivory")
+    m.part("Camera", mark, "Ink")
     smooth_turns(m, "Key")
-    m.export(["27 mm circular key with a raised camera symbol."], [ABS])
+    m.export(["27 mm circular key with a flush camera symbol."], [ABS])
     remote = Assembly(folder, "CameraRemote")
     case = remote.body("Case")
     button = remote.body("Button", (-9, 0, 13.4))

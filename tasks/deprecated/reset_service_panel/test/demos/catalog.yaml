@@ -1,0 +1,6 @@
+reset_service_panel:
+  seed: 0
+  note: 查看遮檐下的通道号，只按住对应按键，随后松手。
+  moments:
+    - ["channel display",-12,"侧看通道号"]
+    - ["hold channel",-4,"按住 2 号键"]

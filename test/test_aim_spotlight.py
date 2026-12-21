@@ -12,7 +12,7 @@ import torch
 
 from tasks.core.base_task import local_frame
 from tasks.core.contact_sensors import ContactState
-from tasks.definitions.aim_spotlight import layout
+from tasks.definitions.aim_spotlight import ORDERS, PRINTS, layout
 from tasks.registry import load_task
 
 
@@ -23,7 +23,7 @@ USD = unittest.skipUnless(find_spec("pxr"), "Run via scripts/usd_python.sh")
 class GalleryTests(unittest.TestCase):
     def test_every_hanging_order_occurs_with_both_initial_angles(self):
         seeds = load_task(TASK).config.evaluation_seeds
-        self.assertCountEqual(map(layout, seeds), product(range(6), (-12.5, 12.5)))
+        self.assertEqual(set(map(layout, seeds)), set(product(range(6), (-12.5, 12.5))))
 
     @USD
     def test_all_three_prints_are_above_the_initial_views(self):
@@ -35,33 +35,77 @@ class GalleryTests(unittest.TestCase):
         env = Environment()
         task = load_task(TASK)
         stage = env.compose(Usd.Stage.CreateInMemory(), limits=task.config.scene_limits)
-        task.setup(stage, seed=45)
+        chain = offline_chains()["C"]
         cache = UsdGeom.XformCache()
-        display = task.device.GetChild("Display")
-        corners = []
-        for artwork in ("Sailboat", "Mountain", "Balloon"):
-            prim = display.GetChild(artwork)
-            pose = np.asarray(cache.GetLocalToWorldTransform(prim)).T
-            for y, z in product((-.066, .066), (-.087, .087)):
-                corners.append(pose @ [0., y, z, 1.])
-
-        def project(camera, pose):
-            field = np.array([camera.GetHorizontalApertureAttr().Get(), camera.GetVerticalApertureAttr().Get()])
-            points = np.linalg.solve(pose, np.asarray(corners).T).T
-            self.assertTrue((points[:, 2] < 0).all())
-            return points[:, :2] / -points[:, 2:3] * (2 * camera.GetFocalLengthAttr().Get() / field)
-
+        cameras = {}
         for name in ("cam_left_wrist", "cam_right_wrist", "cam_head"):
             sensor = env.cameras.get_camera(stage, name)
             pose = np.asarray(cache.GetLocalToWorldTransform(sensor.GetPrim())).T
-            self.assertTrue((project(sensor, pose)[:, 1] > 1.).all())
+            field = np.array([sensor.GetHorizontalApertureAttr().Get(), sensor.GetVerticalApertureAttr().Get()])
+            cameras[name] = pose, 2*sensor.GetFocalLengthAttr().Get()/field
+        def project(pose, scale):
+            points = np.linalg.solve(pose, np.asarray(corners).T).T
+            self.assertTrue((points[:, 2] < 0).all())
+            return points[:, :2] / -points[:, 2:3] * scale
 
-        chain = offline_chains()["C"]
-        views = load_views(TASK)
-        for tag in ("find sailboat", "check spotlight"):
-            pose = chain.fk(np.asarray(views[tag]["q"][-1]))
-            pose[:3, 3] = (pose[:3, 3] + [0, 0, TABLE_HEIGHT]) / 1000
-            self.assertTrue((np.abs(project(sensor, pose)) < .98).all())
+        for seed in task.config.evaluation_seeds:
+            with self.subTest(seed=seed):
+                stage = Usd.Stage.CreateInMemory()
+                task.setup(stage, seed=seed)
+                cache = UsdGeom.XformCache()
+                views = load_views(TASK, seed, chain)
+                for tag in ("find sailboat", "check spotlight"):
+                    pose = chain.fk(np.asarray(views[tag]["q"][-1]))
+                    pose[:3, 3] = (pose[:3, 3] + [0, 0, TABLE_HEIGHT]) / 1000
+                    cameras[tag] = pose, cameras["cam_head"][1]
+                corners = []
+                for artwork in PRINTS:
+                    prim = task.device.GetChild(artwork).GetChild("Print")
+                    pose = np.asarray(cache.GetLocalToWorldTransform(prim)).T
+                    for y, z in product((-.066, .066), (-.087, .087)):
+                        corners.append(pose @ [0., y, z, 1.])
+                for name, (pose, scale) in cameras.items():
+                    visible = project(pose, scale)
+                    if name.startswith("cam_"):
+                        self.assertGreater(visible[:, 1].min(), 1., name)
+                    else:
+                        self.assertLess(abs(visible).max(), .98, name)
+
+    @USD
+    def test_three_supported_stands_with_separate_ballast_and_clear_frames(self):
+        from pxr import Usd, UsdGeom, UsdPhysics
+
+        task = load_task(TASK)
+        for seed in task.config.evaluation_seeds:
+            stage = Usd.Stage.CreateInMemory()
+            task.setup(stage, seed=seed)
+            cache = UsdGeom.BBoxCache(Usd.TimeCode.Default(), [UsdGeom.Tokens.default_])
+            frames = []
+            for name in ORDERS[layout(seed)[0]]:
+                stand = task.device.GetChild(name)
+                self.assertTrue(stand.HasAPI(UsdPhysics.RigidBodyAPI))
+                self.assertGreater(UsdPhysics.MassAPI(stand).GetMassAttr().Get(), 1.)
+                footprint = cache.ComputeWorldBound(stand.GetChild("Visuals").GetChild("RubberFeet"))
+                self.assertAlmostEqual(footprint.ComputeAlignedRange().GetMin()[2], .76504, places=6)
+                # Along the load path there must be no air gap between successive parts.
+                chain = ["RubberFeet", "Deck", "Top", "Flange", "Upright", "Clamp", "Stem", "Bracket"]
+                boxes = []
+                for key in chain:
+                    part = stand.GetChild("Visuals").GetChild(key)
+                    boxes.append(cache.ComputeLocalBound(part).ComputeAlignedRange())
+                print_frame = stand.GetChild("Print")
+                backing = print_frame.GetChild("Visuals").GetChild("Backing")
+                boxes.append(cache.ComputeRelativeBound(backing, stand).ComputeAlignedRange())
+                for a, b in zip(boxes, boxes[1:]):
+                    delta = np.maximum(a.GetMin(), b.GetMin()) - np.minimum(a.GetMax(), b.GetMax())
+                    self.assertLess(delta.max(), 1e-6)
+                frames.append(local_frame(task.device, name))
+            for left, right in zip(frames, frames[1:]):
+                # Project both inner frame edges on the common separating axis.
+                a = left @ np.array([-.003, -.083, .534, 1.])
+                b = right @ np.array([-.003, .083, .534, 1.])
+                axis = (left[:3, 1] + right[:3, 1])/2
+                self.assertGreater((a-b)[:3] @ axis, .004)
 
     @USD
     def test_pan_is_passive_and_the_light_is_coaxial_with_the_rim(self):
@@ -97,8 +141,10 @@ class ScoringTests(unittest.TestCase):
         self.stage = Usd.Stage.CreateInMemory()
         self.task = task = load_task(TASK)
         task.setup(self.stage, seed=seed)
-        display = task.device.GetChild("Display")
-        self.art = local_frame(display, "Sailboat")
+        self.angles = {}
+        for name in PRINTS:
+            pose = local_frame(task.device, name)
+            self.angles[name] = np.degrees(np.arctan2(pose[1, 3], pose[0, 3]))
         cache = UsdGeom.XformCache()
         self.frames, self.data = {}, {}
         for link in task.links:
@@ -133,12 +179,12 @@ class ScoringTests(unittest.TestCase):
         for seed in load_task(TASK).config.evaluation_seeds:
             with self.subTest(seed=seed):
                 self.reset(seed)
-                self.assertGreater(self.tick().metrics["center_error_mm"], 80)
-                goal = round(np.degrees(np.arctan2(self.art[1, 0], self.art[0, 0])))
+                self.assertGreater(self.tick().metrics["center_error_mm"], 40)
+                goal = self.angles["Sailboat"]
                 self.pan(goal)
                 self.assertFalse(self.tick(65).success)  # No contact.
                 self.assertFalse(self.tick(65, "Head").success)
-                for wrong in {25, 0, -25} - {goal}:
+                for wrong in (self.angles["Mountain"], self.angles["Balloon"]):
                     self.pan(wrong)
                     self.assertFalse(self.tick(65).success)
                 self.pan(goal)
@@ -147,12 +193,13 @@ class ScoringTests(unittest.TestCase):
                 self.assertFalse(self.tick(40).success)
                 result = self.tick(25)
                 self.assertTrue(result.success)
-                self.assertLess(result.metrics["center_error_mm"], .001)
+                self.assertLess(result.metrics["center_error_mm"], 5.72)
                 self.pan(goal+3)
                 self.assertFalse(self.tick().success)
 
-    def test_moving_either_stand_is_irreversible(self):
-        for link, failure in (("Frame", "instrument_moved"), ("Display", "display_moved")):
+    def test_moving_any_stand_is_irreversible(self):
+        for link in ("Frame", *PRINTS):
+            failure = "instrument_moved" if link == "Frame" else "display_moved"
             self.reset(45)
             previous = self.frames[link]
             shifted = previous.copy()
@@ -160,6 +207,6 @@ class ScoringTests(unittest.TestCase):
             self.place(link, shifted)
             self.assertEqual(self.tick().failure, failure)
             self.place(link, previous)
-            self.pan(25)
+            self.pan(self.angles["Sailboat"])
             self.tick(touch="Head")
             self.assertFalse(self.tick(65).success)

@@ -1,13 +1,12 @@
-"""Read a variable-range analogue dial and turn its pointer to twenty minutes."""
+"""Read a variable-range analogue dial and turn its pointer to the requested time."""
 
 import numpy as np
 from pydantic import Field
 
-from env.seed import sample_choice
+from env.seed import sample_choice, sample_uniform
 from tasks.core.base_task import select_variant
 from tasks.core.instrument_task import InstrumentConfig, InstrumentTask, Limits, pitch_deg
 
-TARGET_MIN = 20
 SWEEP_DEG = 216
 
 
@@ -22,18 +21,39 @@ class TimerConfig(InstrumentConfig):
 
 def layout(seed):
     range_min = sample_choice(seed, "timer.range", (30, 60, 120))
-    start_deg = sample_choice(seed, "timer.start", (-6, 63))
+    start_deg = sample_choice(seed, "timer.start", (-18, 18))
     return range_min, start_deg
+
+
+def target_min(seed):
+    # The four major marks on either side of centre are shared by every face.
+    span, _ = layout(seed)
+    return sample_choice(seed, "timer.target", (1, 2, 4, 5)) * span // 6
+
+
+def placement(seed):
+    # The resting left fingers occupy part of the camera elbow's sweep
+    # when inspecting a dial close to the robot and far to its left.
+    dx = sample_uniform(seed, "timer.x", -9, 21)
+    return dx, sample_uniform(seed, "timer.y", -18, min(20., 1.2*(dx+9)))
 
 
 class SetTimerDial(InstrumentTask):
     Config = TimerConfig
     links = ("Frame", "Knob")
 
+    def instruction_for(self, seed):
+        return self.config.instruction.format(minutes=target_min(seed))
+
+    def camera_offsets(self, seed):
+        return {tag: (*placement(seed), 0) for tag in ("read dial", "watch pointer", "check dial")}
+
     def setup(self, stage, *, seed):
         from pxr import Gf
 
         super().setup(stage, seed=seed)
+        self.place(*placement(seed))
+        self.target_min = target_min(seed)
         self.range_min, start = layout(seed)
         select_variant(self.device.GetChild("Frame"), "range", self.range_min)
         # Preserve the fixed spindle tilt and turn about its local Y axis.
@@ -50,7 +70,7 @@ class SetTimerDial(InstrumentTask):
         grip = np.array([[0.0, -1.0, 0.0], [0.0, 0.0, 1.0], [-1.0, 0.0, 0.0]])
         cant = p.rotation("x", -3)
         start = p.pose("Timer/Knob")[:3, :3] @ cant @ grip
-        angle = SWEEP_DEG * (TARGET_MIN / self.range_min - 0.5)
+        angle = SWEEP_DEG * (self.target_min / self.range_min - 0.5)
         finish = frame @ p.rotation("y", angle) @ cant @ grip
         centre = pivot + frame @ [0.0, -34.5, 0.0]
         p.move("L", centre - 40 * start[:, 2], gap=33.0, rot=start, t=2.48, tag="face dial")
@@ -68,6 +88,7 @@ class SetTimerDial(InstrumentTask):
     def readout(self, relative, contacts):
         angle = pitch_deg(relative["Knob"])
         reading = self.range_min*(.5 + angle/SWEEP_DEG)
-        error = (reading - TARGET_MIN)*SWEEP_DEG / self.range_min
-        metrics = dict(range_min=self.range_min, reading_min=reading, angle_deg=angle, error_deg=error)
+        error = (reading - self.target_min)*SWEEP_DEG / self.range_min
+        metrics = dict(range_min=self.range_min, target_min=self.target_min, reading_min=reading,
+                       angle_deg=angle, error_deg=error)
         return contacts["Knob"].touched, abs(error) <= self.config.success.error_deg, metrics

@@ -9,6 +9,7 @@ from math import cos, radians, sin
 from manifold3d import Manifold
 import numpy as np
 from pxr import Gf, UsdGeom, UsdPhysics
+from scipy.spatial.transform import Rotation
 
 from .craft import ABS, ALUMINIUM, BEECH, ESTIMATES, disk, text_solid
 from .instrument_parts import Assembly
@@ -24,6 +25,7 @@ NOTES = [
 RAIL = (-78., 0., 175.)
 TILT = -50.
 BAYS = (54., 97., 140.)
+BAY_WIDTH = 42.98
 LEAD = "monitor_lead"
 
 
@@ -35,6 +37,10 @@ def _paint(m):
     m.finish(["Shell", "Ink"], tile_mm=82.)
 
 
+def _bay(y, width):
+    return face(12., y, 0, 24., width, 42., 1.2, .38)
+
+
 def _connector(m):
     """All three faces are the same size. Swap the whole bay including its collision shapes."""
     turn = (0., TILT, 0.)
@@ -43,38 +49,45 @@ def _connector(m):
     def add(name, solid, mat):
         m.part(name, solid.rotate(turn), mat, group)
 
-    def hit(name, center, size, mat, angle=0.):
-        # Turn the guide with the bay, including the rolled-in edges of the spring pair.
-        if angle:
-            body = box(0, 0, 0, *size).rotate((0, 0, angle)).translate(center)
-            m.convex_collider(name, body.rotate(turn), mat, group)
-        else:
-            x, y, z = center
-            t = radians(TILT)
-            m.collider(name, (x*cos(t)+z*sin(t), y, z*cos(t)-x*sin(t)), size, mat, group, turn)
+    def hit(name, center, size, mat):
+        x, y, z = center
+        t = radians(TILT)
+        m.collider(name, (x*cos(t)+z*sin(t), y, z*cos(t)-x*sin(t)), size, mat, group, turn)
 
     m.material("Gold", (.95, .46, .014), .38, .04, 1310, (.34, .22))
     m.material("Clip", (.56, .58, .61), .25, .92, 7900, (.19, .13), .0, (1750., .8))
     m.material("Brass", (.76, .46, .14), .28, .91, 8400)
-    shell = face(12., 0, 0, 24., 42.98, 42., 1.2, .38)
+    shell = _bay(0, BAY_WIDTH)
     cutout = face(8., 0, 0, 20., 26., 18., 3.3)
-    bore = face(7.7, 0, 0, 19., 20., 12., 2.1)
+    # A 10 mm plug has 0.50 mm running clearance on each broad face.
+    bore_height = 11.
+    bore = face(7.7, 0, 0, 19., 20., bore_height, 2.1)
     add("Case", shell - cutout, "Shell")
     add("Collar", face(.7, 0, 0, 2.6, 26., 18., 3.3, .45) - bore, "Gold")
-    add("Lining", (face(10., 0, 0, 16., 26., 18., 3.3) - bore)
-        - box(9., 0, 0, 9., 23., 5.), "Ink")
-    add("Pins", union(shaft(13.65, y, 0, 1.03, 7.3) for y in (-4.8, 4.8)), "Brass")
+    # The lining has seats for the pin roots and both stamped springs.
+    pins = union(shaft(13.65, y, 0, 1.03, 7.3) for y in (-4.8, 4.8))
+    leaves = [box(0, 0, 0, 6., .57, 4.).rotate((0, 0, -sign*13.)).translate((7., sign*9.56, 0))
+              for sign in (-1, 1)]
+    lining = face(10., 0, 0, 16., 26., 18., 3.3) - bore - box(9., 0, 0, 9., 23., 5.)
+    add("Lining", lining - pins - union(leaves), "Ink")
+    add("Pins", pins, "Brass")
     # Deep pin tips share the clearance inside the contact tunnels.
     hit("EndStop", (20.5, 0, 0), (7., 42.96, 42.), "Ink")
     for i, sign in enumerate((-1, 1)):
-        hit(f"Side{i}", (8.2, sign*15.73, 0), (17.6, 11.46, 42.), "Gold")
-        hit(f"Edge{i}", (8.2, 0, sign*13.5), (17.6, 20., 15.), "Gold")
-        # The ramp guides the nose. A steep back face drops into each retaining notch.
-        center = (7., sign*9.56, 0)
-        size = (6.0, .57, 4.)
-        angle = -sign*13.
-        add(f"Leaf{i}", box(0, 0, 0, *size).rotate((0, 0, angle)).translate(center), "Clip")
-        hit(f"Leaf{i}", center, size, "Clip", angle)
+        # Only the collar projects 0.6 mm beyond the case. Stop its flat lip
+        # at the 0.45 mm bevel so a pitched plug can bear on the metal rim.
+        hit(f"Side{i}", (8.5, sign*15.73, 0), (17., 11.46, 42.), "Shell")
+        hit(f"Lip{i}", (-.3, sign*11.275, 0), (.6, 2.55, 11.4), "Gold")
+        edge = 8.55 - bore_height/2
+        hit(f"Edge{i}", (8.2, 0, sign*(8.55 - edge/2)), (17.6, 20., edge), "Gold")
+        hit(f"Outer{i}", (8.5, 0, sign*14.775), (17., 20., 12.45), "Shell")
+        # The two spring ramps bear against the front barrel for a friction fit.
+        add(f"Leaf{i}", leaves[i], "Clip")
+        # Preserve the thickness of the 0.57 mm spring through collision cooking.
+        orient = Rotation.from_euler("YZ", (TILT, -sign*13.), degrees=True)
+        c = radians(TILT)
+        m.collider(f"Leaf{i}", (7*cos(c), sign*9.56, -7*sin(c)), (6., .57, 4.), "Clip", group,
+                   tuple(orient.as_euler("xyz", degrees=True)))
     # Lettering lies in the plane of the underside, aligned with the long axis of the screen.
     add("Label", text_solid("DC IN", 4.0).rotate((90, 0, -90)).translate((0, 0, 14.)), "Pearl")
     for group, ysize, zsize, label in (("Video", 17., 5.2, "HD"), ("Aux", 11., 4., "AUX")):
@@ -86,7 +99,7 @@ def _connector(m):
         hit("Connector", (11.8, 0, 0), (24.4, 42.97, 42.), "Shell")
 
 
-def _screen(m):
+def _screen(m, hinge):
     # The flat panel leans back a little. The full-width rail below has a steeper bevel.
     lean = (0., 11., 0.)
     foot = (-96., 0., 191.)
@@ -94,16 +107,27 @@ def _screen(m):
     m.material("Backlight", (.21, .24, .26), .36, .13, 550)
     m.material("Standby", (.98, .18, .005), .23, .22, 1230)
 
-    def panel(name, solid, mat):
-        m.part(name, solid.rotate(lean).translate(foot), mat)
+    # The sockets interchange in a common envelope. Cut one pocket per
+    # mounting position so the same screen parts fit all three port layouts.
+    rails = ((-194., BAYS[0]-21.5), (BAYS[-1]+21.5, 194.))
+    sections = [((left+right)/2, right-left) for left, right in rails]
+
+    def bay(y, width):
+        return _bay(y, width).rotate((0., TILT, 0.)).translate(RAIL)
+
+    pockets = union([bay(c, d) for c, d in sections] + [bay(y, BAY_WIDTH) for y in BAYS])
+
+    def panel(name, solid, mat, cut=None):
+        placed = solid.rotate(lean).translate(foot)
+        m.part(name, placed if cut is None else placed - cut, mat)
 
     outer = face(10., 0, 110.5, 20., 392., 221., 7., .95)
     recess = face(1., 0, 113., 5., 372., 209.25, 2.)
     inside = face(10.9, 0, 110.5, 14.8, 387., 216., 5.5)
     vents = union(face(19, y, 200., 6., 2.25, 18., 1.) for y in range(-147, 148, 6))
-    panel("Panel", outer - recess - inside - vents, "Shell")
+    panel("Panel", outer - recess - inside - vents, "Shell", pockets + hinge)
     panel("Glass", face(2.1, 0, 113., 2.8, 372., 209.25, 2., .3), "LCD")
-    panel("LightGuide", face(7., 0, 112., 7., 381., 212., 2.), "Backlight")
+    panel("LightGuide", face(7., 0, 112., 7., 381., 212., 2.), "Backlight", pockets)
     panel("Grille", box(17.7, 0, 200, 1.2, 300, 19), "Ink")
     panel("Light", shaft(-.19, -168., 4.4, 1.22, .38), "Standby")
     panel("Badge", text_solid("N O R T H", 3.7).rotate((90, 0, -90)).translate((0, 0, 4.2)), "Alloy")
@@ -111,10 +135,8 @@ def _screen(m):
     m.collider("Panel", (foot[0] + 10*cos(t) + 110.5*sin(t), 0, foot[2] - 10*sin(t) + 110.5*cos(t)),
                (20, 391., 220.), "Shell", angles=lean)
     # Join the three modular bays to the fixed sections of the rail.
-    for i, (left, right) in enumerate(((-194., BAYS[0]-21.5), (BAYS[-1]+21.5, 194.))):
-        c, d = (left+right)/2, right-left
-        body = face(12., c, 0, 24., d, 42., 1.2, .38)
-        m.part(f"Rail{i}", body.rotate((0, TILT, 0)).translate(RAIL), "Shell")
+    for i, (c, d) in enumerate(sections):
+        m.part(f"Rail{i}", bay(c, d), "Shell")
         m.collider(f"Rail{i}", (RAIL[0]+12*cos(radians(TILT)), c, RAIL[2]-12*sin(radians(TILT))),
                    (24., d, 42.), "Shell", angles=(0, TILT, 0))
     _connector(m)
@@ -146,15 +168,17 @@ def _stand(m):
         m.collider(f"Column{i}", (24, sign*21.5, 180.), (31, 14, 204), "Alloy")
     for i, (low, high) in enumerate(((78., 107.5), (152.5, 282.))):
         m.collider(f"Spine{i}", (24, 0, (low+high)/2), (31, 29, high-low), "Alloy")
-    m.part("Hinge", face(-26., 0, 257., 69., 54., 33., 7., 1.), "Shell")
+    hinge = face(-26., 0, 257., 69., 54., 33., 7., 1.)
+    m.part("Hinge", hinge, "Shell")
     m.collider("Hinge", (-26., 0, 257.), (69., 54., 33.), "Shell")
+    return hinge
 
 
 def display():
     m = Model("desktop_monitor", "Monitor")
     _paint(m)
-    _stand(m)
-    _screen(m)
+    hinge = _stand(m)
+    _screen(m, hinge)
     options = {}
     for i in range(len(BAYS)):
         order = ("Inlet", "Video", "Aux")
@@ -206,6 +230,7 @@ def keyboard():
 
 CABLE_NOTES = [ESTIMATES, "Short output cord and unpowered adapter for testing mechanical mating.",
                "Jacket modelled as short massive links and cone-limited spherical joints.",
+               "Each pivot ball fits in the next jacket. Capsule contacts cover both ends of every link.",
                "Adjacent ends share a joint. Other cable contacts and gravity remain active.",
                "Tip holes and cable overmould ribbing are represented by their outer contact envelope."]
 PITCH = 24.
@@ -228,14 +253,26 @@ def _plug():
     m.part("Band", face(15., 0, 12.5, 2., 26., 25., 3., .22), "Band")
     m.part("Cap", face(17., 0, 12.5, 2., 26., 25., 3., .62), "Shell")
     m.collider("Cap", (16., 0, 12.5), (4., 26., 25.), "Shell")
-    # Notches have physical shoulders. Grasping, lifting and mating never add a joint.
+    # The relieved waist has solid shoulders. No joint is added during manipulation.
     tip = face(26., 0, 12.5, 16., 18., 10., 1.75, .86)
     cut = union(box(24.1, s*9., 12.5, 4.4, 2.5, 12.) for s in (-1, 1))
-    holes = union(shaft(30., y, 12.5, 1.87, 10.) for y in (-4.8, 4.8))
-    m.part("Connector", tip - cut - holes, "Barrel")
-    m.part("Terminals", union(shaft(29., y, 12.5, 1.87, 8.) - shaft(29., y, 12.5, 1.47, 10.)
-                              for y in (-4.8, 4.8)), "Copper")
-    m.collider("Root", (19.95, 0, 12.5), (3.9, 18., 10.), "Barrel")
+    # Two slotted copper liners allow for pitch as the hanging cable loads the plug.
+    # A rolled flare meets the guide chamfer. Electrical contact is not simulated.
+    def slot(y, start, end, radius, outer=-1.):
+        tube = Manifold.cylinder(end-start, radius, outer, circular_segments=40).rotate((0, 90, 0))
+        return Manifold.batch_hull([tube.translate((start, y, 12.5+dz)) for dz in (-1.1, 1.1)])
+
+    holes, terminals = [], []
+    for y in (-4.8, 4.8):
+        sleeve = slot(y, 25., 32.5, 1.56) + slot(y, 32.5, 33., 1.56, 1.81)
+        bore = slot(y, 24., 32.5, 1.16) + slot(y, 32.5, 34., 1.16, 1.91)
+        holes.append(sleeve + slot(y, 33., 35., 1.81, 2.41))
+        terminals.append(sleeve - bore)
+    m.part("Connector", tip - cut - union(holes), "Barrel")
+    m.part("Terminals", union(terminals), "Copper")
+    # After release, the cable pitches the barrel against the mouth in a few ticks.
+    # Detect that approach early without changing the resting fit or the spring ramps.
+    m.collider("Root", (19.95, 0, 12.5), (3.9, 18., 10.), "Barrel", contact_offset_mm=0.24)
     m.collider("Neck", (24.1, 0, 12.5), (4.4, 15.5, 10.), "Barrel")
     m.collider("Front", (29.75, 0, 12.5), (6.9, 18., 10.), "Barrel")
     m.convex_collider("Guide", Manifold.batch_hull([
@@ -254,9 +291,11 @@ def _accessories():
     segment.material("Jacket", (.018, .023, .034), .61, .01, 1460, (.56, .43), .01)
     segment.finish(["Jacket"], tile_mm=42.)
     tube = shaft(-PITCH/2, 0, 0, RADIUS, PITCH)
-    end = Manifold.sphere(RADIUS, 20).translate((-PITCH, 0, 0))
-    segment.part("Insulation", tube+end, "Jacket")
-    segment.convex_collider("Cable", tube, "Jacket")
+    # Keep one segment's volume per pitch and a circular contact radius as
+    # the wire rolls. A cooked convex mesh can lose the tiny end facets.
+    ball = Manifold.sphere(RADIUS, 40)
+    segment.part("Insulation", tube - ball + ball.translate((-PITCH, 0, 0)), "Jacket")
+    segment.capsule_collider("Cable", (-PITCH/2, 0, 0), RADIUS, PITCH, "Jacket")
     segment.export(CABLE_NOTES, [ABS])
 
     m = Model(LEAD+"/Adapter", "Adapter")

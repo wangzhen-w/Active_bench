@@ -1,4 +1,4 @@
-"""Physical gauge tests for the three bench instruments, without robot control.
+"""Physical gauge tests for the free-standing balance and timer, without robot control.
 
 Replace the robot fingers with driven contact probes.
 Use the real task contact filters, force thresholds and success conditions.
@@ -16,15 +16,15 @@ from env.simulation.config import SimulationSettings
 from tasks.registry import load_task
 
 DEVICES = {
-    "balance_scale": (-.23, .25),
-    "set_timer_dial": (-.23, -.25), "reset_service_panel": (.19, -.25),
+    "balance_scale": (-.04, .175),
+    "set_timer_dial": (-.04, -.24),
 }
 
 
 def fixture_links(scene):
     # Distant probes cannot act as the two fingers of the same gripper.
-    names = ("ScaleProbe", "TimerProbe", "ConsoleProbe")
-    return ["/World/"+name for name in names], [(0, 1), (1, 2)]
+    names = ("ScaleProbe", "TimerProbe")
+    return ["/World/"+name for name in names], [(0, 1)]
 
 
 def check_mass(sim, task):
@@ -101,27 +101,28 @@ def probe(task, anchor, dimensions, axis, end, retract, *, roller=None, start=0.
 def gauges(tasks, wrong):
     from pxr import UsdPhysics
 
-    timer, console = tasks["set_timer_dial"], tasks["reset_service_panel"]
+    timer = tasks["set_timer_dial"]
     scale = tasks["balance_scale"]
     arm = UsdPhysics.MassAPI(scale.device.GetChild("Beam"))
     poise = UsdPhysics.MassAPI(scale.device.GetChild("Poise"))
     # Static torque balance determines the fixture target, not the scorer.
-    balance = (scale.charge_g*.092 - arm.GetMassAttr().Get()*1000*arm.GetCenterOfMassAttr().Get()[0])
+    load_x = scale.device.GetChild("Load").GetAttribute("xformOp:translate").Get()[0]
+    balance = -scale.charge_g*load_x - arm.GetMassAttr().Get()*1000*arm.GetCenterOfMassAttr().Get()[0]
     x = balance/poise.GetMassAttr().Get()
     start = 1000*scale.device.GetChild("Poise").GetAttribute("xformOp:translate").Get()[0]
     side = np.sign(x-start)
     shift = x-start+1.3*side
     slider = probe(scale, (start-14.7*side, 0, 117), (5, 9, 5), "X", shift, shift-6*side)
 
-    angle = 216*(20/timer.range_min-.5)
+    angle = 216*(timer.target_min/timer.range_min-.5)
+    if wrong:
+        angle = -angle
     start = timer.device.GetChild("Knob").GetAttribute("xformOp:rotateXYZ").Get()[1]
     side = np.sign(angle-start)
     dial = probe(timer, (0, 0, 0), (5, 11, 5), "Y", angle+.25*side, angle-9*side,
                  roller=(-12.9*side, -32, 9), start=start-9*side)
 
-    key = (console.channel % 3)+1 if wrong else console.channel
-    press = probe(console, (56*(key-2), 13, 87), (12, 12, 8), "Z", -6.2, 0)
-    return [slider, dial, press]
+    return [slider, dial]
 
 
 def trial(ctx, index, wrong):
@@ -134,7 +135,7 @@ def trial(ctx, index, wrong):
     for name, (x, y) in DEVICES.items():
         task = tasks[name] = load_task(name)
         seed = task.config.evaluation_seeds[index]
-        # The three independent fixtures share a stage in this test. Move
+        # The two independent fixtures share a stage in this test. Move
         # each stand with its device and give it a distinct prim path.
         objects = task.config.objects
         dx, dy, _ = objects[task.config.device].position
@@ -158,8 +159,8 @@ def trial(ctx, index, wrong):
             initial = task.evaluate()
             assert not initial.success and not initial.failure
             if name == "balance_scale":
-                # The unknown charge tips the beam all the way to a stop.
-                np.testing.assert_allclose(abs(initial.metrics["beam_deg"]), 3.5, atol=.02)
+                # The near-balance starts leave the needle between its stops.
+                assert task.config.success.level_deg < abs(initial.metrics["beam_deg"]) <= 3.53, initial
             if name == "set_timer_dial":
                 start = task.device.GetChild("Knob").GetAttribute("xformOp:rotateXYZ").Get()[1]
                 np.testing.assert_allclose(initial.metrics["angle_deg"], start, atol=.02)
@@ -170,14 +171,12 @@ def trial(ctx, index, wrong):
             for name, task in tasks.items():
                 result = task.evaluate()
                 assert not result.success or result.metrics["released"]
-                if name == "reset_service_panel" and step == 499:
-                    depth = result.metrics["other_depth_mm" if wrong else "depth_mm"]
-                    assert 2.6 < depth <= 4.32 and not result.success
         for name, task in tasks.items():
             result = task.evaluate()
             print("END", index, name, result, flush=True)
-            if wrong and name == "reset_service_panel":
-                assert not result.success and result.failure == "wrong_channel"
+            if wrong and name == "set_timer_dial":
+                assert not result.success and result.metrics["operated"] and result.metrics["released"], result
+                assert abs(result.metrics["error_deg"]) > 30., result
             else:
                 assert result.success and result.metrics["operated"] and result.metrics["released"], result
     finally:

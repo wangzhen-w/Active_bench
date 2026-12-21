@@ -41,8 +41,13 @@ def main():
                 for axis, allowed in limits.items():
                     assert scene[axis] in allowed, (scene_seed, name, axis, allowed)
                 stages[key] = stage
+            placements = {}
             for layout_seed in spec.config.evaluation_seeds:
                 signature = episode_signature(stages[key], spec, layout_seed)
+                # A different instruction is not evidence that the physical scene changed.
+                other = placements.setdefault(signature[0], layout_seed)
+                assert other == layout_seed, f"{name} has identical initial scenes for layouts {other}, {layout_seed}"
+                assert signature[1] == spec.instruction_for(layout_seed), f"Inconsistent goal for {name} {layout_seed}"
                 previous = layouts.setdefault((name, layout_seed), signature)
                 assert previous == signature, f"{name} {layout_seed} changed with scene {scene_seed}"
                 counts[scene_seed] += 1

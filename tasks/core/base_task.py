@@ -16,7 +16,7 @@ class Config(BaseModel):
 
 
 Name = Annotated[str, Field(pattern=r"^[A-Za-z][A-Za-z0-9_]*$")]
-Seed = Annotated[int, Field(strict=True, ge=0)]
+Seed = Annotated[int, Field(strict=True, ge=0, lt=2**63)]
 
 
 class ObjectConfig(Config):
@@ -157,14 +157,21 @@ class Outcome:
 
 class BaseTask(ABC):
     Config = TaskConfig
+    viewfinder = None
 
     def __init__(self, config: TaskConfig):
         self.config = config
         self.instruction = config.instruction
         self.outcome = Outcome(False, {})
 
+    def instruction_for(self, seed: int) -> str:
+        """Resolve the public goal independently of privileged scene measurements."""
+        return self.config.instruction
+
     def setup(self, stage, *, seed: int):
         """Place objects on a fresh stage before physics starts."""
+        self.seed = seed
+        self.instruction = self.instruction_for(seed)
         self.objects = {name: place_object(stage, name, spec) for name, spec in self.config.objects.items()}
 
     def reset(self, simulation):

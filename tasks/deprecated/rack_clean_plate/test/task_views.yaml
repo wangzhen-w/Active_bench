@@ -1,0 +1,14 @@
+rack_clean_plate:
+  title: 把洗好的餐盘放入沥水架
+  seed: 2
+  goal: 将单独托架上的蓝边小餐盘竖放到沥水架唯一的空槽里，别碰倒其他餐具。
+  initial: 砧板和筷笼挡住了后面的盘槽，起始视角看不出哪一格是空的。
+  shots:
+    - anchor: Rack
+      target: [62, 65, 80]
+      offset: [-42, 0, 258]
+      caption: 从上方看清两道蓝色盘沿和中间空着的盘槽。
+    - anchor: CleanPlate
+      target: [0, 0, 0]
+      offset: [0, -235, 114]
+      caption: 夹住蓝色盘沿，先把餐盘提离单独的托架。

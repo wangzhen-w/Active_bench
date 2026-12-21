@@ -5,7 +5,7 @@ from itertools import product
 import numpy as np
 from pydantic import Field
 
-from env.seed import sample_choice
+from env.seed import sample_choice, sample_xy
 from tasks.core.base_task import BaseTask, Outcome, StableRelease, body_pose, local_frame, report_contacts, select_variant
 from tasks.core.contact_sensors import Contacts
 from tasks.core.transfer_task import SelectionLimits, WorkstationConfig, arrange, corner_motion_mm, tilt_deg
@@ -45,12 +45,22 @@ def fit(pose, limits):
 class PackSpareBattery(BaseTask):
     Config = BatteryConfig
 
+    def camera_offsets(self, seed):
+        x, y = sample_xy(seed, "battery.charger", 24, 20)
+        # The oblique window stays clear of the overhead lamps across this
+        # range. Keep the camera elbow clear of its lower limit.
+        return {"charge bars": (10. + .4*x, .6*y, 0.)}
+
     def setup(self, stage, *, seed):
         super().setup(stage, seed=seed)
         self.bay, y, yaw = layout(seed)
         self.item = "Pack" + self.bay
         select_variant(self.objects["Charger"], "Charge", self.bay)
-        arrange(self.objects["Case"], self.config.objects["Case"], dy_mm=y, yaw_deg=yaw)
+        x, dy = sample_xy(seed, "battery.charger", 24, 20)
+        for key in ("Charger", *PACKS):
+            arrange(self.objects[key], self.config.objects[key], dx_mm=x, dy_mm=dy)
+        cx, cy = sample_xy(seed, "battery.case", 17, 13)
+        arrange(self.objects["Case"], self.config.objects["Case"], dx_mm=cx, dy_mm=y+cy, yaw_deg=yaw)
         self._seat = local_frame(self.objects["Case"], "Seat")
         for prim in self.objects.values():
             report_contacts(prim)
@@ -71,8 +81,19 @@ class PackSpareBattery(BaseTask):
         case = p.pose("Case")
         yaw = np.degrees(np.arctan2(case[1, 0], case[0, 0]))
         side = "L" if case[1, 3] > 0 else "R"
-        p.transfer(self.item, "Case", self._seat, height=19.5, opening=49.0, pinch=34.0,
-                   high=101.0, drop=3.2, yaw=yaw, side=side)
+        rot = p.rotation("y", -6.) @ p.vertical(0)
+        p.pick(side, self.item, (0, 0, 19.5), rot, 49., 34., 98.)
+        seat = p.fixture("Case", self._seat)
+        above = (*seat[:2, 3], 98.)
+        rot = p.rotation("z", yaw) @ rot
+        p.move(side, above, rot=rot, t=2.04, linear=True, wait=.2, tag="carry " + self.item)
+        # Guide the contact strip into the foam recess and support the pack
+        # until its base is on the pocket floor.
+        p.guide(side, self.item, seat, (0, 0, 6), .92, "enter pocket")
+        p.guide(side, self.item, seat, (0, 0, 0), .56, "seat " + self.item)
+        p.grip(side, 49., t=.36, wait=.24, tag="release " + self.item)
+        p.move(side, above, rot=rot, t=.96, linear=True, tag="clear " + self.item)
+        p.home(side, t=2.44)
 
     def _evaluate(self):
         limits = self.config.success

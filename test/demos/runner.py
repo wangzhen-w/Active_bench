@@ -11,6 +11,7 @@ from env.simulation.runtime import application
 from env.task_env import TaskEnv
 from tasks.registry import load_task
 from test.demos.catalog import CATALOG, select_tasks
+from test.demos.contacts import ArmContacts, enable_arm_reports
 from test.demos.driver import Pilot, EpisodeEnded, serial
 
 
@@ -26,8 +27,10 @@ class Rehearsal(TaskEnv):
         return initial
 
     def snapshot(self):
-        for _ in range(8):
+        for frame in range(8):
             self.paint()
+            if self._viewfinder is not None and frame == 2:
+                self._viewfinder.update()
         return super()._observe()
 
     def _observe(self):
@@ -36,7 +39,7 @@ class Rehearsal(TaskEnv):
         return {"state": joint_state(self._arms)}
 
 
-def run_one(root, name, seed=None, mode="probe", verbose=True):
+def run_one(root, name, seed=None, mode="probe", verbose=True, check_contacts=False):
     seed = CATALOG[name]["seed"] if seed is None else seed
     root.mkdir(parents=True, exist_ok=True)
     from test.demos.record import Filming
@@ -44,8 +47,10 @@ def run_one(root, name, seed=None, mode="probe", verbose=True):
     with (Filming if mode == "record" else Rehearsal)(
         name, scene_mode="clean"
     ) as env:
-        if seed not in env.config.evaluation_seeds:
+        if seed < 0 or (mode == "record" and seed not in env.config.evaluation_seeds):
             raise ValueError("Use a registered layout for the demonstration")
+        if check_contacts:
+            enable_arm_reports(env)
         obs, _ = env.reset(seed=seed)
         if env._task.check_success():
             raise RuntimeError(f"{name} seed {seed} was already solved at reset")
@@ -55,6 +60,7 @@ def run_one(root, name, seed=None, mode="probe", verbose=True):
             from test.demos.record import Recorder
 
             recorder = Recorder(root, mode, env.dt)
+        audit = ArmContacts(env) if check_contacts else None
         try:
             p = Pilot(env, obs, recorder, verbose)
             p.mark("initial")
@@ -83,18 +89,24 @@ def run_one(root, name, seed=None, mode="probe", verbose=True):
             )
             if recorder is not None:
                 record.update(recorder.details())
+            if audit is not None:
+                record["arm_contacts"] = audit.report
             np.save(root / "actions.npy", np.asarray(p.history))
             (root / "result.json").write_text(
                 json.dumps(record, default=serial, ensure_ascii=False, allow_nan=False, indent=2) + "\n"
             )
+            if audit is not None:
+                audit.check()
             return result
         finally:
+            if audit is not None:
+                audit.close()
             if recorder:
                 recorder.close()
 
 
-def layouts(tasks, *, seed=None, all_layouts=False):
-    """List registered layouts in deterministic order before starting Kit."""
+def layouts(tasks, *, seed=None, all_layouts=False, rehearsal=False):
+    """Only rehearsals may try new layouts before registration."""
     if seed is not None and (len(tasks) != 1 or all_layouts):
         raise ValueError("Choose one task when specifying a single seed")
     result = []
@@ -102,7 +114,7 @@ def layouts(tasks, *, seed=None, all_layouts=False):
         registered = load_task(name).config.evaluation_seeds
         selected = registered if all_layouts else [CATALOG[name]["seed"] if seed is None else seed]
         for number in selected:
-            if number not in registered:
+            if number < 0 or (number not in registered and not rehearsal):
                 raise ValueError(f"{name} has no registered layout {number}")
             result.append((name, number))
     return result
@@ -113,7 +125,7 @@ def take_dir(folder, task, seed):
     return folder / "takes" / task / str(seed)
 
 
-def jobs(folder, cases, *, resume, standalone):
+def jobs(folder, cases, *, resume, standalone, check_contacts=False):
     """Only skip matching, verified movies when resuming an interrupted run."""
     from test.demos.check import check
 
@@ -129,14 +141,18 @@ def jobs(folder, cases, *, resume, standalone):
             todo.append((task, seed))
         elif not resume:
             raise FileExistsError(f"{target} already exists. Use --resume or a new output folder.")
-        elif standalone:
-            check(target, layout=(task, seed))
-        elif check(target, gallery=folder)["task"] != task:
-            raise ValueError(f"Wrong capture in {target}")
+        else:
+            record = check(target, layout=(task, seed)) if standalone else check(target, gallery=folder)
+            if record["task"] != task:
+                raise ValueError(f"Wrong capture in {target}")
+            if check_contacts:
+                contacts = record.get("arm_contacts")
+                if not contacts or not all(entry["allowed"] for entry in contacts.values()):
+                    raise ValueError(f"No passing contact report in {target}. Use a fresh recording directory.")
     return todo
 
 
-def render(folder, cases, *, mode, verbose, standalone, suite):
+def render(folder, cases, *, mode, verbose, standalone, suite, check_contacts=False):
     import shutil
     import tempfile
 
@@ -147,7 +163,7 @@ def render(folder, cases, *, mode, verbose, standalone, suite):
     for task, seed in cases:
         take = Path(tempfile.mkdtemp(prefix=f"{task}-{seed}-", dir=folder))
         print(f"Running {task} seed {seed} in {take}", flush=True)
-        result = run_one(take, task, seed=seed, mode=mode, verbose=verbose)
+        result = run_one(take, task, seed=seed, mode=mode, verbose=verbose, check_contacts=check_contacts)
         if not result["success"]:
             # Keep evidence for diagnosis. Never put a failed take in the index.
             failed.append(f"{task} seed {seed}")
@@ -181,10 +197,12 @@ def main():
         help="Full video, rendered phase frames, or physics rehearsal",
     )
     selection = parser.add_mutually_exclusive_group()
-    selection.add_argument("--seed", type=int, help="Run a registered layout of one task")
+    selection.add_argument("--seed", type=int, help="One layout seed. Recording requires a registered seed")
     selection.add_argument("--all-layouts", action="store_true", help="Run every registered layout")
     parser.add_argument("--resume", action="store_true", help="Verify and reuse existing published movies")
     parser.add_argument("--log-phases", action="store_true", help="Log privileged waypoint diagnostics")
+    parser.add_argument("--check-contacts", action="store_true",
+                        help="Report gripper loads and fail on other robot contacts during execution")
     parser.add_argument("--renderer-gpu", type=int, default=0)
     args = parser.parse_args()
     suite = "core" if args.tasks == ["core"] else "all"
@@ -193,16 +211,17 @@ def main():
     standalone = args.seed is not None or args.all_layouts
     try:
         tasks = select_tasks(args.tasks)
-        cases = layouts(tasks, seed=args.seed, all_layouts=args.all_layouts)
+        cases = layouts(tasks, seed=args.seed, all_layouts=args.all_layouts, rehearsal=args.mode != "record")
     except ValueError as error:
         parser.error(str(error))
     folder = args.output.resolve()
     folder.mkdir(parents=True, exist_ok=True)
     if args.mode == "record":
-        cases = jobs(folder, cases, resume=args.resume, standalone=standalone)
+        cases = jobs(folder, cases, resume=args.resume, standalone=standalone, check_contacts=args.check_contacts)
     if cases:
         with application(args.renderer_gpu):
-            render(folder, cases, mode=args.mode, verbose=args.log_phases, standalone=standalone, suite=suite)
+            render(folder, cases, mode=args.mode, verbose=args.log_phases, standalone=standalone, suite=suite,
+                   check_contacts=args.check_contacts)
     elif not standalone:
         from test.demos.gallery import build
 

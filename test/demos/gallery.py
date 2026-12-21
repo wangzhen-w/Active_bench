@@ -172,8 +172,11 @@ def build(folder, *, partial=False, suite="all"):
     )
     template = (HERE / "gallery.html").read_text(encoding="utf-8")
     embed = json.dumps(payload, ensure_ascii=False, allow_nan=False).replace("<", "\\u003c")
+    # Use the exact goals shown in the recordings, including per-layout numbers.
+    instructions = {entry["task"]: entry["instruction"] for entry in rows}
     for name, data in [
         ("results.json", json.dumps(payload, indent=2, ensure_ascii=False) + "\n"),
+        ("instruction.yaml", yaml.safe_dump(instructions, allow_unicode=True, width=94)),
         ("index.html", template.replace("__FILMS__", embed)),
     ]:
         temp = folder / (name + ".part")

@@ -19,6 +19,8 @@
 !/test/object_gallery.py
 !/test/object_gallery.html
 !/test/object_labels.yaml
+!/test/round_gallery.py
+!/test/round_gallery.html
 !/test/render_material_samples.py
 !/test/render_scene_views.py
 !/test/render_task_views.py

@@ -17,7 +17,7 @@ from test.demos.views import load_views
 
 # Degrees from the surface normal: target-to-lens ray, then camera axis.
 LIMITS = {
-    "balance_scale": (1., 1.),
+    "balance_scale": (.2, .2),
     "set_dosing_volume": (.2, .2),
     "fit_clevis_pin": (.2, .2),
     "set_timer_dial": (.2, .2),
@@ -65,25 +65,27 @@ def zero_mark(stage):
     return centre + along * ((tip - centre) @ along), face_normal(strip)
 
 
-def fifty_ml(stage):
+def volume_mark(stage, ml):
     scale = frame(stage, "Measure/Frame/Graduation")
     ticks = vertices(stage, "Measure/Frame/Graduation/Visuals/Ticks")
     x = (ticks - scale[:3, 3]) @ scale[:3, 0]
-    # The 34 mm bore sets the distance from the selected zero to the 50 mL tick.
-    tick = ticks[abs(x - 50000 / (np.pi * 17**2)) < .6]
+    # The 34 mm bore determines the selected graduation's distance from zero.
+    tick = ticks[abs(x - 1000 * ml / (np.pi * 17**2)) < .6]
     top = tick[tick[:, 2] > tick[:, 2].max() - .1]
     return top.mean(axis=0), face_normal(ticks)
 
 
-def targets(stage, name):
+def targets(stage, name, seed=None):
     """Reference point and outward normal in the assembled layout, in table-relative mm."""
     if name == "balance_scale":
         return {"poise and needle": zero_mark(stage)}
     if name == "set_dosing_volume":
+        from tasks.definitions.set_dosing_volume import target_ml
+
         scale = frame(stage, "Measure/Frame/Graduation")
         zero = np.linalg.solve(frame(stage, "Measure/Frame"), scale)[0, 3]
         tag = {0: "left graduation", 13: "millilitre scale", 26: "right graduation"}[round(zero)]
-        return {tag: fifty_ml(stage)}
+        return {tag: volume_mark(stage, 50 if seed is None else target_ml(seed))}
     if name == "fit_clevis_pin":
         # The pin guide defines the fixed axis while the lug slides across it.
         axis = frame(stage, "Clevis/Frame")[:3, 1]
@@ -91,7 +93,10 @@ def targets(stage, name):
         lug = frame(stage, "Clevis/Lug/Bore")[:3, 3]
         return {"offset bore": (pin + axis * ((lug - pin) @ axis), axis)}
     if name == "insert_usb":
-        port = frame(stage, "MiniPC/Port")
+        from tasks.definitions.insert_usb import requested_port
+
+        number = 2 if seed is None else requested_port(seed)
+        port = frame(stage, f"MiniPC/Port{number}")
         return {"back panel": (port[:3, 3], port[:3, 0])}
     if name == "set_timer_dial":
         centre = frame(stage, "Timer/Knob")[:3, 3]
@@ -118,9 +123,8 @@ def check_usb_bays(stage, poses):
     head = load_config().cameras["cam_head"]
     half = np.asarray(head.resolution) / 2
     focal = half / np.tan(np.radians(head.fov) / 2)
-    port = frame(stage, "MiniPC/Port")
-    # The flat rear panel faces away from the arms. The camera has to pass it
-    # before the opening can be seen. Its optical axis points down at this stop.
+    port = frame(stage, "MiniPC/Port1")
+    # Evaluate the case in the actual inclined stand frame.
     if np.any((poses[:, :3, 3] - port[:3, 3]) @ port[:3, 0] <= 0):
         raise ValueError("USB inspection did not reach the rear of the case")
 
@@ -131,16 +135,23 @@ def check_usb_bays(stage, poses):
             raise ValueError("Invalid USB inspection pose")
         return focal * local[:, :, :2] / -local[:, :, 2:]
 
-    for module, part in (("Port", "Bezel"), ("BlankA", "Cover"), ("BlankB", "Cover")):
-        pixels = project(vertices(stage, f"MiniPC/{module}/Visuals/{part}"))
-        if np.any(abs(pixels) >= half):
-            raise ValueError(f"Clipped rear bay {module} in USB inspection")
+    ports = [frame(stage, f"MiniPC/Port{number}") for number in (1, 2, 3)]
+    label_heights = []
+    for number in (1, 2, 3):
+        for part in ("Bezel", "Number"):
+            pixels = project(vertices(stage, f"MiniPC/Port{number}/Visuals/{part}"))
+            if np.any(abs(pixels) >= half):
+                raise ValueError(f"Clipped rear bay {number} ({part}) in USB inspection")
+            if part == "Number":
+                label_heights.append(np.ptp(pixels[:, :, 1], axis=1))
 
-    # Project the 12.5 x 5.12 mm socket at its mouth, including perspective
-    # foreshortening. Use the shorter of the two long edges for the width
-    # and the perpendicular distance across the mouth for the height.
-    y, z = port[:3, 1] * 6.25, port[:3, 2] * 2.56
-    corners = project(port[:3, 3] + np.array([-y-z, y-z, y+z, -y+z]))
+    # Project each 12.5 by 5.12 mm mouth. Use the shorter of the two
+    # long edges and the perpendicular distance between the edges.
+    points = []
+    for port in ports:
+        y, z = port[:3, 1] * 6.25, port[:3, 2] * 2.56
+        points.extend(port[:3, 3] + np.array([-y-z, y-z, y+z, -y+z]))
+    corners = project(np.asarray(points)).reshape(-1, 4, 2)
     along = corners[:, [1, 2]] - corners[:, [0, 3]]
     across = corners[:, [3, 2]] - corners[:, [0, 1]]
     width = np.linalg.norm(along, axis=-1)
@@ -148,8 +159,14 @@ def check_usb_bays(stage, poses):
         raise ValueError("USB aperture narrower than 64 pixels")
     normal = np.stack([-along[:, :, 1], along[:, :, 0]], axis=2) / width[:, :, None]
     height = np.abs(normal @ across.transpose(0, 2, 1))
-    if np.any(height < 12):
-        raise ValueError("USB aperture shallower than 12 pixels")
+    if np.any(height < 24):
+        raise ValueError("USB aperture shallower than 24 pixels")
+    if np.min(label_heights) < 20:
+        raise ValueError("USB port number under 20 pixels tall")
+    for port in ports:
+        rays = poses[:, :3, 3] - port[:3, 3]
+        if np.any(rays @ port[:3, 0] <= np.linalg.norm(rays, axis=1) * np.cos(np.pi/4)):
+            raise ValueError("USB inspection ray at least 45 degrees from aperture normal")
     return round(float(width.min()), 2), round(float(height.min()), 2)
 
 
@@ -159,10 +176,10 @@ def measure(name, seed, views, dt, cameras):
 
     stage = Usd.Stage.CreateInMemory()
     load_task(name).setup(stage, seed=seed)
-    plan = load_views(name)
+    plan = load_views(name, seed)
     head = load_config().cameras["cam_head"]
     focal = np.asarray(head.resolution) / (2 * np.tan(np.radians(head.fov) / 2))
-    for tag, (point, normal) in targets(stage, name).items():
+    for tag, (point, normal) in targets(stage, name, seed).items():
         hold = hold_frames(views, tag, plan[tag]["t"], dt, len(cameras) - 1)
         poses = cameras[hold.start:hold.stop]
         ray, axis = np.array([sight(pose, point, normal) for pose in poses]).T

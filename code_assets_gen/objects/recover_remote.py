@@ -98,7 +98,12 @@ def remote():
     m.part("Bumper", seam, "Orange")
     m.part("Keypad", panel, "Graphite")
     m.part("Cells", union(shaft(-17, y, 7.2, 5.1, 44) for y in (-5.6, 5.6)), "Cell")
-    m.convex_collider("Housing", shell, "Ivory")
+    # Bound the flat contact patch by the inside of the rounded case, so
+    # pulling with the hook cannot switch between spurious corner contacts.
+    # Predict contact with the return of the hook before it begins to
+    # slide the case. The contact offset does not change either surface.
+    m.convex_collider("Housing", shell ^ box(0, 0, 8.7, 96, 40, 16.6), "Ivory", contact_offset_mm=.16)
+    m.collider("Back", (0, 0, .2), (87, 32, .4), "Ivory", contact_offset_mm=.16)
     ring = disk(9, 0, 18, 12.8, 2) - disk(9, 0, 18, 6.4, 3)
     m.part("DirectionalPad", ring, "Charcoal")
     m.part("Select", disk(9, 0, 18, 5.4, 2), "Orange")
@@ -133,14 +138,17 @@ def hook():
     m.part("Handle", handle - weight - pads - ridges, "Orange")
     m.part("Grip", pads + ridges, "Overmould")
     m.part("Counterweight", weight, "Steel")
-    m.convex_collider("Handle", handle, "Overmould")
+    # The handle and the return share the same plane when the tool is laid down.
+    m.convex_collider("Handle", handle ^ box(0, 0, 17.2, 90, 32, 33.6), "Overmould")
+    m.collider("Heel", (0, 0, .2), (80, 22, .4), "Orange", contact_offset_mm=.16)
     # Light hollow extrusion to keep the torque about the grip small.
     tube = box(176, 0, 7, 264, 8, 10)
     m.part("Rail", tube - box(176, 0, 7, 265, 6.8, 8.8), "Alloy")
     m.collider("Rail", (176, 0, 7), (264, 8, 10), "Alloy")
     crook = plate(312, 26, 7, 8, 60, 14, 2, .7)
     m.part("Toe", crook, "Orange")
-    m.convex_collider("Toe", crook, "Orange")
+    m.convex_collider("Toe", crook ^ box(312, 26, 7.2, 10, 62, 13.6), "Orange", contact_offset_mm=.16)
+    m.collider("Sole", (312, 26, .2), (5.6, 57.6, .4), "Orange", contact_offset_mm=.16)
     m.frame("PullFace", (308, 29, 7))
     smooth_turns(m, "Handle", "Toe")
     m.export([

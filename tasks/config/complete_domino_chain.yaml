@@ -1,22 +1,29 @@
 instruction: Take one domino from a rack and lay it face up in the middle. Match the covered half on the left in the near row and the one on the right in the far row. Leave everything else in place.
 max_steps: 1000
-# Four visible arrangements, each paired with all eight ordered answers.
+# Reader windows, the two racks and each domino move independently within reach.
+board_range_mm: [7, 6]
+rack_range_mm: [8, 7]
+slide_mm: 2.5
 evaluation_seeds: [
-  0, 441, 516, 806, 1309, 1826, 2187, 3377,
-  25, 382, 460, 1083, 3092, 3393, 7409, 12062,
-  37, 346, 1412, 1440, 1594, 4295, 4338, 8347,
-  816, 1223, 1569, 1642, 1994, 2600, 4568, 9260
+  0, 1, 2, 3, 4, 5, 6, 7, 8, 10, 11, 12,
+  13, 14, 16, 17, 19, 20, 21, 23, 24, 25, 27, 28,
+  29, 30, 31, 32, 4046, 37, 40, 45, 46, 49, 54, 55,
+  64, 70, 71, 73, 74, 77, 78, 84, 86, 87, 93, 118,
+  119, 123, 131, 132, 133, 142, 143, 146, 147, 148, 155, 163,
+  164, 172, 210, 3377
 ]
 
 objects:
-  Board: {asset: domino_board, position: [-0.110, 0, 0.76504]}
-  LeftRack: {asset: domino_rack, position: [0.020, 0.235, 0.76504], yaw: 55}
-  RightRack: {asset: domino_rack, position: [0.020, -0.235, 0.76504], yaw: -55}
-  # Each pair rests on the 65 degree rail, facing the player.
-  TileA: {asset: domino_tile, position: [-0.0193875, 0.2625794, 0.81812], yaw: 55}
-  TileB: {asset: domino_tile, position: [0.0593875, 0.2074206, 0.81812], yaw: 55}
-  TileC: {asset: domino_tile, position: [0.0593875, -0.2074206, 0.81812], yaw: -55}
-  TileD: {asset: domino_tile, position: [-0.0193875, -0.2625794, 0.81812], yaw: -55}
+  Board: {asset: domino_board, position: [-0.111, 0, 0.76504]}
+  LeftRack: {asset: domino_rack, position: [-0.014, 0.270, 0.76504], yaw: 61}
+  RightRack: {asset: domino_rack, position: [-0.014, -0.270, 0.76504], yaw: -61}
+  # Three nominal seats per 65-degree rail on 74 mm centres.
+  TileA: {asset: domino_tile, position: [-0.0787219, 0.3058759, 0.81812], yaw: 61}
+  TileB: {asset: domino_tile, position: [-0.014, 0.270, 0.81812], yaw: 61}
+  TileC: {asset: domino_tile, position: [0.0507219, 0.2341241, 0.81812], yaw: 61}
+  TileD: {asset: domino_tile, position: [0.0507219, -0.2341241, 0.81812], yaw: -61}
+  TileE: {asset: domino_tile, position: [-0.014, -0.270, 0.81812], yaw: -61}
+  TileF: {asset: domino_tile, position: [-0.0787219, -0.3058759, 0.81812], yaw: -61}
 
 cue:
   kind: hidden

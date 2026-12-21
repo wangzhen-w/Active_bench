@@ -3,7 +3,7 @@
 import numpy as np
 from pydantic import Field, PositiveFloat, field_validator
 
-from env.seed import sample_choice
+from env.seed import sample_choice, sample_xy
 from tasks.core.base_task import BaseTask, Config, Outcome, StableRelease, body_pose, local_frame
 from tasks.core.base_task import report_contacts, select_variant
 from tasks.core.contact_sensors import Contacts
@@ -63,7 +63,12 @@ class ConnectMonitorPower(BaseTask):
         self.socket, self.offset = layout(seed)
         monitor, lead = self.objects["Monitor"], self.objects["Lead"]
         select_variant(monitor, "ports", self.socket)
-        arrange(lead, self.config.objects["Lead"], dy_mm=self.offset)
+        x, y = sample_xy(seed, "monitor.stand", 13, 12)
+        kx, ky = sample_xy(seed, "monitor.keyboard", 23, 39)
+        lx, ly = sample_xy(seed, "monitor.lead", 15, 6)
+        arrange(monitor, self.config.objects["Monitor"], dx_mm=x, dy_mm=y)
+        arrange(self.objects["Keyboard"], self.config.objects["Keyboard"], dx_mm=kx, dy_mm=ky)
+        arrange(lead, self.config.objects["Lead"], dx_mm=x+lx, dy_mm=y+self.offset+ly)
         self._mouth = local_frame(monitor, "Inlet") @ local_frame(monitor, "Insertion")
         plug = lead.GetChild("Plug")
         self._tip = local_frame(plug, "Tip")

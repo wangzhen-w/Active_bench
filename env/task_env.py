@@ -11,12 +11,32 @@ from scipy.spatial.transform import Rotation
 from env.camera.observation import CameraObservations, vision_space
 from env.environment import Environment
 from env.motion.control import action_space, commands, joint_state
-from env.seed import new_seed
+from env.seed import resolve_layout
 from tasks.registry import load_task
+
+
+def _check_initial_observation(space, value, path="observation"):
+    if isinstance(space, spaces.Dict) and isinstance(value, dict):
+        if value.keys() != space.spaces.keys():
+            raise RuntimeError(f"Invalid fields in {path}, got {sorted(value)}, expected {sorted(space.spaces)}")
+        for name, field in space.spaces.items():
+            _check_initial_observation(field, value[name], f"{path}.{name}")
+        return
+    if isinstance(value, np.ndarray):
+        # A depth reading at infinity is valid when there is no surface along a ray.
+        if not path.endswith(".depth") and not np.isfinite(value).all():
+            raise RuntimeError(f"Non-finite initial data in {path}")
+        received = f"shape {value.shape}, dtype {value.dtype}"
+    else:
+        received = repr(value)
+    if not space.contains(value):
+        raise RuntimeError(f"Invalid initial {path}, got {received}, expected {space}")
 
 
 class TaskEnv(gym.Env):
     """One action and observation per rendered frame. Owns the current Isaac stage."""
+
+    _viewfinder = None
 
     def __init__(self, task_name: str, *, fixed_camera=False, measure_visibility=False,
                  scene_mode="clean"):
@@ -67,15 +87,16 @@ class TaskEnv(gym.Env):
         self._arms = {name: self._env.create_motion(world, name) for name in self._env.robots.instances}
 
     def reset(self, *, seed=None, options=None):
+        """Replay a layout by seed, or select a zero-based experiment round via options["round"]."""
         import carb
 
-        seed = new_seed() if seed is None else seed
-        super().reset(seed=seed)
         options = {} if options is None else options
-        if not isinstance(options, dict) or options.keys() - {"scene_seed"}:
-            raise ValueError("Only scene_seed is supported in reset options")
+        if not isinstance(options, dict) or options.keys() - {"scene_seed", "round"}:
+            raise ValueError("Expected reset options round and/or scene_seed")
+        seed = resolve_layout(self.task_name, self.config.evaluation_seeds, seed, options)
+        super().reset(seed=seed)
         scene_seed = options.get("scene_seed", seed if self.scene_mode == "random" else None)
-        if self.scene_mode == "clean" and options:
+        if self.scene_mode == "clean" and "scene_seed" in options:
             raise ValueError("scene_seed requires random scene mode")
         if self.scene_mode == "random" and (type(scene_seed) is not int or not 0 <= scene_seed < 2**63):
             raise ValueError("Expected a non-negative 63-bit scene_seed")
@@ -94,7 +115,16 @@ class TaskEnv(gym.Env):
                 arm.initialize(sim)
             self._cameras = CameraObservations(self._env, self._cue)
             self._cameras.initialize(self._stage, self._arms)
-            for _ in range(40):
+            self._viewfinder = self._task.viewfinder
+            if self._viewfinder is not None:
+                self._viewfinder.initialize(self._stage)
+            for _ in range(16):
+                sim.render()
+            self._cameras.wait_for_streams(sim.render)
+            if self._viewfinder is not None:
+                self._viewfinder.update(warmup_render=sim.render)
+            # A late camera's first RGB buffer can precede the table and room textures.
+            for _ in range(24):
                 sim.render()
             for _ in range(round(.4 / self.dt) * self._ticks):
                 sim.step()
@@ -104,8 +134,7 @@ class TaskEnv(gym.Env):
             self._head_rotation = 0.
             self._last_head = None
             obs = self._observe()
-            if not self.observation_space.contains(obs):
-                raise RuntimeError("Initial sensor or robot data does not match the observation space")
+            _check_initial_observation(self.observation_space, obs)
             self._running = True
             return obs, {}
         except Exception:
@@ -114,6 +143,8 @@ class TaskEnv(gym.Env):
 
     def _observe(self):
         vision = self._cameras.capture(self._steps)
+        if self._viewfinder is not None:
+            self._viewfinder.update()
         # Measure travel from the simulator without passing its world poses to a policy.
         head = self._cameras.poses["cam_head"]().copy()
         if self._last_head is not None:
@@ -156,6 +187,9 @@ class TaskEnv(gym.Env):
 
     def close(self):
         self._running = False
+        if self._viewfinder is not None:
+            self._viewfinder.close()
+            self._viewfinder = None
         if self._cameras is not None:
             self._cameras.detach()
         if self._sim is not None:

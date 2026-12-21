@@ -13,6 +13,13 @@ from .model import Model, box, face, plate, shaft, union
 FOLDER = "gallery_partition"
 
 
+def bevelled_rail(m, name, center, size, material, radius, bevel):
+    """The bottom rail passes over the retaining strip during the lift."""
+    body = plate(*center, *size, radius, bevel)
+    m.part(name, body, material)
+    m.convex_collider(name, body, material)
+
+
 def partition():
     m = link(FOLDER, "Frame", ("Iron", "Steel", "Rubber"))
     m.material("Ash", (.58, .364, .192), .44, 0, 670, (.59, .43))
@@ -38,7 +45,7 @@ def partition():
     # The shelf has a shallow groove for displaying an upright print.
     prism(m, "Ledge", (-81, 0, 786), (162, 622, 18), "Ash", 5, 1.4)
     for i, x in enumerate((-144, -104)):
-        prism(m, f"Strip{i}", (x, 0, 801), (7, 622, 12), "Ash", 2, .7)
+        bevelled_rail(m, f"Strip{i}", (x, 0, 801), (7, 622, 12), "Ash", 2, .7)
     for i, y in enumerate((-252, 252)):
         prism(m, f"Support{i}", (-55, y, 774), (110, 27, 6), "Iron", 3, .8)
         prism(m, f"Bracket{i}", (-3, y, 729), (6, 27, 84), "Iron", 1.4)
@@ -143,29 +150,58 @@ def citrus(m):
             region -= visible
 
 
+def handholds(m):
+    """Short carrying lugs screwed to the stiles of the travelling display."""
+    for side, sign in (("Left", 1), ("Right", -1)):
+        def piece(name, centre, size, shape, material):
+            m.part(side+name, shape, material, "Grips")
+            m.collider(side+name, centre, size, material, "Grips")
+
+        pos = (0, 186.5*sign, 0)
+        base = plate(0, 0, 0, 27, 44, 3, 5, .6).rotate((90, 0, 0)).translate(pos)
+        screws = []
+        for z in (-15, 15):
+            head = disk(0, 0, 0, 3.3, 1.4).rotate((90, 0, 0)).translate((0, 188.7*sign, z))
+            screws.append(head - box(0, 189.3*sign, z, 7, 1.1, .9))
+        piece("Plate", pos, (27, 3, 44), base, "Brass")
+        m.part(side+"Screws", union(screws), "Steel", "Grips")
+        # Separate cork pads form the opposed bearing surfaces of each handle.
+        pos, size = (0, 206*sign, 0), (26, 36, 15)
+        piece("Pull", pos, size, plate(*pos, *size, 4, 1.8), "Beech")
+        for label, z in (("Top", 8.25), ("Bottom", -8.25)):
+            pos, size = (0, 206*sign, z), (21, 29, 1.5)
+            piece(label, pos, size, plate(*pos, *size, 3, .25), "Cork")
+        m.frame("Grips/"+side, (0, 206*sign, 0))
+
+
 def print_frame():
     m = Model("framed_botanical", "FramedBotanical")
     m.material("Pine", (.206, .094, .038), .51, 0, 490, (.69, .54))
     m.material("Mount", (.801, .759, .637), .85, 0, 640, (.55, .42))
     m.material("Felt", (.152, .125, .091), .9, 0, 260, (.56, .44))
     m.material("Steel", *MATERIALS["Steel"])
-    m.finish(["Pine"], tile_mm=136, pattern="wood")
-    m.finish(["Felt", "Mount"], tile_mm=79, pattern="felt")
-    m.finish(["Steel"], tile_mm=38, pattern="brushed")
+    m.material("Brass", *MATERIALS["Brass"])
+    m.material("Beech", (.69, .344, .093), .48, 0., 685, (.64, .46))
+    m.material("Cork", (.224, .118, .05), .85, 0., 235, (.8, .64))
+    m.finish(["Pine", "Beech"], tile_mm=136, pattern="wood")
+    m.finish(["Felt", "Mount", "Cork"], tile_mm=79, pattern="felt")
+    m.finish(["Steel", "Brass"], tile_mm=38, pattern="brushed")
     for i, s in enumerate((-1, 1)):
-        prism(m, f"Stile{i}", (0, 179*s, 0), (30, 12, 248), "Pine", 1.2, .7)
-        prism(m, f"Rail{i}", (0, 0, 118*s), (30, 346, 12), "Pine", 1.2, .7)
+        bevelled_rail(m, f"Stile{i}", (0, 179*s, 0), (30, 12, 248), "Pine", 1.2, .7)
+        bevelled_rail(m, f"Rail{i}", (0, 0, 118*s), (30, 346, 12), "Pine", 1.2, .7)
         prism(m, f"Batten{i}", (9, 0, 95*s), (12, 346, 34), "Pine", .9)
         foot = shaft(24, 111*s, -93, 9, 18)
         pad = shaft(35.25, 111*s, -93, 9, 4.5)
         m.part(f"Foot{i}", foot, "Pine")
         m.part(f"Pad{i}", pad, "Felt")
         m.convex_collider(f"Foot{i}", foot, "Pine")
-        m.convex_collider(f"Pad{i}", pad, "Felt")
+        # The lower edge swings towards the wall on release.
+        m.convex_collider(f"Pad{i}", pad, "Felt", contact_offset_mm=.5)
     mat = box(-10.5, 0, 0, 1, 346, 224) - box(-10.5, 0, 0, 2, 308, 186)
     m.part("Mat", mat + box(-9.45, 0, 0, 1.1, 346, 224), "Mount")
     m.collider("Art", (-9.95, 0, 0), (2.1, 346, 224), "Mount")
     citrus(m)
+    handholds(m)
 
     # Two pressed steel bridges on the back. Their lower faces bear on the
     # hook seats. A real opening is left for the upturned hook tips.
@@ -181,11 +217,14 @@ def print_frame():
             m.collider(f"{side}Tab{i}", (16.6, y+23*s, 95), (3.2, 10, 10), "Steel", "Hardware")
         m.part(side+"Bridge", beam, "Steel", "Hardware")
         m.frame("Hardware/"+side, (28, y, 90))
+    fittings = {side+key: {"Hardware": (0, y, 0), "Grips": (0, 0, z)}
+                for side, y in (("Left", 12), ("Right", -12))
+                for key, z in zip("ABCD", (0, 18, 36, 54))}
     m.export(["370 × 248 mm pine print frame with two offset steel hangers and a cream mount.",
               "Pine, board, print and felt densities assumed 490, 640, 720 and 260 kg/m³.",
+              "Detachable beech carrying lugs with two cork faces each (685 and 235 kg/m³ assumed).",
               "The print and backing share a thin contact hull. The steel bridges have open throats.",
-              ESTIMATES], [STEEL], {"Left": {"Hardware": (0, 12, 0)}, "Right": {"Hardware": (0, -12, 0)}},
-             variant_set="Hangers")
+              ESTIMATES], [STEEL, *STOCK], fittings, variant_set="Hangers")
 
 
 def build():

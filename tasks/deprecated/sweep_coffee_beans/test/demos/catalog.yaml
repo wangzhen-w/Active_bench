@@ -1,0 +1,6 @@
+sweep_coffee_beans:
+  seed: 1
+  note: 用木刷把散豆扫进簸箕。提起簸箕往后退，检查底下遗漏的咖啡豆，再对准它补扫。
+  moments:
+    - ["under the pan",-4,"移开簸箕后露出的那一粒"]
+    - ["second up",0,"沿斜面把最后一粒扫进去"]

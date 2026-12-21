@@ -1,18 +1,33 @@
-instruction: Build the house shown on the glossy card. Stand the blue and yellow walls on the white outlines with the window and door facing you. Rest the red roof across both walls with the chimney on the side shown. Let go and leave the board in place.
-max_steps: 2400
-# All four drawings paired with every arrangement of the three loose pieces.
-evaluation_seeds: [0, 1, 2, 3, 4, 5, 6, 9, 10, 12, 16, 19, 21, 25, 29, 42]
+instruction: >-
+  Build the two-storey house shown on the glossy card. Start on the white outlines
+  and stack the walls with the door and windows facing you. Match both rows and
+  the side of the chimney. Rest the roof across both top blocks and let go.
+  Leave the board in place.
+max_steps: 3000
+wall_range_mm: [18, 17]
+roof_range_mm: [13, 19]
+# Eight drawings paired with all eight left/right arrangements of the loose pieces.
+evaluation_seeds: [
+  0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11,
+  12, 14, 15, 16, 17, 18, 19, 20, 21, 23, 25, 26,
+  27, 28, 29, 30, 32, 34, 35, 36, 37, 38, 39, 42,
+  45, 46, 48, 49, 51, 54, 60, 63, 75, 80, 82, 86,
+  90, 98, 101, 102, 115, 122, 125, 131, 132, 140, 145, 147,
+  175, 202, 238, 279
+]
 
 objects:
   Board: {asset: house_board, position: [-0.120, 0, 0.76504]}
   Blue: {asset: house_blue_wall, position: [-0.166, 0.158, 0.76504]}
   Gold: {asset: house_gold_wall, position: [-0.166, -0.158, 0.76504]}
+  Jade: {asset: house_jade_wall, position: [-0.200, 0.256, 0.76504]}
+  Lilac: {asset: house_lilac_wall, position: [-0.200, -0.256, 0.76504]}
   Roof: {asset: house_roof, position: [-0.087, 0.256, 0.76504]}
 
 cue:
   kind: glare
   lamps: [card_spot]
-  description: Which wall is on the left, and which way does the chimney point in the drawing under the glossy laminate?
+  description: What is the left-to-right order of each storey, and which way does the chimney point on the glossy card?
 
 success:
   contact_n: 0.012

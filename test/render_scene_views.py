@@ -22,7 +22,7 @@ ROOMS = {
     13: "balance_scale",
     22: "set_timer_dial",
     7: "recover_remote",
-    5: "serve_breakfast",
+    5: "hang_picture",
     11: "unplug_fan",
 }
 # In each triple, only the exterior light changes. These are real scene seeds,
@@ -37,16 +37,15 @@ ROOM_CAMERAS = {
     "pantry_studio": ((-1.45, -1.50, 1.55), (.70, .36, 1.04)),
     "inspection_lab": ((-1.53, -1.23, 1.53), (.90, .24, 1.08)),
 }
-# Keep the high sign and tray clear of the camera arm at breakfast. On the
-# electrical counter the reverse view shows both cable runs without occlusion.
+# Use a front view for freestanding fixtures and a high view for their support.
 COUNTER_CAMERAS = {
-    "serve_breakfast": (
-        ((-.99, -.30, 2.03), (-.19, .04, 1.18)),
-        ((.86, .52, 1.96), (-.26, 0., 1.02)),
+    "hang_picture": (
+        ((-1.44, -.56, 1.92), (-.10, .0, 1.03)),
+        ((-.76, .93, 1.86), (-.14, .0, 1.04)),
     ),
     "unplug_fan": (
-        ((-.89, -.31, 1.79), (-.21, .04, .85)),
-        ((.70, .36, 1.85), (-.25, 0., 1.00)),
+        ((-1.22, -.88, 1.88), (.085, .0, .73)),
+        ((1.24, .97, 1.88), (.025, .0, .80)),
     ),
 }
 # These open-loop camera joint targets are common to every answer and lighting setup

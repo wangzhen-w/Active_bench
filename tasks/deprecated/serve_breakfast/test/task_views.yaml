@@ -1,0 +1,18 @@
+serve_breakfast:
+  title: 按订单配早餐
+  seed: 0
+  goal: 按订单将酸奶和果汁放进早餐盘对应的两个圈内，其他食品留在原处。
+  initial: 面前只有餐盘和点单牌的立柱。点单牌在上方，酸奶和果汁分别位于半环形柜台的两端。
+  shots:
+    - anchor: Menu
+      target: [-16, 0, 805]
+      offset: [-351, 0, -94]
+      caption: 抬头看点单牌，这一单是覆盆子酸奶和橙汁。
+    - anchor: YogurtStand
+      target: [0, 0, 58]
+      offset: [-100, -241, 253]
+      caption: 左边柜台的两盒酸奶，粉红色是覆盆子。
+    - anchor: JuiceStand
+      target: [0, 0, 75]
+      offset: [-100, 241, 265]
+      caption: 右边柜台的两瓶果汁，选橙色的一瓶。

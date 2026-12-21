@@ -1,109 +1,80 @@
 # Active Bench 任务目录
 
-当前共 **29 项任务，334 个默认布局**。13 项考查被遮挡或尚未出现的信息，共 155 个布局。12 项考查视角、尺度与对准精度，共 129 个布局。4 项考查镜面反射，共 50 个布局。时限按 25 Hz 仿真步数换算，模型推理所用墙钟时间不计入预算。[逐项评审](task_review.md)记录了这次调整的原因和归档位置。
+当前有 **24 项任务**，每项登记 64 个开发布局。按主要成像困难分，10 项涉及遮挡，10 项涉及视角与对准，4 项涉及反光。每项任务在同一实验种子下默认运行 50 轮，固定车间里也会换摆位。按实验种子 0、1、2 各测一遍，核心集共 1,950 回合，全套 3,600 回合。开发布局在不同种子间有复用，[正式评测布局](evaluation.md)将在基准定稿后按种子独立生成。
 
-点击任务类名可查看该任务的专家动作 `play_once(self, p)` 和判分代码。点击下划线分隔的任务编号可查看指令、物体、种子和阈值。表中列出关键判据，具体范围和失败条件以代码与配置为准。
-
-**模型自行选择观察方式。** 默认输入包括自然语言指令、三路 RGB 与相机内参、关节角和夹爪开度。模型可从图像读标记、看运动和判断接触。下表中的布局答案、物体位姿、受力和误差由评测端掌握，不作为额外提示发给模型。详见[评测接口](evaluation.md)。
+任务编号指向指令、物体、种子和阈值，任务名称指向专家动作 `play_once` 和判分实现。时间预算按 25 Hz 换算。下面列出解决问题的观察方法，策略可以自己选视点和动作。评测端独有的物体坐标、接触力与结果不会随观测发给策略。见[评测接口](evaluation.md)和[逐项评审](task_review.md)。
 
 ## 怎样选一组观察方式不同的任务
 
-[核心集 `core`](../tasks/registry.py) 有 **13 项、152 个布局**。运行 `.venv/bin/python -m scripts.evaluate list core` 可查看完整指令。需要单独研究刻度、角度或标牌时，仍可按编号调用补充任务。`all` 包括全部 29 项。
+[核心集 `core`](../tasks/registry.py) 选 13 项，覆盖从背面或下方找接口、先开盖再观察、侧看对齐、看光学反射和根据机械响应调整等操作。用 `all` 可包含补充任务。下面两条命令均可离线运行。
 
-| 操作中需要解决的问题 | 核心任务 |
-| --- | --- |
-| 视野之外的两处信息要对应起来 | 按单配早餐、拔风扇插头 |
-| 视线要在高处目标和低处操作点之间切换 | 给帆船画打光 |
-| 大件挡住手要到达的位置 | 显示器插电、音响下取遥控器、沥水架放盘 |
-| 先打开设备，再辨认受阻方向 | 清理打印机卡纸 |
-| 沿孔轴判断偏差，并在调整后复查 | 对孔穿销 |
-| 将固定位置的线索对应到另一处 | 从抽屉取茶、补齐骨牌 |
-| 避开高光或利用反射 | 图卡搭木屋、检查表面磨损 |
-| 试着移动，再看机构的响应 | 配平天平 |
+```bash
+.venv/bin/python -m scripts.evaluate list core
+.venv/bin/python -m scripts.evaluate plan all --seed 0 --rounds 50
+```
 
-核心集保留天平，因为横梁需要在稳定支撑上工作，移动游码后还要重新判断平衡。定时器、定容量具和调音台可作为读数专项。纸箱方向章保留为对照题，研究如何将撕口位置对应到工具方向。
+默认主相机和两只腕相机同时提供图像。测试主动观察的效果时，让固定相机组也能移动双手、使用腕相机。逐轮配对方法见[设计分析](active_perception.md)。
 
-## 左右巡视与高低切换
+## 高低切换与空间对准
 
-前两项共用 [180° 半环桌和独立中心台](scenes.md)。工位跟随任务选择。三路相机在初始姿态都看不到点单内容和两侧食物，也看不到两台电器各自的识别特征。模型仍可自己选择用头部或腕部观察。
+| 任务与配置 | 主要困难 / 时限 | 每轮可变条件 | 观察和操作判据 |
+| --- | --- | --- | --- |
+| [照亮帆船画](../tasks/definitions/aim_spotlight.py) [`aim_spotlight`](../tasks/config/aim_spotlight.yaml) | 遮挡 / 40 s | 三幅画的六种次序、三座独立画架的方位与距离、射灯底座和初始转角。 | 抬头找帆船，低头转黄柄，再看光斑。松手后光斑中心须落在目标附近，三座画架和灯座都须留在原处。 |
+| [调齐双屏](../tasks/definitions/align_dual_monitors.py) [`align_dual_monitors`](../tasks/config/align_dual_monitors.yaml) | 视角 / 50 s | 支架初始深度、高差和偏转角，右屏的前后及上下起点。 | 从正面比较上下边，再从侧边看前后错位。调右屏使两屏等高、共面，左屏保持原位。 |
+| [挂画](../tasks/definitions/hang_picture.py) [`hang_picture`](../tasks/config/hang_picture.yaml) | 遮挡 / 44 s | 两只墙钩的高度和横向位置、背挂偏移、画框在托板上的起始位置及四种凸起把手。 | 越过画框看背挂，双爪夹住两侧把手。松手后两边挂件都要落钩，画框由墙钩承重并保持水平。 |
+| [托盘入柜](../tasks/definitions/shelve_tray.py) [`shelve_tray`](../tasks/config/shelve_tray.yaml) | 视角 / 60 s | 三层中空出的层位、柜体和橙柄托盘的初位。 | 从柜口看进斜放的高柜。把托盘推入空层，开口向上，手柄朝外，松手后由隔板承重。 |
+| [拍清作业](../tasks/definitions/photograph_homework.py) [`photograph_homework`](../tasks/config/photograph_homework.yaml) | 视角 / 59 s | 手机支架的位置及朝向，纸板的横向、纵向偏移和偏转，遥控器与灯臂的初位。 | 俯看手机取景框，夹住纸夹调平、居中。快门按下时检查构图、遮挡和照度，随后按钮须回弹。 |
 
-餐牌中心离台面 805 mm，读单时专家将镜头上仰约 15°。左右货架分处环面两端，观察两侧时镜头朝向相差约 153°。任务按实际拿取和摆放结果判分。
+## 设备背面、底部与装配
 
-| 任务与配置 | 主要困难 | 布局数 / 时限 | 观察如何改变决策 | 关键判据与模型 |
-| --- | --- | ---: | --- | --- |
-| 按单配早餐 [`ServeBreakfast`](../tasks/definitions/serve_breakfast.py) [`serve_breakfast`](../tasks/config/serve_breakfast.yaml) | 视野有限 | 16 / 65 s | 抬头看订单，两种酸奶和两种果汁各选一件。左右两端货架各自换位，订单与摆放独立变化。 | 两件均提起至少 30 mm，在餐盘各自的圈内直立、松手、同时承重 0.5 s。不得带走另一口味。 [建模](../code_assets_gen/objects/breakfast.py) |
-| 拔风扇插头 [`UnplugFan`](../tasks/definitions/unplug_fan.py) [`unplug_fan`](../tasks/config/unplug_fan.yaml) | 视野有限 | 8 / 41 s | 两端的风扇和收音机可互换，两条线接近端或远端也会互换。沿风扇线回看电源座，选出对应插头。 | 夹住并拔离插孔 ≥9 mm，放在电源座外，由桌面承重，稳定 0.5 s。另一插头相对初位及插座的位移均不得超过 5 mm。 [建模](../code_assets_gen/objects/twin_supply.py) |
-| 给帆船画打光 [`AimSpotlight`](../tasks/definitions/aim_spotlight.py) [`aim_spotlight`](../tasks/config/aim_spotlight.yaml) | 信息隐藏 | 12 / 40 s | 三幅画有六种顺序。找到帆船，低头转桌灯的黄色手柄，再看光斑位置。灯头从两种角度出发。 | 实际转动灯头，灯轴落点距画心 ≤17 mm。底座和展架留在原位，松手后稳定 0.6 s。 [建模](../code_assets_gen/objects/gallery.py) |
-| 沥水架放盘 [`RackCleanPlate`](../tasks/definitions/rack_clean_plate.py) [`rack_clean_plate`](../tasks/config/rack_clean_plate.yaml) | 信息隐藏 | 9 / 36 s | 砧板挡住沥水架，向侧上方移出遮挡，从上往下判断三个槽中哪一个空着。净盘起点独立变化。 | 夹起净盘 ≥45 mm，竖直落入空位，中心偏差 ≤5 mm，释放后承重 0.6 s。砧板和原有盘子保持原位。 [建模](../code_assets_gen/objects/rack_clean_plate.py) |
+| 任务与配置 | 主要困难 / 时限 | 每轮可变条件 | 观察和操作判据 |
+| --- | --- | --- | --- |
+| [从沙发后拔风扇插头](../tasks/definitions/unplug_fan.py) [`unplug_fan`](../tasks/config/unplug_fan.yaml) | 视角 / 54 s | 16 个边柜位置。每个位置都覆盖风扇在左或在右、接近端或远端的四种组合。沙发位置和柜后间隙也会变化。 | 越过柜沿看向沙发背后，沿风扇线辨认两个相同插头。只拔风扇插头，放到走线搁板，收音机保持插接。 |
+| [给显示器插电](../tasks/definitions/connect_monitor_power.py) [`connect_monitor_power`](../tasks/config/connect_monitor_power.yaml) | 遮挡 / 48 s | 三个底面插座位置、显示器底座、电源线及键盘的初位。 | 从下方找黄色电源口，再从侧面监看进给。要求插入深度、角度和松手后保持，不能移动显示器或键盘。 |
+| [插 U 盘](../tasks/definitions/insert_usb.py) [`insert_usb`](../tasks/config/insert_usb.yaml) | 遮挡 / 60 s | 机箱和 U 盘在各自可达区的位置、背板布线和指令中的端口编号。 | 越过机箱看背面三个真插口及编号。放手后，金属舌必须在指定插口内并符合深度、横向、竖向和角度公差。 |
+| [对孔穿销](../tasks/definitions/fit_clevis_pin.py) [`fit_clevis_pin`](../tasks/config/fit_clevis_pin.yaml) | 视角 / 64 s | 装置位置、孔的偏心量、初始挡板的移动方向与距离。 | 沿销轴看被遮住的孔。滑动橙柄，让亮弧变成完整亮圆，再用蓝柄推销。检查实际对准和伸出量。 |
+| [取出卡纸](../tasks/definitions/clear_printer_jam.py) [`clear_printer_jam`](../tasks/config/clear_printer_jam.yaml) | 遮挡 / 68 s | 打印机与蓝色废纸盘的位置、黄色纸条的位置和朝向、卡纸所在的胶辊。 | 掀盖后侧看纸尾，沿正确方向脱离胶辊再提起。纸要完整落到托盘内，设备盖回原位。 |
+| [清理洗碗机喷淋臂](../tasks/definitions/clear_spray_arm.py) [`clear_spray_arm`](../tasks/config/clear_spray_arm.yaml) | 遮挡 / 80 s | 洗碗机固定。改变餐具排序、可用槽、餐具在槽内的姿态、喷淋臂初角和下篮初始开度。 | 从侧面看碰撞位置，竖向握住把手拉篮，调整餐具后推回。复查喷淋臂的转动净空。 |
+| [钩出遥控器](../tasks/definitions/recover_remote.py) [`recover_remote`](../tasks/config/recover_remote.yaml) | 遮挡 / 40 s | 音响位置、遥控器在音响下的深浅与横向偏置、长钩的初始位置。 | 低头看音响脚间隙，从旁边送入钩头，再绕到遥控器后面。要求工具实际拉动，遥控器完全离开音响，工具单独落桌。 |
 
-## 落地工位与日常整理
+## 顺序、方向与跨视角对应
 
-调双屏、整理洗碗机和挂画共用[独立安装台](scenes.md)。机械臂前方没有桌面，设备靠自己的立架、底脚或配重落地。其余四项保留桌面，分别利用台面承重、清扫、放包和拍摄。
+| 任务与配置 | 主要困难 / 时限 | 每轮可变条件 | 观察和操作判据 |
+| --- | --- | --- | --- |
+| [补齐骨牌链](../tasks/definitions/complete_domino_chain.py) [`complete_domino_chain`](../tasks/config/complete_domino_chain.yaml) | 遮挡 / 40 s | 两端点数、六张候选牌的次序与朝向、牌座和两个牌架的位置，以及每张牌的槽内偏移。 | 正对横排读数窗，看清左近、右远两个点数。只看一端还有三张可选。正确骨牌须按方向落入中框并受支撑。 |
+| [取薄荷茶](../tasks/definitions/serve_tea_tin.py) [`serve_tea_tin`](../tasks/config/serve_tea_tin.yaml) | 视角 / 80 s | 茶柜、杯碟的初位和柜面三块名牌的六种次序。 | 先读抽屉面板，再从上方跟踪无字茶罐。薄荷茶罐须正立在碟上，其他罐归位，抽屉合上。 |
+| [盖方向章](../tasks/definitions/stamp_carton.py) [`stamp_carton`](../tasks/config/stamp_carton.yaml) | 遮挡 / 56 s | 纸箱、印台、印章的位置，箱上印有 OPEN 的面，以及箭头的四种初始朝向。 | 查看箱壁，找到 OPEN 后转印章。箭头须在盖顶框内并指向该侧，检查压印持续时间、姿态和滑移。 |
+| [理顺肩带](../tasks/definitions/untwist_bag_strap.py) [`untwist_bag_strap`](../tasks/config/untwist_bag_strap.yaml) | 视角 / 48 s | 背包纵深和转角、两处扭转方向的组合及金属拉片所在侧。 | 沿织边辨认两处半扭。理顺后把末端扣到固定柱上，带子不能继续扭转，背包保持原位。 |
 
-| 任务与配置 | 主要困难 | 布局数 / 时限 | 观察如何改变决策 | 关键判据与模型 |
-| --- | --- | ---: | --- | --- |
-| 双屏对齐 [`AlignDualMonitors`](../tasks/definitions/align_dual_monitors.py) [`align_dual_monitors`](../tasks/config/align_dual_monitors.yaml) | 深度与偏航 | 8 / 50 s | 先看画面高差，再侧看边框。内侧边齐了，外侧仍可能一前一后。 | 左屏角点位移 ≤4 mm。右屏四角相对目标平面的深度、高度及横向误差分别 ≤3.5、2.5、2 mm，松手稳定 0.72 s。[建模](../code_assets_gen/objects/dual_monitor.py) |
-| 排除喷淋臂干涉 [`ClearSprayArm`](../tasks/definitions/clear_spray_arm.py) [`clear_spray_arm`](../tasks/config/clear_spray_arm.yaml) | 高度与扫掠范围 | 8 / 80 s | 从碗篮开口看喷淋臂与两把刮刀的高度，侧看转动受阻的位置。外侧较高的柄可能完全避开转臂。 | 餐具仍由碗篮承托，碗篮关到 3 mm 以内，整圈余隙 ≥3 mm，松手稳定 0.55 s。开门后的干式装载，不模拟水流。[建模](../code_assets_gen/objects/dishwasher.py) |
-| 挂装饰画 [`HangPicture`](../tasks/definitions/hang_picture.py) [`hang_picture`](../tasks/config/hang_picture.yaml) | 背面挂件 | 16 / 44 s | 越过上沿查看两只钢挂件相对画框的偏移，与墙钩比对。抬画时兼顾两侧的钩尖。 | 两个挂件都落在钩槽里，每侧同时测得至少 0.4 N 支撑。松手后水平偏差 ≤1.8°，稳定 0.65 s。[建模](../code_assets_gen/objects/picture.py) |
-| 理顺肩带 [`UntwistBagStrap`](../tasks/definitions/untwist_bag_strap.py) [`untwist_bag_strap`](../tasks/config/untwist_bag_strap.yaml) | 两次扭转的方向 | 8 / 48 s | 沿浅色织边追踪两处半扭。同向时要翻转一整圈，反向时提起即可抵消。 | 拉片提起 ≥18 mm，大孔过钉，扣入窄槽，局部及累计扭转受限，松手稳定 0.68 s。活动织带用 32 段被动连接近似。[建模](../code_assets_gen/objects/commuter_pack.py) |
-| 拍清作业 [`PhotographHomework`](../tasks/definitions/photograph_homework.py) [`photograph_homework`](../tasks/config/photograph_homework.yaml) | 取景与投影 | 16 / 59 s | 从手机旁看纸边和镜头，再看手机遮住哪束光。移动台灯后按无线快门。 | 以按下时的几何关系检查四角、光路和正文受光。纸面占画幅 ≥60%，最暗采样点能看到至少 80% 的发光面。[手机和灯](../code_assets_gen/objects/copy_desk.py) · [练习纸](../code_assets_gen/objects/worksheet.py) |
-| 扫咖啡豆 [`SweepCoffeeBeans`](../tasks/definitions/sweep_coffee_beans.py) [`sweep_coffee_beans`](../tasks/config/sweep_coffee_beans.yaml) | 操作后才露出的遗漏 | 12 / 60 s | 提起簸箕后检查原位置，决定往哪里补扫。五粒可见豆的散布与被遮挡的一粒独立变化。 | 刷子接触并扫动豆子，提起簸箕至少 20 mm，六粒都在盘内并获支撑，稳定 0.45 s。刷毛使用刚性碰撞包络。[建模](../code_assets_gen/objects/coffee.py) |
-| 垫稳显示器架 [`SteadyMonitorRiser`](../tasks/definitions/steady_monitor_riser.py) [`steady_monitor_riser`](../tasks/config/steady_monitor_riser.yaml) | 载荷下的支撑间隙 | 16 / 56 s | 轻压再松开，观察哪只脚抬起，沿斜面决定楔垫插入量。显示器单独放在架上。 | 四脚相对桌面或楔面可下落的间隙 ≤0.55 mm，楔垫在脚下，显示器仍受支撑，松手稳定 0.8 s。[建模](../code_assets_gen/objects/leveling_wedge.py) |
+## 读数和机械反馈
 
-## 设备连接、检修与装配
+| 任务与配置 | 主要困难 / 时限 | 每轮可变条件 | 观察和操作判据 |
+| --- | --- | --- | --- |
+| [配平天平](../tasks/definitions/balance_scale.py) [`balance_scale`](../tasks/config/balance_scale.yaml) | 遮挡 / 50 s | 天平在桌面上的位置，七种密封载荷和游码四个起点。 | 在增高架前正视指针和带数字的游码尺。沿横梁移动游码，松开后看偏角再微调。靠真实重力矩配平，指针须稳定在绿区。 |
+| [垫稳显示器架](../tasks/definitions/steady_monitor_riser.py) [`steady_monitor_riser`](../tasks/config/steady_monitor_riser.yaml) | 视角 / 72 s | 四脚中一只较短，短 5 或 8 mm。改变载荷位置、架子位置、楔垫位置和角度。 | 结合脚下空隙和滚珠水平仪判断该垫哪边。楔垫要承重，架面稳定且水平，红球回到绿环内。仅消除晃动仍可能失败。 |
+| [调整量具体积](../tasks/definitions/set_dosing_volume.py) [`set_dosing_volume`](../tasks/config/set_dosing_volume.yaml) | 视角 / 40 s | 量具位置、零点、柱塞起点和 40、50、60 mL 三种指令目标。 | 正视刻度及指示边，推拉柱塞。按真实孔径与行程换算容量，松手后读数须稳定。 |
+| [设置机械定时器](../tasks/definitions/set_timer_dial.py) [`set_timer_dial`](../tasks/config/set_timer_dial.yaml) | 视角 / 40 s | 底座位置、30、60、120 分钟量程、初始角和量程内目标分钟数。 | 对照指令读表盘，再转红针。按该盘的实际量程换算指向，松手后不能靠推走底座达标。 |
 
-| 任务与配置 | 主要困难 | 布局数 / 时限 | 观察如何改变决策 | 关键判据与模型 |
-| --- | --- | ---: | --- | --- |
-| 给显示器插电源线 [`ConnectMonitorPower`](../tasks/definitions/connect_monitor_power.py) [`connect_monitor_power`](../tasks/config/connect_monitor_power.yaml) | 信息隐藏 | 9 / 48 s | 3 个底部电源口位置 × 3 个独立线头起点。看清黄色双针口，沿斜向上的轴线插入，避免手腕挡住插口。 | 夹起至少 40 mm，插深 14–17.2 mm，两向偏差各 ≤1.45 mm。松手后有接触支撑，连续 0.65 s 内插头移动 ≤0.35 mm。显示器和键盘保持原位。 [建模](../code_assets_gen/objects/monitor.py) |
-| 清理标签打印机卡纸 [`ClearPrinterJam`](../tasks/definitions/clear_printer_jam.py) [`clear_printer_jam`](../tasks/config/clear_printer_jam.yaml) | 信息隐藏 | 8 / 68 s | 2 根可能卡纸的胶辊 × 2 个纸叠位置 × 2 个废纸盘位置。开盖后从侧面看黄色底纸伸向哪根辊。 | 开盖 ≥65°，先沿纸路退出辊下，再夹起放入废纸盘，合盖至 1.5° 内并松手。直接向上硬拉不能得分。 [建模](../code_assets_gen/objects/label_printer.py) |
-| 背板插 U 盘 [`InsertUsb`](../tasks/definitions/insert_usb.py) [`insert_usb`](../tasks/config/insert_usb.yaml) | 信息隐藏 | 9 / 60 s | 3 个背板槽位 × 3 个 U 盘起点。机箱位于桌心左前方，背板朝向桌子远端。越过机箱上沿，分辨带蓝色内舌的插口和两块盲板。 | 夹起后按正确朝向插入 9.6–10.5 mm，松手后有机箱支撑且稳定。 [建模](../code_assets_gen/objects/mini_pc.py) |
-| 对孔穿销 [`FitClevisPin`](../tasks/definitions/fit_clevis_pin.py) [`fit_clevis_pin`](../tasks/config/fit_clevis_pin.yaml) | 看不准 | 6 / 64 s | 3 种孔偏心 × 2 个滑块起点。滑块初始偏移 ±28 mm，内孔完全被挡住。夹具位于桌心。沿孔轴看，移动滑块会露出销尖的白光。根据亮弧的位置微调，直至看见完整的亮圆。 | 移动滑块并推动销，轴心偏差 ≤1.95 mm，销尖穿出远侧至少 4.5 mm，随后稳定释放。 [建模](../code_assets_gen/objects/clevis.py) |
-| 复位指定通道 [`ResetServicePanel`](../tasks/definitions/reset_service_panel.py) [`reset_service_panel`](../tasks/config/reset_service_panel.yaml) | 信息隐藏 | 6 / 34 s | 3 种通道号 × 2 种机身偏角。面板放在 90 mm 高的增高架上。从侧面查看遮檐内的琥珀色发光数字，再找对应按键。 | 压下指定键至少 2.6 mm，保持 ≥0.5 s，释放回弹。任一错误通道达到触发行程即失败。 [建模](../code_assets_gen/objects/reset_service_panel.py) |
+## 反射与材质
 
-## 分拣、质检与包装
+| 任务与配置 | 主要困难 / 时限 | 每轮可变条件 | 观察和操作判据 |
+| --- | --- | --- | --- |
+| [按图搭两层木屋](../tasks/definitions/build_card_house.py) [`build_card_house`](../tasks/config/build_card_house.yaml) | 反光 / 120 s | 八种图卡与散件八种左右组合交叉，五块积木各自小范围移动。 | 偏头避开图卡反光，读两层左右顺序和烟囱朝向。两块底墙承托二楼，屋顶同时压住两块上墙。五件都要松开、独立稳定。 |
+| [标出划痕](../tasks/definitions/mark_surface_defect.py) [`mark_surface_defect`](../tasks/config/mark_surface_defect.yaml) | 反光 / 48 s | 检验灯与托盘位置、三件样片中划伤的位置、红色标记的左右和起点。 | 视点横移，让桌灯的窄倒影依次扫过亮面，找出打断反光的擦痕。红块须白十字朝上，落在对应凹槽内。 |
+| [装备用电池](../tasks/definitions/pack_spare_battery.py) [`pack_spare_battery`](../tasks/config/pack_spare_battery.yaml) | 反光 / 60 s | 满电电池所在槽、充电器和收纳盒位置、盒子所在侧及触点方向。 | 绕开反光读电量，辨认唯一四格电池。按黄色极性条方向放进泡棉槽，相机符号朝上，其他电池留在原处。 |
+| [调整混音](../tasks/definitions/set_audio_mix.py) [`set_audio_mix`](../tasks/config/set_audio_mix.yaml) | 反光 / 60 s | 调音台桌面位置和实体提示卡上 MIC、MUSIC 两路的 16 种组合。 | 换角度看清提示卡和推子标线。两个通道都调到对应刻度，松手且设备稳定。 |
 
-| 任务与配置 | 主要困难 | 布局数 / 时限 | 观察如何改变决策 | 关键判据与模型 |
-| --- | --- | ---: | --- | --- |
-| 包裹分拣 [`RouteParcel`](../tasks/definitions/route_parcel.py) [`route_parcel`](../tasks/config/route_parcel.yaml) | 看不准 | 18 / 48 s | 3 种地址字母 × 6 种格口排列。包裹地址朝上，三个白色标牌直接露在格口正面。俯视时文字被压缩，降低视角后可核对字母。 | 包裹正立，完整落入正确格口并释放。跨格、悬停、侧放均无效。 [建模](../code_assets_gen/objects/parcel.py) |
-| 给纸箱盖方向章 [`StampCarton`](../tasks/definitions/stamp_carton.py) [`stamp_carton`](../tasks/config/stamp_carton.yaml) | 信息隐藏 | 16 / 56 s | 4 种章顶箭头方向 × 2 个撕口端 × 2 个箱体位置。在面向机器人的长侧面找箱盖下方撕条一端的橙色拉环，用章顶方向标记对准。 | 首次有效按压须在框内，受力至少 1.3 N 持续 0.10 s，随后仍夹持并提起。重复盖、歪印、拖印失败。 [建模](../code_assets_gen/objects/stamp.py) |
-| 托盘入层架 [`ShelveTray`](../tasks/definitions/shelve_tray.py) [`shelve_tray`](../tasks/config/shelve_tray.yaml) | 看不准 | 9 / 60 s | 3 个空层 × 3 个托盘起点。层架高 221 mm，开口偏转 25°。移到开口一侧，辨认空层和入口高度。 | 托盘从开口经过再完全入架，手柄朝外，底面受托。仅停在入口处不得分。 [建模](../code_assets_gen/objects/tray_rack.py) |
-
-## 日用、备餐与计量
-
-| 任务与配置 | 主要困难 | 布局数 / 时限 | 观察如何改变决策 | 关键判据与模型 |
-| --- | --- | ---: | --- | --- |
-| 从音响下找回遥控器 [`RecoverRemote`](../tasks/definitions/recover_remote.py) [`recover_remote`](../tasks/config/recover_remote.yaml) | 信息隐藏 | 12 / 40 s | 3 个横向位置 × 2 种深度 × 2 个钩柄起点。低头找缝隙内的遥控器，判断取物钩能从哪里伸过远端。 | 持钩受力拉动 ≥52 mm，遥控器整体越过音响前沿 ≥20 mm，按键朝上。两件分开落桌，音响原位。 [建模](../code_assets_gen/objects/recover_remote.py) |
-| 按标签取茶 [`ServeTeaTin`](../tasks/definitions/serve_tea_tin.py) [`serve_tea_tin`](../tasks/config/serve_tea_tin.yaml) | 看不准 | 12 / 80 s | 6 种格位名牌排列 × 2 个碟子位置。先读抽屉正面的固定名牌，再开抽屉取出 MINT 对应的无字罐。 | 抽屉开启至少 97 mm，MINT 正立在碟内受托，其他两罐随抽屉归位，合至 3 mm 内并松手。 [建模](../code_assets_gen/objects/tea_drawer.py) |
-| 将可调量具设到 50 mL [`SetDosingVolume`](../tasks/definitions/set_dosing_volume.py) [`set_dosing_volume`](../tasks/config/set_dosing_volume.yaml) | 看不准 | 6 / 40 s | 3 种零位 × 2 个推杆起点。量具放在 90 mm 高的增高架上，外尺刻度随内部基准移动。正视刻度面，比较后方指针和 50 mL 刻线。 | 推动空量具的活塞。按内径和行程计算标称容量，松手后保持在 50 ± 1.5 mL。 [建模](../code_assets_gen/objects/dosing_gauge.py) |
-| 定时器调到 20 分钟 [`SetTimerDial`](../tasks/definitions/set_timer_dial.py) [`set_timer_dial`](../tasks/config/set_timer_dial.yaml) | 看不准 | 6 / 40 s | 30、60、120 分钟三种量程 × 2 种起始指向。表盘面向机器人，按量程选择旋钮转角。 | 真实旋钮转到目标刻度，角误差 ≤2.8°，释放并稳定。 [建模](../code_assets_gen/objects/set_timer_dial.py) |
-
-## 动态反馈与跨视角推理
-
-| 任务与配置 | 主要困难 | 布局数 / 时限 | 观察如何改变决策 | 关键判据与模型 |
-| --- | --- | ---: | --- | --- |
-| 游码配平 [`BalanceScale`](../tasks/definitions/balance_scale.py) [`balance_scale`](../tasks/config/balance_scale.yaml) | 信息隐藏 | 6 / 50 s | 3 个密封载荷 × 2 个游码起点。天平放在 90 mm 高的增高架上。正视刻线和红针。指针碰到限位时只能看出偏向，试移游码，等红针稳定后再修正。 | 接触并调整游码，松手后横梁偏角 ≤0.68°，低速稳定至少 0.75 s。 [建模](../code_assets_gen/objects/balance_scale.py) |
-| 补齐骨牌链 [`CompleteDominoChain`](../tasks/definitions/complete_domino_chain.py) [`complete_domino_chain`](../tasks/config/complete_domino_chain.yaml) | 信息隐藏 | 32 / 40 s | 4 组可见排列 × 8 种有序答案。三张竖牌横向并排，两个窗口都朝向机器人。左窗点数对应中间牌的近端，右窗点数对应远端。单看一窗仍有两个候选。四张牌斜立在两座牌架上。 | 夹起正确骨牌，正面朝上且两端方向匹配，完整落在标框内并释放。其他牌和牌座保持原位。 [建模](../code_assets_gen/objects/domino.py) |
-
-## 反光与表面检查
-
-| 任务与配置 | 主要困难 | 布局数 / 时限 | 观察如何改变决策 | 关键判据与模型 |
-| --- | --- | ---: | --- | --- |
-| 按提示卡调节双路音量 [`SetAudioMix`](../tasks/definitions/set_audio_mix.py) [`set_audio_mix`](../tasks/config/set_audio_mix.yaml) | 反光遮字 | 16 / 60 s | 两个推子都从 5 出发。避开亮斑，分别读出 MIC、MUSIC 各取 2、4、6、8 之一的目标。 | 两个推子都有真实接触，松手后各自读数误差 ≤0.3 格并稳定 0.5 s。[建模](../code_assets_gen/objects/set_audio_mix.py) |
-| 满电电池装盒 [`PackSpareBattery`](../tasks/definitions/pack_spare_battery.py) [`pack_spare_battery`](../tasks/config/pack_spare_battery.yaml) | 反光遮图形 | 12 / 60 s | 3 个满电位置 × 2 个收纳盒位置 × 2 种盒子朝向。看清四格图标对应哪块电池，再对齐两条黄色极性标记。 | 夹起至少 14 mm，正面朝上，朝向误差 ≤7.5°，落入泡棉槽，另两块位移各 ≤5 mm。[建模](../code_assets_gen/objects/spare_battery.py) |
-| 按图卡搭木屋 [`BuildCardHouse`](../tasks/definitions/build_card_house.py) [`build_card_house`](../tasks/config/build_card_house.yaml) | 反光遮图样 | 16 / 96 s | 4 种图样 × 2 种墙块初始顺序 × 2 个屋顶起点。看清带窗蓝墙、带门黄墙的顺序和烟囱朝向，在白框上搭出同样的房子。 | 三件各夹起至少 14 mm。两墙落板，屋顶同时由两墙支撑。每件水平偏差 ≤4 mm、朝向误差 ≤8°，松手稳定 0.5 s。[建模](../code_assets_gen/objects/card_house.py) |
-| 标记磨损样片 [`MarkSurfaceDefect`](../tasks/definitions/mark_surface_defect.py) [`mark_surface_defect`](../tasks/config/mark_surface_defect.yaml) | 借倒影找异常 | 6 / 48 s | 3 个磨损位置 × 2 个标记块初位。让桌灯的窄条倒影依次经过三块底色相同的样片，寻找使边缘断裂的擦痕。 | 提起标记块至少 18 mm，白叉朝上，外沿完整进入对应的 46 mm 方槽，支撑力 ≥0.06 N，稳定 0.5 s。[建模](../code_assets_gen/objects/inspection.py) |
-
-四项都使用[固定灯具](scenes.md)。调音和装电池使用 `bench_key` 或 `inspection_bars`，搭木屋使用 `card_spot`。检查磨损使用桌上可见的检验灯，配合 `rear_fill` 后方补光。回合中灯位与曝光固定。高光随观察方向变化，机位、亮斑面积和观察时长均不计分。
+四项反光任务都使用指定[灯具](scenes.md)。调音和装电池使用 `bench_key` 或 `inspection_bars`，搭木屋使用 `card_spot`。检查划痕使用桌上可见的检验灯，配合 `rear_fill` 后方补光。相机移动可以改变高光的位置，评分检查最终操作结果。
 
 ### 桌面拼搭怎样算放稳
 
-木屋的两块墙和三角柱屋顶各自独立。底板上的白框是平面标记，放下后靠重力、摩擦和接触保持位置。两块墙的正反面都印有相同图案，转半圈仍可接受。屋顶的立体烟囱必须在图示一侧。判分检查两墙各自承重、屋顶同时压在两墙上，以及三件均已松开。屋顶架空、只搭住一面墙或仍靠夹爪扶住都无法通过。
+底板上的白框是平面标记。每一件放下后靠重力、摩擦和接触保持位置。四块墙按图示分两层，各层左右都要正确。屋顶的立体烟囱必须在图示一侧。检查五件的抬起、支撑、释放和稳定历史，屋顶只搭住一边、浮在半空或靠夹爪扶着都不能通过。[独立载荷试验](../test/check_card_house_physics.py)还会逐层核对承重。
 
 ## 选题与建模边界
 
-- 反光题覆盖读数、选件、照图搭建和表面检查。调音台不产生声音，充电状态由图形表示，擦痕通过局部法线与粗糙度模拟。
-- 给量筒定量倒液的例子在这里采用了空量具调容的形式。它保留平视读刻度和微调行程的需求，没有模拟液面、黏度、倾倒或溢出。定时器考查机械设定，复位面板考查选择、按住和回弹，未实现倒计时或电路响应。
-- 在给显示器插电的任务中，显示器和增高架刚性连接。电源线由带质量的短段及限角球铰组成，插头靠接触和弹片保持。只判机械连接，未模拟通电。打印机中的标签按压紧的折叠纸叠建模，未模拟弯折或撕裂。保温箱检查盖子所需的净空，操作不含合盖。
-- U 盘与风扇插头只评机械插拔。风扇、收音机和电源座都不通电。每根线在插头一侧有十个活动线节，沿桌面被线夹固定的长段按刚体近似。印章首次压紧且印面平贴箱盖时，箱盖按实际位置与方向显示箭头。评分另查受力、持续时间和滑移，未模拟油墨扩散。胶垫、茶叶填充、锁住的卷带和破损封环采用刚体近似。
-- 所有任务物体都由[参数化代码](../code_assets_gen/objects)生成。仿真从 USD 加载几何、质量和接触参数。`properties.yaml` 记录简短描述及导出参数，USD 图层文档保留假设和来源。摩擦、阻尼、回弹等含工程估计，未经逐件实物标定。详见[材质与物体说明](materials.md)。
-- 默认布局用于可重复的场景内比较，不能替代 VLA 实验、真人可完成率或跨环境测试。参见[主动感知设计与论文分析](active_perception.md)、[评测接口](evaluation.md)和[新增任务流程](task_workflow.md)。
+- 机械臂可在独立安装台上操作，双屏、挂画、洗碗机和沙发都用到前方留空的空间。现役任务不使用半环桌。需要多方向观察时，先检查物体间的真实遮挡能否成立。
+- 天平按刚体、支点、载荷与游码求解。显示器架采用重力驱动的实体滚珠水平仪，保留日常载荷，省去流体模拟。调容任务操作空量具，定时器只考查机械设定。
+- 手机预览和快门缩略图来自后摄画面，策略只能通过自己的相机看见屏幕。拍照判分用四角投影、纸张方向与中心、遮挡和照度近似，不检查文字识别效果。
+- 显示器电源线和沙发后插头包含带质量的活动线段与关节。插拔只检查机械连接，未模拟供电。调音台不输出声音，电量用图形表示。打印机卡纸按有折边的刚性纸叠近似。
+- 纸箱压印按首次有效接触的实际位置与朝向显示箭头，未模拟油墨扩散。表面擦痕仅改变局部法线和粗糙度，具体材料和参数见[材料说明](materials.md)。
+- [物体生成代码](../code_assets_gen/objects)导出几何、质量与碰撞体。仿真读取 USD。布局验证和专家轨迹只说明相应设置下的可行性，模型表现需要按相同协议实测。

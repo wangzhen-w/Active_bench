@@ -12,14 +12,14 @@ from test.fixtures import add, physics, scene
 
 
 def measure(ctx):
-    # A moving steel pad drives the plunger by contact, then retracts by 10 mm.
+    # A moving steel pad drives the plunger by contact, then retracts.
     from pxr import Gf, UsdGeom, UsdPhysics
     from tasks.core.instrument_task import set_slide_start
     from tasks.definitions.set_dosing_volume import capacity_ml
 
     stage = scene(ctx)
     gauges = []
-    for i, zero in enumerate((0, 13, 26)):
+    for i, (zero, ml) in enumerate(((0, 40), (13, 50), (26, 60))):
         y = (i-1)*210.
         device = add(stage, f"Dispenser{i}", "dosing_gauge", 0, y)
         select_variant(device.GetChild("Frame"), "Zero", zero)
@@ -40,20 +40,20 @@ def measure(ctx):
         motor.CreateMaxForceAttr(4.)
         motor.CreateStiffnessAttr(8000.)
         motor.CreateDampingAttr(45.)
-        stroke = 50*1000/(np.pi*17**2) + zero - 38 + 1
-        gauges.append((zero, motor.CreateTargetPositionAttr(0.), stroke))
+        stroke = ml*1000/(np.pi*17**2) + zero - 38 + 1
+        gauges.append((zero, ml, motor.CreateTargetPositionAttr(0.), stroke))
     with physics() as sim:
         bodies = sim.scene.rigid_objects
         for f in np.r_[np.zeros(75), np.linspace(0, 1, 250), np.ones(80), np.linspace(1, .45, 70), np.full(220, .45)]:
-            for _, target, mm in gauges:
+            for _, _, target, mm in gauges:
                 target.Set(float(f*mm*.001))
             sim.step(render=False)
-        for i, (zero, _, _) in enumerate(gauges):
+        for i, (zero, ml, _, _) in enumerate(gauges):
             base, plunger = (bodies[f"/World/Dispenser{i}/{k}"] for k in ("Frame", "Plunger"))
             x = 1000*np.linalg.solve(body_pose(base), body_pose(plunger))[0, 3]
             vol = capacity_ml(x, zero-113)
             print("Dispenser", zero, "index mm", x, "nominal mL", vol, flush=True)
-            assert abs(vol-50) < 1.5
+            assert abs(vol-ml) < 1.5
             assert float(plunger.data.root_lin_vel_w[0].norm()) < .002
 
 

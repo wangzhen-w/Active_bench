@@ -100,8 +100,11 @@ def slider():
     grip = plate(0, 0, 14, 22, 29, 48, 3, .9)
     m.part("Thumb", grip, "Amber")
     smooth_turns(m, "Piston", "Stem", "Seal", "Thumb")
-    m.convex_collider("Thumb", grip, "Amber")
+    # The two opposing flats are the load-bearing faces. Keep the radius of
+    # the surrounding moulding off the sliding finger's contact manifold.
+    m.convex_collider("Thumb", grip ^ box(0, 0, 14, 21, 30, 50), "Amber")
     for sign, key in ((1, "A"), (-1, "B")):
+        m.collider(f"Push{key}", (sign*10.75, 0, 14), (.5, 23, 46.2), "Amber")
         prism(m, f"Grip{key}", (0, sign*15.25, 22), (16, 1.5, 22), "Rubber", .5)
     bars = [box(x, 0, 38.1, 1, 14, .2) for x in (-5, 0, 5)]
     m.part("GripRibs", union(bars), "Ink")

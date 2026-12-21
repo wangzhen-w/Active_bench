@@ -175,7 +175,7 @@ class Model:
         prim = UsdGeom.Xform.Define(self.geometry, self.root + "/" + name)
         prim.AddTranslateOp().Set(Gf.Vec3d(*(np.array(pos)*.001)))
 
-    def _bind(self, prim, material, physics):
+    def _bind(self, prim, material, physics, *, contact_offset_mm=.04):
         mat = UsdShade.Material.Define(self.geometry, self.root + "/Looks/" + material)
         binding = UsdShade.MaterialBindingAPI.Apply(prim)
         if not physics:
@@ -187,7 +187,11 @@ class Model:
         UsdGeom.Imageable(prim).CreateVisibilityAttr("invisible")
         UsdGeom.Imageable(prim).CreatePurposeAttr("guide")
         UsdPhysics.CollisionAPI.Apply(prim)
-        _physx(prim, "Collision", contactOffset=.00004, restOffset=0.)
+        # Predict fast contacts early enough for the solver without changing
+        # the resting distance. Model dimensions are in mm, USD uses metres.
+        if not np.isfinite(contact_offset_mm) or contact_offset_mm <= 0:
+            raise ValueError(f"Invalid contact offset at {prim.GetPath()}")
+        _physx(prim, "Collision", contactOffset=contact_offset_mm * .001, restOffset=0.)
 
     def _path(self, group, category, name):
         root = self.root
@@ -215,10 +219,31 @@ class Model:
         surface.CreateSubdivisionSchemeAttr("none")
         return surface, points, faces
 
-    def convex_collider(self, name, body, material, group=""):
+    def convex_collider(self, name, body, material, group="", *, contact_offset_mm=.04, cook_scale=1.):
+        """Cook narrow bevels at a larger local scale without moving any contact surface."""
+        if not np.isfinite(cook_scale) or cook_scale <= 0:
+            raise ValueError(f"Invalid convex cook scale for {name}: {cook_scale}")
+        if cook_scale != 1.:
+            body = body.scale((cook_scale,)*3)
         surface, _, _ = self._mesh(self._path(group, "Collision", name), body)
-        self._bind(surface.GetPrim(), material, True)
+        self._bind(surface.GetPrim(), material, True, contact_offset_mm=contact_offset_mm)
         UsdPhysics.MeshCollisionAPI.Apply(surface.GetPrim()).CreateApproximationAttr("convexHull")
+        if cook_scale != 1.:
+            # PhysX reduces the hull before applying the mesh scale. Leave the
+            # rigid body, its mass properties and both contact offsets in metres.
+            surface.AddScaleOp().Set((1. / cook_scale,)*3)
+
+    def capsule_collider(self, name, center, radius, length, material, group="", *,
+                         axis="X", contact_offset_mm=.04):
+        """Capsule in local coordinates. Length is the distance between endcap centres in mm."""
+        if axis not in ("X", "Y", "Z"):
+            raise ValueError(f"Invalid capsule axis: {axis}")
+        capsule = UsdGeom.Capsule.Define(self.geometry, self._path(group, "Collision", name))
+        capsule.CreateAxisAttr(axis)
+        capsule.CreateRadiusAttr(.001 * radius)
+        capsule.CreateHeightAttr(.001 * length)
+        capsule.AddTranslateOp().Set(Gf.Vec3d(*(np.array(center) * .001)))
+        self._bind(capsule.GetPrim(), material, True, contact_offset_mm=contact_offset_mm)
 
     def part(self, name, body, material, group=""):
         path = self._path(group, "Visuals", name)
@@ -237,7 +262,7 @@ class Model:
             st.Set(Vt.Vec2fArray.FromNumpy(uv.reshape(-1, 2).astype("float32")))
         self.parts[path] = (solid, material, group)
 
-    def collider(self, name, center, size, material, group="", angles=None):
+    def collider(self, name, center, size, material, group="", angles=None, *, contact_offset_mm=.04):
         path = self._path(group, "Collision", name)
         cube = UsdGeom.Cube.Define(self.geometry, path)
         cube.CreateSizeAttr(1.)
@@ -245,7 +270,7 @@ class Model:
         if angles:
             cube.AddOrientOp().Set(_quat(Rotation.from_euler("xyz", angles, degrees=True).as_matrix()))
         cube.AddScaleOp().Set(Gf.Vec3f(*(np.array(size)*.001)))
-        self._bind(cube.GetPrim(), material, True)
+        self._bind(cube.GetPrim(), material, True, contact_offset_mm=contact_offset_mm)
 
     def _inertia(self, root):
         mass, centers, tensors = [], [], []

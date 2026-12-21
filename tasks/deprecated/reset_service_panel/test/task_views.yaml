@@ -1,0 +1,15 @@
+reset_service_panel:
+  title: 复位指定通道
+  seed: 0
+  goal: 只按显示器指定的通道，保持至少半秒后松开。
+  initial: 按钮朝上，指定通道的显示窗藏在面板前沿下方。
+  shots:
+    - anchor: Console/Frame
+      target: [0, -58, 40]
+      offset: [0, -98, 0]
+      caption: 从侧面平视遮檐内的通道编号，确认要操作的按键。
+    - anchor: Console/Frame
+      target: [0, 17, 77]
+      offset: [0, 31, 129]
+      up: [0, 1, 0]
+      caption: 从上方能辨认三个按钮的编号。

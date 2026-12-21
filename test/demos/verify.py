@@ -7,6 +7,7 @@ import subprocess
 
 import numpy as np
 from PIL import Image
+import yaml
 
 from test.demos.catalog import moments
 from test.demos.check import check, check_trace
@@ -87,7 +88,7 @@ def read_stills(movie, labels, *, width=640, height=480):
 def phone_stills(root, record):
     """Match raw stills to the encoded phone stream, allowing for H.264 chroma subsampling."""
     captured = record["phone_frames"]
-    tags = ("initial", "shadow", "exposure")
+    tags = ("initial", "framed", "exposure")
     labels = [(k, captured[k], "") for k in tags]
     frames = read_stills(root / "phone.mp4", labels, width=900, height=1200)
     scores = {}
@@ -211,7 +212,7 @@ def viewing_guide(gallery, report):
         ("compilation", "合辑字幕", "collections/tasks.srt"),
         ("overview", "关键帧图册", "overview.pdf"),
         ("changes", "画面对照", "changes/index.html"),
-        ("validation", "布局与判分", "validation/index.html"),
+        ("validation", "布局对照", "validation/index.html"),
         ("rooms", "房间和日光", "rooms/index.html"),
         ("objects", "物体和贴图", "objects/index.html"),
         ("materials", "材质样片与接触参数", "materials/index.html"),
@@ -265,6 +266,9 @@ def viewing_guide(gallery, report):
 def verify(folder):
     gallery = complete_gallery(folder)
     entries = gallery["episodes"]
+    instructions = yaml.safe_load((folder / "instruction.yaml").read_text(encoding="utf-8"))
+    if instructions != {entry["task"]: entry["instruction"] for entry in entries}:
+        raise ValueError("instruction.yaml does not match the recorded goals")
     evidence = [audit(folder, entry["task"], entry) for entry in entries]
     frames = sum(v["frames"] for v in evidence)
     if frames != gallery["frames"]:

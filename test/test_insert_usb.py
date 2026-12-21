@@ -1,6 +1,6 @@
 """Geometry, mass, visibility and scoring checks without a simulator."""
 
-from itertools import product
+from itertools import permutations, product
 from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
@@ -14,6 +14,46 @@ from tasks.definitions.insert_usb import Insertion
 
 
 class USBTests(unittest.TestCase):
+    def test_final_feed_uses_the_measured_depth_and_stays_on_axis(self):
+        task = load_task("insert_usb")
+        task._mouth = task._tip = np.eye(4)
+        mouth = np.eye(4)
+        mouth[:3, :3] = Rotation.from_euler("xyz", [2., -22.5, 6.], degrees=True).as_matrix()
+        mouth[:3, 3] = [92., 223., 180.]
+
+        def run(depths, lateral=0., vertical=0.):
+            samples = iter(depths)
+            command = np.eye(4)
+            steps = []
+
+            def fixture(name, _):
+                if name == "MiniPC":
+                    return mouth
+                tip = mouth.copy()
+                tip[:3, 3] += mouth[:3, :3] @ [-next(samples), lateral, vertical]
+                return tip
+
+            def move(side, xyz, **kw):
+                self.assertEqual(side, "L")
+                self.assertTrue(kw["linear"])
+                displacement = (command[:3, 3] - xyz) @ mouth[:3, :3]
+                np.testing.assert_allclose(displacement[1:], 0., atol=1.e-12)
+                self.assertLessEqual(displacement[0] / kw["t"], 1.00001)
+                self.assertGreaterEqual(kw["wait"], .12)
+                steps.append(displacement[0])
+                command[:3, 3] = xyz
+
+            chain = SimpleNamespace(fk=lambda _: command.copy())
+            task._finish_press(SimpleNamespace(fixture=fixture, move=move, chains={"L": chain},
+                                               current=lambda _: np.zeros(7)))
+            return steps
+
+        np.testing.assert_allclose(run([9.05, 10.24]), [.36])
+        np.testing.assert_allclose(run([9.05, 9.9, 10.1]), [.36, .216])
+        self.assertAlmostEqual(sum(run([9.05] * 4)), 1.32)
+        for depth, y, z in ((10.2, 0., 0.), (4., 0., 0.), (9., -.32, 0.), (9., 0., .37)):
+            self.assertEqual(run([depth], y, z), [])
+
     def test_measure_in_the_moving_socket_frame(self):
         limits = load_task("insert_usb").config.success
         socket = np.eye(4)
@@ -43,8 +83,9 @@ class USBTests(unittest.TestCase):
 
         task, drive, case = load_task("insert_usb"), body(), body()
         task._mouth = task._tip = np.eye(4)
-        task.layout = "center"
-        task.drive_offset_mm = 0.
+        task.port = 2
+        task.layout = "ports_123"
+        task.case_offset = task.drive_offset = (0., 0.)
         force = torch.zeros((1, 3, 3))
         contacts = SimpleNamespace(get_contact_force_matrix=lambda dt: force)
         view = SimpleNamespace(create_rigid_contact_view=lambda *args, **kwargs: contacts)
@@ -65,6 +106,11 @@ class USBTests(unittest.TestCase):
         self.assertFalse(task.evaluate().success)
         self.assertFalse(task.evaluate().metrics["supported"])
         force[0, 0, 2] = .07
+        # A physically seated and supported drive in a different port earns no credit.
+        drive.pose[1, 3] = .026
+        self.assertFalse(task.evaluate().metrics["seated"])
+        self.assertFalse(task.evaluate().metrics["supported"])
+        drive.pose[1, 3] = 0.
         drive.data.root_ang_vel_w[0, 1] = .10
         self.assertEqual(task.evaluate().metrics["stable_seconds"], 0)
         force.zero_()
@@ -107,40 +153,77 @@ class ObjectTests(unittest.TestCase):
         except ImportError:
             self.skipTest("Run via bash scripts/usd_python.sh for USD checks")
 
-    def test_one_port_two_covers_and_reproducible_seed(self):
+    def test_three_numbered_ports_and_reproducible_layout(self):
         from pxr import Usd, UsdGeom
 
         task = load_task("insert_usb")
         seeds = task.config.evaluation_seeds
-        self.assertEqual(seeds[:3], [0, 1, 2])
-        pairs = []
+        layouts, positions = [], set()
         for seed in [*seeds, seeds[0]]:
             stage = Usd.Stage.CreateInMemory()
             task.setup(stage, seed=seed)
-            self.assertEqual(task.instruction, task.config.instruction)
+            self.assertEqual(task.instruction, task.config.instruction.format(port=task.port))
+            self.assertIn(f"port {task.port} ", task.instruction)
             for path in task.config.cue.paths:
                 self.assertTrue(UsdGeom.Gprim.Get(stage, path), path)
-            drive = UsdGeom.Xformable(stage.GetPrimAtPath("/World/USBDrive"))
-            start = drive.GetLocalTransformation().ExtractTranslation()
-            offset = round((start[1] - .390) * 1000)
-            self.assertEqual(offset, task.drive_offset_mm)
-            np.testing.assert_allclose(start, [-.043, .390 + offset / 1000, .76986])
-            y = task._mouth[1, 3]
-            pairs.append((round(y * 1000), offset))
-            if seed in (0, 1, 2):
-                self.assertEqual(pairs[-1], ((-26, 0, 26)[seed], 0))
-            y = {"negative_y": -.026, "center": 0., "positive_y": .026}[task.layout]
-            np.testing.assert_allclose(task._mouth[:3, 3], [.070, y, .104])
-            panel = np.eye(3)
-            np.testing.assert_allclose(task._mouth[:3, :3], panel, atol=1e-7)
+            for name, offset, limits in (("USBDrive", task.drive_offset, task.config.drive_range_mm),
+                                         ("Stand", task.case_offset, task.config.case_range_mm),
+                                         ("MiniPC", task.case_offset, task.config.case_range_mm)):
+                start = UsdGeom.Xformable(task.objects[name]).GetLocalTransformation().ExtractTranslation()
+                self.assertTrue(np.all(np.abs(offset) <= limits))
+                np.testing.assert_allclose(start, task.config.objects[name].position + np.r_[offset, 0] / 1000)
+            positions.add((task.case_offset, task.drive_offset))
+            case = task.objects["MiniPC"]
+            order = case.GetVariantSet("wiring").GetVariantSelection().removeprefix("ports_")
+            self.assertCountEqual(order, "123")
+            index = order.index(str(task.port))
+            views = task.camera_offsets(seed)
+            dx, dy = task.case_offset
+            self.assertEqual(views["back panel"], (dx, dy, 0.))
+            self.assertNotIn("drive and chassis", views)
+            np.testing.assert_allclose(views["follow connector"], (dx, dy + 1000*task._mouth[1, 3], 0.))
+            layouts.append((order, task.port, index, task.case_offset, task.drive_offset))
+            np.testing.assert_allclose(task._mouth[:3, 3], [.070, (index-1)*.026, .104])
+            np.testing.assert_allclose(task._mouth[:3, :3], np.eye(3), atol=1e-7)
             np.testing.assert_allclose(task._tip[:3, 3], [-.036, 0., 0.])
             self.assertTrue(stage.GetPrimAtPath("/World/USBDrive/Visuals/Shield"))
-            case = stage.GetPrimAtPath("/World/MiniPC")
-            modules = [np.array(UsdGeom.Xformable(case.GetChild(p)).GetLocalTransformation()).T
-                       for p in ("Port", "BlankA", "BlankB")]
-            for module in modules:
-                np.testing.assert_allclose(module[:3, :3], panel, atol=1e-7)
-                np.testing.assert_allclose(module[[0, 2], 3], [.070, .104])
-            np.testing.assert_allclose(sorted(m[1, 3] for m in modules), [-.026, 0., .026])
-        self.assertEqual(pairs[0], pairs[-1])
-        self.assertCountEqual(pairs[:-1], product((-26, 0, 26), (-30, 0, 30)))
+            for digit, y in zip(order, (-.026, 0., .026)):
+                port = case.GetChild("Port" + digit)
+                module = np.asarray(UsdGeom.Xformable(port).GetLocalTransformation()).T
+                np.testing.assert_allclose(module[:3, 3], [.070, y, .104])
+                for name in ("Number", "Shield", "Tongue", "Contacts", "Retainers"):
+                    self.assertTrue(UsdGeom.Mesh.Get(stage, f"{port.GetPath()}/Visuals/{name}"))
+        self.assertEqual(layouts[0], layouts[-1])
+        self.assertEqual(len(positions), len(seeds))
+        self.assertSetEqual({a for a, *_ in layouts}, {"".join(p) for p in permutations("123")})
+        self.assertSetEqual({(p, i) for _, p, i, *_ in layouts}, set(product((1, 2, 3), range(3))))
+
+    def test_computer_feet_rest_on_real_padded_rails(self):
+        from pxr import Usd, UsdPhysics
+
+        from test.check_reading_views import frame, vertices
+
+        stage = Usd.Stage.CreateInMemory()
+        task = load_task("insert_usb")
+        task.setup(stage, seed=1)
+        for name in ("Stand", "MiniPC"):
+            self.assertTrue(task.objects[name].HasAPI(UsdPhysics.RigidBodyAPI))
+        self.assertFalse(any(prim.IsA(UsdPhysics.Joint) for prim in stage.Traverse()))
+
+        deck = frame(stage, "Stand/Deck")
+        case = frame(stage, "MiniPC")
+        np.testing.assert_allclose(case[:3, :3], deck[:3, :3], atol=1.e-6)
+        np.testing.assert_allclose(case[:3, 3] - deck[:3, 3], [0, 0, .04], atol=.001)
+        pads = vertices(stage, "Stand/Visuals/Pads")
+        self.assertAlmostEqual(pads[:, 2].min(), .04, places=3)
+        feet = vertices(stage, "MiniPC/Visuals/Feet")
+        pads = (pads - deck[:3, 3]) @ deck[:3, :3]
+        feet = (feet - deck[:3, 3]) @ deck[:3, :3]
+        for x, y in product((-52, 52), (-43, 43)):
+            foot = feet[(abs(feet[:, 0]-x) < 9) & (abs(feet[:, 1]-y) < 8)]
+            rail = pads[(abs(pads[:, 0]) < 68) & (abs(pads[:, 1]-y) < 11) & (abs(pads[:, 2]) < .01)]
+            self.assertGreater(len(foot), 10)
+            self.assertGreater(len(rail), 10)
+            self.assertTrue((foot[:, :2].min(0) > rail[:, :2].min(0)).all())
+            self.assertTrue((foot[:, :2].max(0) < rail[:, :2].max(0)).all())
+            self.assertAlmostEqual(foot[:, 2].min() - rail[:, 2].max(), .037, places=3)

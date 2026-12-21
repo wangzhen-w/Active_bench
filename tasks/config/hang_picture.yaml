@@ -1,6 +1,14 @@
 instruction: Hang the framed print on both wall hooks. Leave it level when you let go.
 max_steps: 1100
-evaluation_seeds: [0, 1, 2, 3, 4, 5, 6, 7, 8, 12, 13, 14, 15, 16, 24, 53]
+# Within each mounting height, the hook pair and the print can slide independently.
+evaluation_seeds: [
+    0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11,
+    12, 13, 14, 15, 16, 17, 18, 19, 22, 23, 24, 25,
+    26, 27, 29, 31, 32, 36, 37, 38, 40, 42, 44, 45,
+    47, 53, 55, 57, 61, 62, 63, 66, 68, 71, 76, 80,
+    83, 84, 95, 99, 117, 124, 126, 165, 185, 191, 205, 213,
+    235, 244, 306, 432,
+]
 table: robot_island
 objects:
   Wall: {asset: gallery_partition, position: [0.062, 0, 0.00004]}

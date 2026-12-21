@@ -8,6 +8,18 @@ from tempfile import NamedTemporaryFile
 from scripts.episode_plan import episode_key
 
 
+def _partial_path(output):
+    return output.with_name(output.name + ".partial")
+
+
+def read_report(output: Path):
+    """An interrupted rerun can leave the previous report at the requested path."""
+    partial = _partial_path(output)
+    if partial.exists():
+        raise ValueError(f"Found {partial}. Resume the pending run before comparing {output}.")
+    return json.loads(output.read_text(encoding="utf-8"))
+
+
 def _replace(path, text):
     # Write in the same directory so a reader sees either the old or the new file.
     stream = NamedTemporaryFile("w", encoding="utf-8", dir=path.parent, delete=False)
@@ -33,7 +45,7 @@ class EpisodeLog:
 
     def __init__(self, output: Path, settings: dict, *, resume: bool):
         self.output = output
-        self.partial = output.with_name(output.name + ".partial")
+        self.partial = _partial_path(output)
         output.parent.mkdir(parents=True, exist_ok=True)
         if resume:
             data = json.loads(self.partial.read_text(encoding="utf-8"))

@@ -3,7 +3,7 @@
 import numpy as np
 from pydantic import Field
 
-from env.seed import sample_choice
+from env.seed import sample_choice, sample_uniform, sample_xy
 from tasks.core.base_task import local_frame, select_variant
 from tasks.core.instrument_task import InstrumentConfig, InstrumentTask, Limits, set_slide_start
 
@@ -19,15 +19,25 @@ class FixtureConfig(InstrumentConfig):
 
 
 def layout(seed):
-    return sample_choice(seed, "pin.bore", (-9, 0, 9)), sample_choice(seed, "pin.start", (-28, 28))
+    offset = sample_choice(seed, "pin.bore", (-9, 0, 9))
+    side = sample_choice(seed, "pin.start", (-1, 1))
+    # Leave the two 16 mm bores fully disjoint even with an eccentric eye.
+    start = side * sample_uniform(seed, "pin.travel", max(18., 17. - side*offset), 29.6)
+    return offset, start
 
 
 class FitClevisPin(InstrumentTask):
     Config = FixtureConfig
     links = ("Frame", "Lug", "Pin")
 
+    def camera_offsets(self, seed):
+        dx, dy = sample_xy(seed, "pin.fixture", 15, 36)
+        # Approach from the right of the left wrist when the slide is on its near side.
+        return {"grip and fixture": (0., np.clip(dy, -15., 0.), 0.), "offset bore": (dx, dy, 0.)}
+
     def setup(self, stage, *, seed):
         super().setup(stage, seed=seed)
+        self.place(*sample_xy(seed, "pin.fixture", 15, 36))
         dx, self._start_mm = layout(seed)
         select_variant(self.device, "Bore", dx+9)
         lug = self.device.GetChild("Lug")
@@ -46,7 +56,7 @@ class FitClevisPin(InstrumentTask):
         # Both handles stand upright, clear of the line through the bushings.
         axes = p.pose("Clevis/Frame")[:3, :3]
         # Keep the left wrist outside the camera housing as the head descends.
-        rot = p.rotation("y", -26) @ p.vertical(0)
+        rot = p.rotation("y", -32) @ p.vertical(0)
         grip = p.fixture("Clevis/Lug", self._eye_handle)[:3, 3]
         clear = np.array([0., 0., 35.])
         p.move("L", grip + clear, rot=rot, gap=42, t=2.48, tag="lug approach")

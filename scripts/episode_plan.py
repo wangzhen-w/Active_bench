@@ -2,9 +2,28 @@
 
 import random
 
+from env.seed import DEFAULT_ROUNDS, round_layouts
+
 # Cross the workshop, lab and pantry with every layout. Skies and surface
 # finishes may vary while each task retains its required table.
 REFERENCE_SCENES = (1, 24, 49)
+
+
+def select_layouts(task, registered, *, seed=None, rounds=None, seeds=None, all_layouts=False):
+    """Use one experiment seed or an explicit sequence of replay seeds."""
+    if seeds is not None:
+        if seed is not None or rounds is not None or all_layouts:
+            raise ValueError("Explicit --seeds cannot be combined with --seed, --rounds or --all-layouts")
+        values = list(seeds)
+        if (not values or any(type(s) is not int or not 0 <= s < 2**63 for s in values)
+                or len(set(values)) != len(values)):
+            raise ValueError("Expected unique, non-negative 63-bit layout seeds")
+        return values
+    if all_layouts and rounds is not None:
+        raise ValueError("Choose either --rounds or --all-layouts")
+    if rounds is None and not all_layouts:
+        rounds = min(DEFAULT_ROUNDS, len(registered))
+    return round_layouts(task, registered, 0 if seed is None else seed, rounds)
 
 
 def scene_pool(mode, seeds):
@@ -24,7 +43,7 @@ def scene_pool(mode, seeds):
 def cases(task, mode, layout_seeds, scene_seeds, order_seed=None):
     pairs = [(layout, scene) for scene in scene_pool(mode, scene_seeds) for layout in layout_seeds]
     if order_seed is not None:
-        random.Random(f"order/{order_seed}/{task}").shuffle(pairs)
+        random.Random(f"execution/{order_seed}/{task}").shuffle(pairs)
     return pairs
 
 

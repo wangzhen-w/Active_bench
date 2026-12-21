@@ -8,14 +8,14 @@
 
 | 问题 | 背板插 U 盘 | 取指定茶罐 | 断开风扇电源 |
 | --- | --- | --- | --- |
-| 信息缺在哪里 | 看不到背板插口 | 抽屉正面的格位名牌在俯视图中被压缩 | 初始画面看不到两条线的远端 |
-| 什么动作有帮助 | 绕看背板 | 侧看名牌，记住 MINT 的格位后开抽屉 | 转头辨认电器，再顺着电线看回插座 |
+| 信息缺在哪里 | 看不到背板插口 | 抽屉正面的格位名牌在俯视图中被压缩 | 靠背挡住了插头和线缆的连接处 |
+| 什么动作有帮助 | 绕看背板 | 侧看名牌，记住 MINT 的格位后开抽屉 | 越过靠背，沿电线看回插座 |
 | 哪个决策会改变 | 插入位置 | 要抓的罐子 | 拔近端还是远端的插头 |
 | 最后如何确认完成 | 真实插深、支撑、松手 | 目标罐落在碟中，其他罐归位，合上抽屉 | 风扇插头拔出后放稳，收音机仍接在原插座 |
 
-先想想人会怎样操作，尤其是能否直接把小件拿起来翻看。茶罐很轻，拿到眼前就能看清罐身的字。现在品名写在抽屉面板上，三只无字罐各自对应一个格位。显示器连着增高架，接线时更方便把视线移到屏幕下沿。沥水架里竖着的砧板和盘子自然遮住了空位。不要为了遮字给物品额外加盖，分拣架正面的白色标牌在初始图里就应该能定位。
+先想想人会怎样操作，尤其是能否直接把小件拿起来翻看。茶罐很轻，拿到眼前就能看清罐身的字。现在品名写在抽屉面板上，三只无字罐各自对应一个格位。显示器连着增高架，接线时更方便把视线移到屏幕下沿。家用沙发靠背自然挡住后面的插座。不要为了遮住小件上的文字额外加盖。
 
-若能直接看到握持工具上的方向标记，就不应要求把头伸到工具下方寻找同样的信息。盖章任务将需要侧看的信息放在纸箱撕口，转动印章无法解决目标朝向的歧义。对准时如果手在动、参照物仍可见，应保持参照物在视野内。
+若能直接看到握持工具上的方向标记，就不应要求把头伸到工具下方寻找同样的信息。盖章任务将需要侧看的信息放在纸箱四壁之一的 OPEN 印字，转动印章无法解决目标朝向的歧义。对准时如果手在动、参照物仍可见，应保持参照物在视野内。
 
 比较最接近的已有任务。只替换物体外观、颜色或文字，通常不会产生新的观察决策。优先考虑不同的取证方式、操作约束、读数精度和反馈时机。若不论布局如何变化，一套相同的动作和终态总能成功，应调整题目。
 
@@ -32,7 +32,9 @@
 - 指令只描述用户目标和必要的操作约束。模型从相机和机器人关节状态获取证据。把目标变体、物体位姿和接触力留给判分器，不把答案、读图位置、内部坐标或随机种子写进指令或观测。
 - 用 `from env.seed import sample_choice` 为每个随机因素取独立名称。比如 `sample_choice(seed, "fan.side", SIDES)` 与 `sample_choice(seed, "fan.plug", SIDES)` 分开决定风扇所在的一侧和近端插孔所接的电线。
 - 在小型离散任务中尽量覆盖完整组合。固定可见因素，核对同一可见摆位下是否覆盖不同答案。换标签时不要让位置、颜色、握柄接缝、无关质量差异或可见零件顺序同步透露答案。
-- 例如[按图卡搭木屋](../tasks/definitions/build_card_house.py)分别抽取图中左墙颜色、烟囱方向、起始时左边的墙块颜色和屋顶起点。四个二选一因素组合成 16 个布局。对照[散件摆位相同的四种图样](active_perception.md)，核对墙块顺序和屋顶方向能否独立改变。
+- [按图卡搭木屋](../tasks/definitions/build_card_house.py)的两层墙块顺序与烟囱方向组成八种图样。散件起始次序也有八种，共组成 64 个布局。每块另有小幅位置变化。参阅[设计分析](active_perception.md)。
+- 用 `sample_xy` 和 `sample_uniform` 在可达范围内给各物体单独取样。保持固连件的相对变换，留出手腕和关节的行程。桌沿、立柱、机壳和其他物体也要参加碰撞检查。
+- 区分布局种子和实验种子。开发时从每项 64 个登记布局中按实验种子 0、1、2 各取 50 个，允许跨组复用。用 `scripts.evaluate plan` 对照每轮编号，并比较物体、变体和关节的实际初态。等整个基准定稿后，再按[评测约定](evaluation.md)为每个种子独立生成 X5 布局，保存到 `assets/eval_layout/x5/`。
 - 将成功翻译成可观测的物理事实。明确首次按错、碰球或移走非目标件是否应立即失败，哪些状态允许修正。设定误差时对照尺寸与净空，给接触稳定留出时间。
 - 每回合步数按 25 Hz 的环境步计。对需要抓取、观察再投放的长任务预留操作时间。对滚动等动态过程，考虑仿真时间和模型每次返回的动作数。
 
@@ -66,7 +68,7 @@ bash scripts/usd_python.sh -m code_assets_gen.objects.card_house
 bash scripts/usd_python.sh -m code_assets_gen.objects.build
 ```
 
-第一条只生成拼搭底板、两块墙和屋顶，第二条重建整套任务物体。Git 保留可复用的专家、录制工具与取景配置。换机器时需要同步本地测试与基础场景资产，任务物体可从建模源重建。不要改默认灯光、曝光或全局物理参数来掩盖局部建模问题。
+第一条只生成拼搭底板、四块墙和屋顶，第二条重建整套任务物体。Git 保留可复用的专家、录制工具与取景配置。换机器时需要同步本地测试与基础场景资产，任务物体可从建模源重建。不要改默认灯光、曝光或全局物理参数来掩盖局部建模问题。
 
 ## 4. 编写同名配置和任务代码
 
@@ -83,10 +85,10 @@ tasks/
 
 | 字段 | 内容 |
 | --- | --- |
-| `instruction` | 给策略的自然语言指令，同组布局措辞一致 |
+| `instruction` | 给策略的自然语言指令。目标数值或编号可由任务的 `instruction_for(seed)` 填入 |
 | `max_steps` | 本回合允许的环境步数 |
 | `evaluation_seeds` | 互不重复的非负整数，覆盖选定组合 |
-| `table` | 可选。普通任务省略时用矩形桌。需要在半环两端工作时设为 `annular_table`，参考[半环桌测试](../test/test_annular_counter.py) |
+| `table` | 普通任务默认用矩形桌。落地设备或沙发前方用 `robot_island`。只有物件确实需要沿半环分布时才选 `annular_table`，尺寸见[工作台说明](scenes.md)，可选桌型见[场景配置测试](../test/test_environment_config.py)。 |
 | `objects` | 物体名到初始配置的映射。`asset` 指向资产目录，`position` 为世界坐标，单位米，`yaw` 为绕 Z 轴的角度，单位度 |
 | `cue.kind` | `hidden` 表示关键信息隐藏或须交互才能取得。`viewpoint` 表示分辨、读数或几何对准依赖视角。`glare` 表示与反射方向相关的遮蔽或显现 |
 | `cue.lamps` | 可选。光学机制依赖灯型时列出可用灯具。例如调音台用 `[bench_key, inspection_bars]`，拼搭板用 `[card_spot]` |
@@ -97,9 +99,9 @@ tasks/
 
 ### 选择最接近的任务实现
 
-- 一般场景继承 [BaseTask](../tasks/core/base_task.py)。独立物体和多阶段操作可参考[取茶](../tasks/definitions/serve_tea_tin.py)、[按单配早餐](../tasks/definitions/serve_breakfast.py)。
+- 一般场景继承 [BaseTask](../tasks/core/base_task.py)。独立物体和多阶段操作可参考[取茶](../tasks/definitions/serve_tea_tin.py)、[拔风扇电源](../tasks/definitions/unplug_fan.py)。
 - 多件堆叠需逐层检查支撑。参考[按图卡搭木屋](../tasks/definitions/build_card_house.py)处理两个支点同时承重。
-- 搬运、选件与放置可继承 [TransferTask](../tasks/core/transfer_task.py)，实现相对于目标的 `placement`，参考[包裹分拣](../tasks/definitions/route_parcel.py)。
+- 搬运、选件与放置可继承 [TransferTask](../tasks/core/transfer_task.py)，实现相对于目标的 `placement`，参考[托盘入柜](../tasks/definitions/shelve_tray.py)。
 - 带活动部件的仪器可继承 [InstrumentTask](../tasks/core/instrument_task.py)，实现 `readout`，参考[计时器](../tasks/definitions/set_timer_dial.py)或[射灯](../tasks/definitions/aim_spotlight.py)。
 
 任务类名由文件名按下划线分词、各词首字母大写后拼接而成。例如 [balance_scale.py](../tasks/definitions/balance_scale.py) 定义 `BalanceScale`，[insert_usb.py](../tasks/definitions/insert_usb.py) 定义 `InsertUsb`。在类上指定 `Config`，并在同一个类中编写专家动作与判分逻辑。
@@ -127,9 +129,16 @@ tasks/
 .venv/bin/python -m scripts.evaluate describe build_card_house
 bash scripts/usd_python.sh -m unittest discover -s test -v
 bash scripts/usd_python.sh -m test.check_scene_catalog
+GPU=6 bash test/headless.sh -m test.check_collision_hulls all
 .venv/bin/python -m scripts.evaluate check build_card_house
 ```
 
 离线测试覆盖布局均衡、模型引用、正确结果和关键反例。重点检查错件、悬空、反向、未释放、操作被中断和休眠。`check_scene_catalog` 在固定场景和参考随机场景中检查布局、灯具限制及任务配置的一致性。`scripts.evaluate check` 启动仿真，按布局检查重置、相机和一步控制。
+
+[凸包检查](../test/check_collision_hulls.py)逐项装配登记布局，从 PhysX 取回处理过的碰撞凸包。同一任务内重复出现的相同网格只测一次。检查两组凸包各面的法线方向，用处理前的投影厚度归一化外缘位移。如果位移达到厚度的一半，或体积变化达到原体积的一半，检查会报告任务、布局和出错零件。这里的阈值用来发现几何严重失真。插口、卡扣等精密配合仍要在实际插拔时检查可见间隙和接触力。命令中的 GPU 编号可按实际分配更换。
+
+体积变化很小时，受力边缘也可能缺角。检查还会核对喷淋臂尖端的承力边，以及长柄刮刀握持段、骨牌和背包肩垫沿各个碰撞面法向的偏移。新增类似物件时，用实际夹持面或承力面的尺寸设定容差，再看夹持和放手时的可见网格与载荷。[局部缩放与接触预测](materials.md#仿真检查)会影响这些量的读法。
+
+复核夹持时要同时看物件和指腹。夹爪靠近掌部的外形和碰撞体可能有细小偏差。对照每个受力步始末的可见表面，区分首次接触前的间隙、抬起后的持续悬空和受力时的穿入。调过腕姿后，复查最偏的摆法、反向推拉和松手后的稳定性。
 
 需要考查承载、穿孔或阻挡时，可在 `test/` 中用机械夹具或关节动作核对实际受力与运动。若示范脚本借用了种子、目标或位姿，应标明这些先验，只用它检查操作可行性。正式策略仅接收[公开观测](evaluation.md)。最后更新任务目录的任务数、布局数和近似条件，说明实际检查的范围。

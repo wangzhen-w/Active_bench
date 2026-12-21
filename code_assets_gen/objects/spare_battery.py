@@ -49,8 +49,10 @@ def pack():
     m.part("Bottom", lower, "Sole")
     m.part("CellBlock", cells, "CellStack")
     m.part("Terminals", contacts, "GoldPlate")
-    # Keep the two load-bearing faces planar when PhysX cooks the convex hull.
-    m.convex_collider("Pack", plate(0, 0, 11.5, 52, 38, 23, 3.1), "Charcoal")
+    # The underside bears on the charger and the lining. Keep its flat
+    # contact region within the bevel, flush with the terminal pads.
+    m.convex_collider("Pack", plate(0, 0, 11.85, 52, 38, 22.3, 3.1), "Charcoal")
+    m.collider("Foot", (0, 0, .35), (49, 35, .7), "Sole", contact_offset_mm=.16)
     polarity(m, 19, 23)
     # A printed camera silhouette and an electrical rating are common to all three packs.
     icon = plate(5, 0, 23.03, 9, 15, .06, 1.5) + plate(9.5, 0, 23.03, 4, 7, .06, 1)
@@ -62,7 +64,7 @@ def pack():
     m.export([ESTIMATES,
               "Original 52 x 38 x 23 mm design. Envelope and mass target follow the NP-FZ100 class.",
               "Cell block uses an estimated effective bulk density including packaging and circuitry.",
-              "The contact hull omits the 0.65 mm bevel and spans the ribs, seam, print and underside pads."],
+              "A flat contact patch spans the underside pads. The upper hull spans ribs, seam and print."],
              [PACK, ABS])
 
 
@@ -164,7 +166,9 @@ def travel_case():
 
     base = plate(0, 0, 8.5, 90, 72, 3, 6)
     m.part("Lining", base, "Liner")
-    m.convex_collider("Lining", base, "Liner")
+    # The rounded perimeter sits inside the case walls. Keep the exposed
+    # pocket floor planar when the pack settles and the jaws open.
+    m.collider("Lining", (0, 0, 8.5), (90, 72, 3), "Liner")
     # Opposite 32 mm finger cut-outs admit a gripper to the side walls of the battery.
     insert = plate(0, 0, 14, 90, 72, 8, 6)
     opening = box(0, 0, 14, 60, 46, 12) + box(0, 0, 14, 32, 74, 12)

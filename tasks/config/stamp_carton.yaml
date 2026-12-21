@@ -1,21 +1,27 @@
 instruction: >-
-  Mark where to open the carton. The orange pull tab is at one end of the tear
-  strip on the long side facing you, just below the lid. Stamp one arrow in the
-  square on top so it points along the lid toward that end. The arrow on the
-  stamp handle shows the print direction. Press briefly and lift straight off.
-  Leave the carton in place.
+  Stamp one arrow inside the square on the lid. Point it toward the side of the
+  carton printed OPEN. Press briefly, lift straight up and leave the carton in place.
 max_steps: 1400
-# Both opening ends occur at each position with all four stamp orientations.
-evaluation_seeds: [0, 1, 2, 4, 5, 7, 8, 9, 11, 13, 25, 28, 29, 33, 59, 65]
+carton_range_mm: [14, 14]
+pad_range_mm: [22, 18]
+stamp_range_mm: [3.5, 3.5]
+evaluation_seeds: [
+  0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11,
+  12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23,
+  24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35,
+  36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47,
+  48, 49, 50, 53, 54, 55, 60, 62, 69, 70, 71, 72,
+  73, 76, 78, 94
+]
 objects:
-  Carton: {asset: shipping_carton, position: [-0.120, 0.026, 0.76504]}
-  Pad: {asset: ink_pad, position: [-0.186, 0.219, 0.76504]}
-  Stamp: {asset: arrow_stamp, position: [-0.186, 0.219, 0.77508]}
+  Carton: {asset: shipping_carton, position: [-0.168, 0, 0.76504]}
+  Pad: {asset: ink_pad, position: [-0.166, 0.248, 0.76504]}
+  Stamp: {asset: arrow_stamp, position: [-0.166, 0.248, 0.77508]}
 cue:
   kind: hidden
-  description: Which end of the carton has the orange pull tab tucked under the front lip?
-  paths: [/World/Carton/Pull/Visuals/EndTape]
-  min_pixels: 24
+  description: Which of the four carton walls bears the printed word OPEN?
+  paths: [/World/Carton/Mark/Visuals/Word]
+  min_pixels: 48
 success:
   contact_n: 0.025
   lift_mm: 20

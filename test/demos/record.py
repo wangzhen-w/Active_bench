@@ -15,7 +15,6 @@ def observer_pose(name):
     at = np.array([-0.138, 0.031, 0.875])
     if name in (
         "shelve_tray",
-        "route_parcel",
         "stamp_carton",
     ):
         eye[1], at[1] = 0.295, -0.005
@@ -28,15 +27,13 @@ def observer_pose(name):
         # camera arm passes directly between the observer and the socket.
         eye = np.array([-0.135, 0.92, 1.35])
         at = np.array([-0.145, 0.063, 0.982])
-    if name in ("serve_breakfast", "unplug_fan"):
-        eye = np.array([-1.68, -.44, 2.06])
-        at = np.array([-.17, .0, .995])
+    if name == "unplug_fan":
+        # From the seat side both appliances fit and the backrest clears the socket sight line.
+        eye = np.array([.67, -1.42, 2.17])
+        at = np.array([-.025, 0., .85])
     if name == "aim_spotlight":
         eye = np.array([-.74, -.68, 1.58])
         at = np.array([-.02, .0, 1.06])
-    if name == "rack_clean_plate":
-        eye = np.array([.45, .87, 1.72])
-        at = np.array([-.11, .20, .99])
     if name == "align_dual_monitors":
         eye = np.array([-.88, .63, 1.24])
         at = np.array([-.20, -.094, .87])
@@ -55,10 +52,6 @@ def observer_pose(name):
     if name == "hang_picture":
         eye = np.array([-.81, -.82, 1.385])
         at = np.array([-.16, 0., 1.015])
-    if name == "sweep_coffee_beans":
-        # From the pan side, the bristle front stays in view behind both wrists.
-        eye = np.array([.42, .31, 1.315])
-        at = np.array([-.187, .02, .917])
     z = eye - at
     z /= np.linalg.norm(z)
     x = np.cross([0.0, 0.0, 1.0], z)
@@ -74,8 +67,11 @@ class Filming(TaskEnv):
 
     studio = None
     sensor = None
-    phone = None
-    phone_sensor = None
+
+    @property
+    def phone_sensor(self):
+        # Reuse the very same lens that feeds the visible phone display.
+        return None if self._viewfinder is None else self._viewfinder.sensor
 
     def _compose(self, scene_seed):
         from pxr import Gf, UsdGeom
@@ -96,21 +92,11 @@ class Filming(TaskEnv):
             self.studio = rep.create.render_product("/World/Studio", (640, 480))
             self.sensor = rep.AnnotatorRegistry.get_annotator("rgb")
             self.sensor.attach(self.studio)
-            if self.task_name == "photograph_homework":
-                self.phone = rep.create.render_product("/World/Phone/Lens", (900, 1200))
-                self.phone_sensor = rep.AnnotatorRegistry.get_annotator("rgb")
-                self.phone_sensor.attach(self.phone)
             for _ in range(18):
                 self._sim.render()
         return super()._observe()
 
     def close(self):
-        if self.phone is not None:
-            if self.phone_sensor is not None:
-                self.phone_sensor.detach()
-                self.phone_sensor = None
-            self.phone.destroy()
-            self.phone = None
         if self.studio is not None:
             if self.sensor is not None:
                 self.sensor.detach()
@@ -213,7 +199,7 @@ class Recorder:
     def mark(self, p, n):
         if self.phone_rgb is not None:
             tag = p.notes[-1][1]
-            if tag in ("initial", "shadow"):
+            if tag in ("initial", "framed"):
                 self._phone_still(tag, n)
         obs = p.env.snapshot() if self.mode == "sample" else p.obs
         head = obs["vision"]["cam_head"]["rgb"]

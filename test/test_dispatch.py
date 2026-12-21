@@ -6,7 +6,7 @@ from itertools import product
 import json
 from types import SimpleNamespace
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 import numpy as np
 from scipy.spatial.transform import Rotation
@@ -16,11 +16,11 @@ from env.paths import ASSETS
 from tasks.core.base_task import local_frame
 from tasks.core.contact_sensors import ContactState
 from tasks.registry import load_task
-from tasks.definitions import route_parcel, shelve_tray, stamp_carton
+from tasks.definitions import shelve_tray, stamp_carton
 
 from test.fixtures import Body, pose
 
-TASKS = ("route_parcel", "shelve_tray", "stamp_carton")
+TASKS = ("shelve_tray", "stamp_carton")
 USD = unittest.skipUnless(find_spec("pxr"), "Run with bash scripts/usd_python.sh")
 
 
@@ -28,15 +28,11 @@ class LayoutTests(unittest.TestCase):
     def test_cartesian_evaluation_sets(self):
         orientations = (0, 90, 180, 270)
         stamp = load_task("stamp_carton")
-        combinations = product(orientations, ("left", "right"), (-13, 13))
-        self.assertCountEqual([stamp_carton.layout(s) for s in stamp.config.evaluation_seeds], combinations)
-        for module, a, b in (
-            (route_parcel, route_parcel.LETTERS, route_parcel.ORDERS),
-            (shelve_tray, (0, 1, 2), (-22, 0, 22)),
-        ):
-            task = load_task(module.__name__.split(".")[-1])
-            actual = Counter(module.layout(seed) for seed in task.config.evaluation_seeds)
-            self.assertEqual(actual, Counter(product(a, b)))
+        combinations = product(orientations, stamp_carton.FACES)
+        self.assertEqual(Counter(stamp_carton.layout(s) for s in stamp.config.evaluation_seeds),
+                         Counter({choice: 4 for choice in combinations}))
+        self.assertEqual({shelve_tray.layout(s) for s in load_task("shelve_tray").config.evaluation_seeds},
+                         set(product((0, 1, 2), (-22, 0, 22))))
 
     def test_require_the_right_parts_and_physical_limits(self):
         for name in TASKS:
@@ -74,8 +70,7 @@ class Bench:
             self.goal = self.start["Carton"] @ task._target @ np.linalg.inv(task._die)
         else:
             self.item = self.bodies[task.item]
-            frame = {"route_parcel": "_bin", "shelve_tray": "_bay"}[name]
-            self.goal = self.start[task.station] @ getattr(task, frame)
+            self.goal = self.start[task.station] @ task._bay
 
     def read(self, threshold_n):
         return self.contact
@@ -109,9 +104,8 @@ class ScoringTests(unittest.TestCase):
                         bench.item.set(pose(z=30) @ bench.goal)
                         result = bench.tick(fingers=2)
                     else:
-                        if name == "shelve_tray":
-                            bench.item.set(bench.goal @ pose(x=75, z=8))
-                            self.assertTrue(bench.tick(fingers=2).metrics["entered"])
+                        bench.item.set(bench.goal @ pose(x=75, z=8))
+                        self.assertTrue(bench.tick(fingers=2).metrics["entered"])
                         bench.item.set(bench.goal)
                         self.assertFalse(bench.tick(fingers=2, support=.55).success)
                         self.assertFalse(bench.tick(support=.55).success)
@@ -120,10 +114,12 @@ class ScoringTests(unittest.TestCase):
                     json.dumps(result.metrics, allow_nan=False)
 
     def test_support_must_be_upward_and_release_uninterrupted(self):
-        bench = Bench("route_parcel")
+        bench = Bench("shelve_tray")
         bench.item.set(pose(z=60) @ bench.goal)
         self.assertFalse(bench.tick(fingers=1).metrics["lifted"])
         bench.lift()
+        bench.item.set(bench.goal @ pose(x=75, z=8))
+        self.assertTrue(bench.tick(fingers=2).metrics["entered"])
         bench.item.set(bench.goal)
         self.assertFalse(bench.tick(support=-.35).metrics["supported"])
         self.assertFalse(bench.tick(support=.35, repeat=70).success)
@@ -134,15 +130,6 @@ class ScoringTests(unittest.TestCase):
         bench.item.data.root_ang_vel_w.zero_()
         self.assertFalse(bench.tick(repeat=125).success)
         self.assertTrue(bench.tick().success)
-
-    def test_wrong_bin_overhang_height_and_upside_down(self):
-        parcel = Bench("route_parcel")
-        parcel.lift()
-        for delta in (pose(x=16), pose(y=-96), pose(y=21), pose(tilt=10), pose(z=2)):
-            parcel.item.set(parcel.goal @ delta)
-            self.assertFalse(parcel.tick(support=.5).metrics["seated"])
-        parcel.item.set(parcel.goal @ pose(yaw=90))
-        self.assertTrue(parcel.tick(support=.5).metrics["seated"])
 
     def test_tray_must_enter_the_vacant_opening_and_seat_fully(self):
         bench = Bench("shelve_tray")
@@ -157,13 +144,12 @@ class ScoringTests(unittest.TestCase):
             self.assertFalse(bench.tick(support=.6).metrics["seated"])
 
     def test_displacing_a_station_latches_failure(self):
-        for name in ("route_parcel", "shelve_tray"):
-            bench = Bench(name)
-            station = bench.task.station
-            bench.bodies[station].set(bench.start[station] @ pose(yaw=50))
-            self.assertEqual(bench.tick().failure, "station_moved")
-            bench.bodies[station].set(bench.start[station])
-            self.assertEqual(bench.tick().failure, "station_moved")
+        bench = Bench("shelve_tray")
+        station = bench.task.station
+        bench.bodies[station].set(bench.start[station] @ pose(yaw=50))
+        self.assertEqual(bench.tick().failure, "station_moved")
+        bench.bodies[station].set(bench.start[station])
+        self.assertEqual(bench.tick().failure, "station_moved")
 
     def test_bad_stamp_is_not_recoverable_and_light_contacts_do_not_print(self):
         for delta in (pose(yaw=90), pose(yaw=180), pose(x=11), pose(tilt=5), pose(z=4)):
@@ -197,6 +183,76 @@ class ScoringTests(unittest.TestCase):
         bench.item.set(bench.goal)
         bench.tick(fingers=2, support=1.7)
         np.testing.assert_allclose(np.asarray(UsdGeom.Xformable(ink).GetLocalTransformation()).T, actual)
+
+    def test_partial_print_cannot_extend_beyond_the_rounded_lid(self):
+        from pxr import UsdGeom
+        from scipy.spatial import ConvexHull
+
+        for x, y, angle in ((56, 0, 0), (0, -90, -90), (54, 89, 35)):
+            with self.subTest(x=x, y=y):
+                bench = Bench("stamp_carton")
+                bench.lift()
+                die = bench.start["Carton"] @ pose(x=x, y=y, z=60, yaw=angle)
+                bench.item.set(die @ np.linalg.inv(bench.task._die))
+                self.assertEqual(bench.tick(fingers=2, support=2.).failure, "bad_impression")
+                ink = bench.task._print
+                self.assertEqual(ink.GetVisibilityAttr().Get(), "inherited")
+                tf = np.asarray(ink.GetLocalTransformation()).T
+                points = np.asarray(ink.GetPointsAttr().Get()) @ tf[:3, :3].T + tf[:3, 3]
+                lid = UsdGeom.Mesh.Get(bench.stage, "/World/Carton/Visuals/Lid")
+                shell = np.asarray(lid.GetPointsAttr().Get())
+                top = shell[np.isclose(shell[:, 2], .06), :2]
+                edges = ConvexHull(top).equations
+                self.assertLess((points[:, :2] @ edges[:, :2].T + edges[:, 2]).max(), 1e-7)
+                self.assertGreater(ConvexHull(points[:, :2]).volume, 1e-6)
+                with patch("tasks.definitions.stamp_carton.Contacts", return_value=bench):
+                    bench.task.reset(bench.sim)
+                self.assertEqual(ink.GetVisibilityAttr().Get(), "invisible")
+                self.assertEqual(list(ink.GetFaceVertexCountsAttr().Get()), [4, 3])
+
+    @staticmethod
+    def touch_only_tip(bench):
+        # The tip indents the lid by 5 microns. The tail is 1.61 mm above it.
+        die = np.eye(4)
+        die[:3, :3] = Rotation.from_euler("y", 2.9, degrees=True).as_matrix()
+        die[2, 3] = (-.005 - (stamp_carton.ARROW @ die[2, :2]).min()) / 1000
+        goal = bench.start["Carton"] @ bench.task._target
+        bench.item.set(goal @ die @ np.linalg.inv(bench.task._die))
+
+    def test_tilted_tip_leaves_only_a_partial_mark_and_earns_no_dwell(self):
+        bench = Bench("stamp_carton")
+        bench.lift()
+        self.touch_only_tip(bench)
+        result = bench.tick(fingers=2, support=1.7, repeat=30)
+        ink = bench.task._print
+        self.assertEqual(ink.GetVisibilityAttr().Get(), "inherited")
+        self.assertEqual(list(ink.GetFaceVertexCountsAttr().Get()), [3])
+        self.assertGreater(np.asarray(ink.GetPointsAttr().Get())[:, 0].min(), .010)
+        self.assertIsNone(result.failure)
+        self.assertEqual(result.metrics["press_seconds"], 0.)
+        self.assertEqual(bench.lift().failure, "short_press")
+
+    def test_lowering_the_rest_of_the_die_completes_the_same_impression(self):
+        bench = Bench("stamp_carton")
+        bench.lift()
+        self.touch_only_tip(bench)
+        self.assertIsNone(bench.tick(fingers=2, support=1.7, repeat=3).failure)
+        bench.item.set(bench.goal)
+        result = bench.tick(fingers=2, support=1.7, repeat=26)
+        self.assertAlmostEqual(result.metrics["press_seconds"], .104)
+        self.assertEqual(list(bench.task._print.GetFaceVertexCountsAttr().Get()), [4, 3])
+        self.assertTrue(bench.lift().success)
+
+    def test_rocking_breaks_a_short_press_even_while_force_is_high(self):
+        bench = Bench("stamp_carton")
+        bench.lift()
+        bench.item.set(bench.goal)
+        bench.tick(fingers=2, support=1.7, repeat=15)
+        self.touch_only_tip(bench)
+        bench.tick(fingers=2, support=1.7, repeat=3)
+        bench.item.set(bench.goal)
+        bench.tick(fingers=2, support=1.7, repeat=15)
+        self.assertEqual(bench.lift().failure, "short_press")
 
     def test_multiple_taps_do_not_count_as_one_press(self):
         bench = Bench("stamp_carton")
@@ -258,6 +314,56 @@ class ScoringTests(unittest.TestCase):
 
 @USD
 class AssetTests(unittest.TestCase):
+    def test_open_is_hidden_at_home_and_visible_before_the_expert_branches(self):
+        from pxr import Usd
+        from scipy.spatial import ConvexHull
+
+        from env.camera.config import load_config
+        from test.check_reading_views import frame, vertices
+        from test.demos.kinematics import offline_chains
+        from test.demos.views import load_views
+        from test.test_instrument_views import visible_solid
+
+        head = offline_chains()["C"]
+        views = load_views("stamp_carton")
+        cfg = load_config().cameras["cam_head"]
+        half = np.array(cfg.resolution) / 2
+        focal = half / np.tan(np.radians(cfg.fov) / 2)
+        search = ["front wall", "right wall", "back wall", "left wall"]
+        task = load_task("stamp_carton")
+        for count, face in enumerate(("front", "right", "back", "left"), start=1):
+            seed = next(i for i in task.config.evaluation_seeds if stamp_carton.layout(i)[1] == face)
+            stage = Usd.Stage.CreateInMemory()
+            task.setup(stage, seed=seed)
+            # Stop at the first manipulation command. The same inspection
+            # sequence must be followed up to the first sighting on each run.
+            seen = []
+            pilot = SimpleNamespace(look=seen.append, fixture=Mock(side_effect=StopIteration))
+            with self.assertRaises(StopIteration):
+                task.play_once(pilot)
+            self.assertEqual(seen, search[:count] + ["return from " + face])
+            pose = head.fk(views[seen[-2]]["q"][-1])
+            mark = frame(stage, "Carton/Mark")
+            label = vertices(stage, "Carton/Mark/Visuals/Word")
+            label = label[(label - mark[:3, 3]) @ mark[:3, 0] > .03]
+            self.assertGreater(len(label), 0)
+            box = visible_solid(stage, "Carton", ("Box", "Lid", "Fold", "Artwork"))
+            centre = frame(stage, "Carton")[:2, 3]
+            nominal = 1000 * np.array(task.config.objects["Carton"].position[:2])
+            for signs in product((-1, 1), repeat=2):
+                with self.subTest(face=face, corner=signs):
+                    # Move both viewpoints opposite to the carton offset.
+                    delta = np.r_[centre - nominal - np.multiply(signs, task.config.carton_range_mm), 0.]
+                    home = head.fk(head.home)[:3, 3] + delta
+                    eye = pose[:3, 3] + delta
+                    self.assertTrue(box.ray.intersects_any(label, home - label).all())
+                    self.assertFalse(box.ray.intersects_any(label, eye - label).any())
+                    rays = (label - eye) @ pose[:3, :3]
+                    self.assertTrue((rays[:, 2] < 0).all())
+                    pixels = focal * rays[:, :2] / -rays[:, 2:]
+                    self.assertTrue((np.abs(pixels) < half - 10).all())
+                    self.assertGreater(ConvexHull(pixels).volume, 1000)
+
     def test_scored_choices_match_the_installed_parts(self):
         from pxr import Usd
 
@@ -267,41 +373,25 @@ class AssetTests(unittest.TestCase):
                 stage = Usd.Stage.CreateInMemory()
                 task.setup(stage, seed=seed)
                 objects = task.objects
-                if name == "route_parcel":
-                    label = objects["Parcel"].GetVariantSet("Address").GetVariantSelection()
-                    tag = local_frame(objects["Sorter"], "Tag"+label)
-                    self.assertAlmostEqual(task._bin[1, 3], tag[1, 3])
-                elif name == "stamp_carton":
+                if name == "stamp_carton":
                     die = local_frame(objects["Stamp"], "Die")
                     deg = np.degrees(np.arctan2(die[1, 0], die[0, 0]))
                     self.assertAlmostEqual(deg % 360, task.die_deg)
-                    pull = local_frame(objects["Carton"], "Pull")
-                    self.assertGreater(task._target[:2, 0] @ pull[:2, 3], .05)
+                    mark = local_frame(objects["Carton"], "Mark")
+                    self.assertGreater(task._target[:2, 0] @ mark[:2, 3], .05)
                     self.assertAlmostEqual(task._target[2, 3], .06)
-                    self.assertEqual(task.opening, objects["Carton"].GetVariantSet("Opening").GetVariantSelection())
+                    self.assertEqual(task.face, objects["Carton"].GetVariantSet("MarkedFace").GetVariantSelection())
                 elif name == "shelve_tray":
                     occupied = {round(local_frame(objects["Rack"], part)[2, 3] * 1000)
                                 for part in ("LowerLoad", "UpperLoad")}
                     self.assertEqual({80, 127, 174} - occupied, {round(task._bay[2, 3] * 1000)})
-
-    def test_labels_do_not_have_a_coplanar_skin_over_the_ink(self):
-        from pxr import Usd, UsdGeom
-        import trimesh
-
-        stage = Usd.Stage.Open(str(ASSETS / "object/addressed_parcel/object.usda"))
-        panel = UsdGeom.Mesh(stage.GetDefaultPrim().GetChild("Visuals").GetChild("AddressSurface"))
-        vertices = np.asarray(panel.GetPointsAttr().Get(), dtype=float) * 1000
-        triangles = np.asarray(panel.GetFaceVertexIndicesAttr().Get()).reshape(-1, 3)
-        mesh = trimesh.Trimesh(vertices, triangles, process=False)
-        hits = mesh.ray.intersects_location([[-15, 14, 90]], [[0, 0, -1]])[0]
-        self.assertTrue((hits[:, 2] <= 52.1).all())
 
     def test_mass_properties_and_contacts_for_every_component_layout(self):
         import trimesh
         from pxr import Usd, UsdGeom, UsdPhysics, UsdShade
 
         assets = {spec.asset for name in TASKS for spec in load_task(name).config.objects.values()}
-        self.assertEqual(len(assets), 7)
+        self.assertEqual(len(assets), 5)
         for asset in sorted(assets):
             folder = ASSETS / "object" / asset
             data = yaml.safe_load((folder / "properties.yaml").read_text())

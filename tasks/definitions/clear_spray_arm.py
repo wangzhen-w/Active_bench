@@ -3,7 +3,7 @@
 import numpy as np
 from pydantic import Field, PositiveFloat
 
-from env.seed import sample_choice
+from env.seed import sample_choice, sample_uniform, sample_xy
 from tasks.core.base_task import BaseTask, Config, Outcome, StableRelease, body_pose, local_frame, report_contacts
 from tasks.core.contact_sensors import Contacts
 from tasks.core.transfer_task import WorkstationConfig, arrange
@@ -32,9 +32,11 @@ class WasherConfig(WorkstationConfig):
 
 
 def layout(seed):
-    """Independently swap the inner pair, the outer vacancy and the initial rotor angle."""
-    signs = (-1, 1)
-    return tuple(sample_choice(seed, "wash."+key, signs) for key in ("utensil", "free", "angle"))
+    """Vary the load, parked vane and how far the basket has been pulled out."""
+    return (sample_choice(seed, "wash.utensil", (-1, 1)),
+            sample_choice(seed, "wash.free", (-1, 1)),
+            sample_choice(seed, "wash.angle", (-9, -3, 3, 9)),
+            sample_choice(seed, "wash.opening", (72, 76, 80, 84)))
 
 
 def sweep_clearance(axis, heights, radius, half_height):
@@ -80,11 +82,13 @@ class ClearSprayArm(BaseTask):
         from pxr import Gf, UsdGeom
 
         super().setup(stage, seed=seed)
-        inside, outside, angle = layout(seed)
+        inside, outside, angle, opening = layout(seed)
         self._inside, self._outside = inside, outside
         washer = self.objects["Washer"]
         rack, spray = (washer.GetChild(n) for n in ("Rack", "Spray"))
         self._rack_home = local_frame(washer, "Rack")
+        start = self._rack_home[:3, 3] - (.001*opening, 0, 0)
+        UsdGeom.XformCommonAPI(rack).SetTranslate(Gf.Vec3d(*start))
         self._cells = np.stack([local_frame(rack, f"Cell{i}") for i in range(4)])
         free = 3 if outside > 0 else 0
         self._free = self._cells[free]
@@ -93,10 +97,16 @@ class ClearSprayArm(BaseTask):
         self._half_height = -1000*local_frame(spray, "Bottom")[2, 3]
         self._heights = np.array([1000*local_frame(self.objects[n], "Top")[2, 3] for n in TOOLS])
         self._clasp = local_frame(self.objects["Spatula"], "Clasp")
-        UsdGeom.XformCommonAPI(spray).SetRotate(Gf.Vec3f(0, 0, 4*angle))
+        UsdGeom.XformCommonAPI(spray).SetRotate(Gf.Vec3f(0, 0, angle))
         inner = 2 if inside > 0 else 1
         for key, slot in zip(TOOLS, (inner, 3-inner, 3-free)):
-            arrange(self.objects[key], self.config.objects[key], dy_mm=1000*self._cells[slot, 1, 3])
+            dx, dy = sample_xy(seed, "wash."+key, 1.5, 2.)
+            yaw = sample_uniform(seed, "wash."+key+".yaw", -3., 3.)
+            arrange(self.objects[key], self.config.objects[key], dx_mm=dx-opening,
+                    dy_mm=1000*self._cells[slot, 1, 3]+dy, yaw_deg=yaw)
+        for key in BOWLS:
+            dx, dy = sample_xy(seed, "wash."+key, 5.5, 13.)
+            arrange(self.objects[key], self.config.objects[key], dx_mm=dx-opening, dy_mm=dy)
         for prim in (rack, spray, *(self.objects[n] for n in TOOLS+BOWLS)):
             report_contacts(prim)
 
@@ -115,70 +125,96 @@ class ClearSprayArm(BaseTask):
         self._last = body_pose(self._spray)[:2, 0]
 
     def play_once(self, p):
-        probe = "L" if self._inside < 0 else "R"
         suffix = "" if self._inside < 0 else " left"
-        # Compare both handles from the same front view before leaning around the probing hand.
+        # Compare both tools to the underside of the spray bar before moving the load.
         p.look("compare handles" + suffix)
         p.look("spray height" + suffix)
-        self._turn_bar(p, probe, trial=True)
+        p.hold(2.6, tag="inspect clearance")
         p.look("find cutlery basket" + suffix)
-        p.home(probe, t=2.28)
         side = "L" if self._outside > 0 else "R"
-        self._slide(p, side, 222., "follow basket out" + suffix)
+        self._pull_out(p, side, "follow basket out" + suffix)
         self._transfer(p, side)
-        self._slide(p, side, 0., "follow basket in" + suffix)
+        self._push_in(p, side, "follow basket in" + suffix)
         p.look("watch spray arm" + suffix)
-        p.home(side, t=2.36)
-        self._turn_bar(p, probe, trial=False)
+        p.home(side, t=2.6)
+        probe = "L" if self._inside < 0 else "R"
+        self._check_spin(p, probe)
         p.home(probe, t=2.28)
+        p.hold(2.4, tag="watch a full turn")
 
-    def _turn_bar(self, p, side, trial):
+    def _check_spin(self, p, side):
+        """Only touch the rotor for the final check with the basket back inside."""
         pose = p.pose("Washer/Spray")
-        rot = p.rotation("y", -68) @ p.vertical(0)
-        approach = p.rotation("y", -63) @ p.vertical(0)
-        xyz = pose[:3, 3] - 157*pose[:3, 0]
+        # Follow the parked blade with a slight lead so the pad meets
+        # its flat side before reaching the rounded tip.
+        jaws = p.vertical(87*self._inside)
+        frame = pose[:3, :3] @ p.rotation("z", 10*self._inside)
+        # The left wrist passes close to the forearm when pointing forward.
+        # Back out 3 mm and use a shallower pitch in that part of the reach.
+        shallow = side == "L" and frame[0, 0] > np.cos(np.radians(15))
+        pitch, radius = (64, 157) if shallow else (67, 154)
+        rot = frame @ p.rotation("y", -pitch) @ jaws
+        approach = frame @ p.rotation("y", 4-pitch) @ jaws
+        xyz = pose[:3, 3] - radius*pose[:3, 0]
         d = self._inside*np.array([0, 1., 0])
-        start = xyz if trial else xyz - 38*d
-        p.move(side, start + [-94, 0, -14], rot=approach, gap=32. if trial else 1., t=2.4, tag="reach in")
+        start = xyz - 38*d
+        p.move(side, start + [-94, 0, -14], rot=approach, gap=1., t=2.4, tag="reach in")
         p.move(side, start, rot=rot, linear=True, t=.88, tag="beside bar")
-        if trial:
-            # Straddle the tip, test the obstruction and ease the bar back off the utensil.
-            center = xyz.copy()
-            center[1] = pose[1, 3]
-            p.move(side, center + [3, 0, 0] + 64*d, rot=rot, linear=True, t=1.08, wait=.48, tag="nudge")
-            p.move(side, center, rot=rot, linear=True, t=1.04, wait=.2, tag="straighten")
-            p.grip(side, 45., t=.32)
-        else:
-            p.move(side, xyz + 19*d, rot=rot, linear=True, t=.28, wait=.04, tag="spin")
+        p.move(side, xyz - 20*d, rot=rot, linear=True, t=.4, wait=0., tag="touch vane")
+        p.move(side, xyz + 44*d, rot=rot, linear=True, t=.48, wait=.04, tag="spin")
         p.move(side, start + [-106, 0, -20], rot=approach, linear=True, t=.72, tag="clear rotor")
 
-    def _slide(self, p, side, opening, view):
-        rot = p.rotation("y", -37) @ p.vertical(0)
-        start = p.fixture("Washer/Rack", self._pull)[:3, 3]
-        stop = p.fixture("Washer/Case", self._rack_home @ self._pull)[:3, 3] - (opening, 0, 0)
-        # When the drawer is out, clear the standing utensils before crossing over it.
-        far, near = [0, 0, 79], [0, 0, 196]
-        high = start + (far if opening else near)
-        p.move(side, high, rot=rot, gap=82., t=2.36 if opening else 1.28, tag="reach for pull")
-        p.move(side, start, rot=rot, t=1. if opening else 1.6, linear=True, tag="lower to pull")
-        p.grip(side, 61.5, t=.44)
+    def _pull_out(self, p, side, view):
+        # The inner finger drops through the open loop. Both pads close on
+        # the narrow dimension, normal to the direction of rack travel.
+        rot = p.vertical(-90*self._outside)
+        # Grip the outer half to give the wrist room beside the tall utensil.
+        offset = np.array([0., 14*self._outside, 4])
+        start = p.fixture("Washer/Rack", self._pull)[:3, 3] + offset
+        stop = p.fixture("Washer/Case", self._rack_home @ self._pull)[:3, 3] + offset - (222, 0, 0)
+        approach = p.rotation("y", -18) @ rot
+        p.move(side, start + (-31, 0, 71), rot=approach, gap=32., t=2.84, tag="reach for pull")
+        p.move(side, start, rot=rot, t=1.24, linear=True, tag="through handle")
+        p.grip(side, 14., t=.44, tag="grasp pull")
         p.look(view)
-        p.move(side, stop, rot=rot, t=2.48, wait=.20, linear=True, tag="rack out" if opening else "rack in")
-        p.grip(side, 82., t=.36)
-        high = stop + (near if opening else far)
-        p.move(side, high, rot=rot, t=1.64 if opening else .8, linear=True, tag="release rack")
+        p.move(side, stop, rot=rot, t=2.48, wait=.20, linear=True, tag="rack out")
+        p.grip(side, 32., t=.36, tag="release pull")
+        p.move(side, stop + (0, 0, 58), rot=rot, t=.84, linear=True, tag="clear pull")
+        p.move(side, stop + (-20, 0, 200), rot=approach, t=1.32, linear=True, tag="above rack")
+
+    def _push_in(self, p, side, view):
+        # Press the front of the bar to seat the basket under the cabinet.
+        start = p.fixture("Washer/Rack", self._pull)[:3, 3]
+        stop = p.fixture("Washer/Case", self._rack_home @ self._pull)[:3, 3]
+        rot = p.rotation("y", -31) @ p.vertical(-90*self._outside)
+        p.move(side, start + (-29, 0, 129), rot=rot, gap=6., t=1.96, tag="above pull")
+        p.move(side, start + (-26, 0, 6), rot=rot, t=1.4, linear=True, tag="line up push")
+        p.look(view)
+        p.move(side, stop + (-18, 0, 6), rot=rot, t=2.68, wait=.24, linear=True, tag="rack in")
+        p.move(side, stop + (-96, 0, 55), rot=rot, t=1., linear=True, tag="release rack")
 
     def _transfer(self, p, side):
-        xyz = p.fixture("Spatula", self._clasp)[:3, 3]
-        rot = p.rotation("y", -58) @ p.vertical(0)
-        p.move(side, xyz + [0, 0, 90], gap=44., rot=rot, t=1.56, tag="reach for spatula")
-        xyz = p.fixture("Spatula", self._clasp)[:3, 3]
+        # Approach the two flats along the actual orientation of the handle in the rack.
+        clasp = p.fixture("Spatula", self._clasp)
+        # Keep the wrist clear of the forearm when lowering into the outer pocket.
+        grip = p.rotation("y", -54) @ p.vertical(0)
+        # Keep the load near the fingertips as the parallel faces close.
+        setback = 8.0
+        rot = clasp[:3, :3] @ grip
+        above = clasp[:3, 3] - setback*rot[:, 2] + [0, 0, 90]
+        p.move(side, above, gap=44., rot=rot, t=1.56, tag="reach for spatula")
+        clasp = p.fixture("Spatula", self._clasp)
+        rot = clasp[:3, :3] @ grip
+        xyz = clasp[:3, 3] - setback*rot[:, 2]
         p.move(side, xyz, rot=rot, t=1., linear=True, tag="lower to handle")
         p.grip(side, 21.5, t=.48, tag="grasp handle")
         seat = p.fixture("Washer/Rack", self._free)
         p.move(side, xyz + [0, 0, 184], rot=rot, t=1.76, linear=True, tag="lift clear")
         p.guide(side, "Spatula", seat, (0, 0, 184), 1.84, "carry to corner")
-        p.guide(side, "Spatula", seat, (0, 0, 3), 1.72, "lower into corner")
+        # Recheck the loaded grasp at the bottom of the pocket. Seat the
+        # silicone edge slowly before opening the fingers.
+        p.guide(side, "Spatula", seat, (0, 0, 9), 1.64, "lower into corner")
+        p.guide(side, "Spatula", seat, (0, 0, 0), .64, "seat blade")
         p.grip(side, 43., t=.4, wait=.28, tag="replaced")
         p.move(side, p.tcp(side)[:3, 3] + (0, 0, 96), rot=rot, t=.92, linear=True, tag="withdraw")
 
@@ -204,9 +240,11 @@ class ClearSprayArm(BaseTask):
         self._free_turn = max(self._free_turn, abs(self._turn))
         placed = loaded(relative[:3], relative[3:], self._cells[:, :3, 3]*1000)
         contacts = [c.read(limits.contact_n) for c in self._contacts]
-        released = drawer.released and touched.released and all(c.released for c in contacts)
-        support = np.array([c.support[0] @ tray[:3, 2] > limits.support_n and c.released for c in contacts])
-        self._supported = placed & (self._supported | support)
+        hands_off = np.array([c.released for c in contacts])
+        released = drawer.released and touched.released and bool(hands_off.all())
+        support = np.array([c.support[0] @ tray[:3, 2] > limits.support_n for c in contacts])
+        # A regrasp invalidates that item's support while the other dishes may sleep.
+        self._supported = placed & hands_off & (self._supported | support)
         stable = self._release.update(placed=released and clear and closed and placed.all(),
                                       contact=self._supported.all())
         metrics = dict(opening_mm=opening, opened=self._opened, bumped=self._bumped, free=clear,

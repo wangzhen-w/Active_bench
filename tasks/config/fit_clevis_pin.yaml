@@ -1,6 +1,11 @@
-instruction: Move the orange handle until the bright circle fills the sight hole. Use the blue handle to push the pin all the way through, then let go.
+instruction: Use the orange handle to align the hole in the sliding block with the bright circle. Push the pin all the way through with the blue handle, then let go.
 max_steps: 1600
-evaluation_seeds: [0, 1, 2, 3, 5, 12]
+evaluation_seeds: [
+  0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15,
+  16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31,
+  32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47,
+  49, 50, 51, 52, 53, 54, 55, 57, 59, 60, 62, 64, 68, 69, 70, 73
+]
 objects:
   Clevis: {asset: clevis_fixture, position: [0, 0, 0.76504], yaw: 90}
 cue:

@@ -1,6 +1,7 @@
 """Head movements use the camera robot's six joints. No camera cuts or screen-space correction."""
 
 from pathlib import Path
+from functools import lru_cache
 import json
 
 import numpy as np
@@ -57,7 +58,46 @@ def move(p, segment):
     p.hold(segment.get("linger", 0.52), segment["tag"])
 
 
-def load_views(task):
-    """Joint knots for each observation action used by a task's play_once."""
+@lru_cache(maxsize=1)
+def _head():
+    from test.demos.kinematics import offline_chains
+
+    return offline_chains()["C"]
+
+
+def load_views(task, seed=None, camera=None):
+    """Adapt the recorded camera stops to the placement of the instrument.
+
+    A task may provide camera_offsets(seed) keyed by shot name. These are
+    lens translations in table mm. Keep each shot's optical axis and roll,
+    then blend joint corrections along its path so the camera never cuts.
+    Passing no seed gives the original knots for planning.
+    """
+    from tasks.registry import load_task
+
     paths = json.loads(Path(__file__).with_name("paths.json").read_text())
-    return {view["tag"]: view for view in paths[task]}
+    views = {view["tag"]: view for view in paths[task]}
+    if seed is None:
+        return views
+    offsets = getattr(load_task(task, check_assets=False), "camera_offsets", None)
+    if offsets is None:
+        return views
+    head = camera or _head()
+    shifts = {}
+    for tag, delta in offsets(seed).items():
+        q = np.asarray(views[tag]["q"][-1])
+        goal = head.fk(q)
+        goal[:3, 3] += delta
+        solved = head.refine(goal, q)
+        if solved is None:
+            raise ValueError(f"{task} seed {seed}: unreachable lens position for {tag}")
+        shifts[tag] = solved - q
+    previous = np.zeros(6)
+    for tag, view in views.items():
+        end = shifts.get(tag, np.zeros(6))
+        q = np.asarray(view["q"])
+        u = np.arange(1, len(q) + 1)[:, None] / len(q)
+        q = q + (1-u)*previous + u*end
+        view["q"] = np.clip(q, head.low, head.high).tolist()
+        previous = end
+    return views

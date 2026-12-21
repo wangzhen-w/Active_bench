@@ -8,7 +8,7 @@ from env.seed import sample_choice
 from tasks.core.base_task import BaseTask, Config, Outcome, StableRelease, body_pose, local_frame
 from tasks.core.base_task import report_contacts, select_variant
 from tasks.core.contact_sensors import Contacts
-from tasks.core.transfer_task import WorkstationConfig, corner_motion_mm
+from tasks.core.transfer_task import WorkstationConfig, arrange, corner_motion_mm
 
 
 class StrapLimits(Config):
@@ -38,6 +38,12 @@ def layout(seed):
     return (sample_choice(seed, "pack.turn", ("Left", "Right")),
             sample_choice(seed, "pack.path", ("Same", "Opposed")),
             sample_choice(seed, "pack.rest", ("Inside", "Outside")))
+
+
+def placement(seed):
+    """Place the tongue within the working hand's comfortable arc."""
+    return (sample_choice(seed, "pack.depth", range(-18, 19, 6)),
+            sample_choice(seed, "pack.yaw", range(-4, 5)))
 
 
 def turn_direction(pack, first, second):
@@ -85,6 +91,16 @@ class UntwistBagStrap(BaseTask):
         super().setup(stage, seed=seed)
         self.turn, self.pair, self.rest = layout(seed)
         bag = self.objects["Bag"]
+        travel, yaw = placement(seed)
+        # Slide along the strap and rotate the entire load around the shoulder.
+        # Independent rectangular offsets would make the wrist hit its stop
+        # during the half-turn or the approach to the stud.
+        spec = self.config.objects["Bag"]
+        reach = 1000*np.array(spec.position[:2]) - (-450., 300.)
+        turn = Rotation.from_euler("z", yaw, degrees=True).as_matrix()[:2, :2]
+        along = Rotation.from_euler("z", spec.yaw, degrees=True).as_matrix()[:2, 0]
+        dx, dy = turn @ (reach + travel*along) - reach
+        arrange(bag, spec, dx_mm=dx, dy_mm=dy, yaw_deg=yaw)
         select_variant(bag, "initial", self.turn + self.pair + self.rest)
         pack, tab = bag.GetChild("Pack"), bag.GetChild("Tab")
         self._stud = local_frame(pack, "Stud")
@@ -114,10 +130,20 @@ class UntwistBagStrap(BaseTask):
 
     def _pinch(self, p, palm, prefix):
         """Approach the overhanging tongue along a radius from the working arm."""
-        pull = p.fixture("Bag/Tab", self._grip)[:3, 3]
+        tongue = p.fixture("Bag/Tab", self._grip)
+        pull = tongue[:3, 3]
         radial = pull - p.chains["L"].fixed[0, :3, 3]
         heading = p.rotation("z", np.degrees(np.arctan2(radial[1], radial[0])))
         approach = heading @ palm
+        if prefix:
+            # The tab tilts slightly as the first grip is released. Close normal
+            # to the leather, keeping the radial approach tangent to it.
+            normal = tongue[:3, 2]
+            if normal @ approach[:, 1] < 0:
+                normal = -normal
+            along = np.cross(normal, approach[:, 2])
+            along /= np.linalg.norm(along)
+            approach = np.column_stack((along, normal, np.cross(along, normal)))
         grip = pull - 5.*approach[:, 2]
         p.move("L", grip - 28.*approach[:, 2], rot=approach, gap=22., t=2.64 if prefix else 2.08,
                tag=prefix+"beside tongue")

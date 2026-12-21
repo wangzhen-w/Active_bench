@@ -196,7 +196,7 @@ footer{font-size:13px;line-height:1.9;color:var(--muted);padding:20px 0 44px}foo
     </div></aside>
   </div>
   <div class="facts"><div id="meta" class="metadata"></div>
-    <div class="links"><a id="file">主动视角 MP4</a><a id="multi">四视角 MP4</a><a id="changes" hidden>本题对照 ↗</a><a id="validation" hidden>布局与判分 ↗</a><a id="objects" hidden>本题物体与贴图 ↗</a><a id="result">判分详情</a><a id="moves">动作序列</a><a id="trace">实测轨迹</a><a id="replay" hidden>动作重放结果</a></div>
+    <div class="links"><a id="file">主动视角 MP4</a><a id="multi">四视角 MP4</a><a id="changes" hidden>本题对照 ↗</a><a id="validation" hidden>布局对照 ↗</a><a id="objects" hidden>本题物体与贴图 ↗</a><a id="result">判分详情</a><a id="moves">动作序列</a><a id="trace">实测轨迹</a><a id="replay" hidden>动作重放结果</a></div>
   </div>
   <details class="brief">
     <summary>本回合的任务指令与拍摄参数</summary>
@@ -412,7 +412,7 @@ function activate(row,reveal=false){
     make("span","",(row.core?"核心任务":"补充任务")+" · "+row.category),make("span","","布局 "+row.layout_seed+" · "+(row.scene_seed===null?"固定场景":"场景 "+row.scene_seed)),
     make("span","","最大侧倾 "+row.roll_deg.toFixed(1)+"°"));
   const root="episodes/"+row.task+"/";
-  const labels={initial:"初始取景",shadow:"纸张摆正",exposure:"按下快门"};
+  const labels={initial:"初始取景",framed:"纸张摆正",exposure:"按下快门"};
   const photos=Object.entries(row.phone_frames).map(([key,n])=>{
     const link=make("a"),title=labels[key];
     link.href=root+"phone_"+key+".png";link.target="_blank";link.rel="noopener";
