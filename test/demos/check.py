@@ -11,7 +11,7 @@ from scipy.spatial.transform import Rotation
 
 from env.scene.config import load_config
 from tasks.registry import load_task
-from test.demos.catalog import CATALOG, moments
+from test.demos.catalog import CATALOG, frames_per_step, moments
 from test.demos.views import load_views, samples
 from test.layouts.bank import seeds_for
 
@@ -86,10 +86,18 @@ def final_view(poses, fps):
     )
 
 
-def motion(actions, state, poses, fps):
+def _increments(poses):
+    r = poses[:, :3, :3]
+    travel = np.linalg.norm(np.diff(poses[:, :3, 3], axis=0), axis=1)
+    rotation = Rotation.from_matrix(r[:-1].swapaxes(1, 2) @ r[1:]).magnitude()
+    return travel, rotation
+
+
+def motion(actions, state, poses, fps, stride=1):
     """Measure recorded motion, including lead/lag of the physical arm relative to commands."""
     n = len(state)
-    if actions.shape != (n - 1, 20) or state.shape != (n, 20) or poses.shape != (n, 4, 4) or n < 2:
+    if (n < 2 or (n - 1) % stride or actions.shape != ((n - 1) // stride, 20)
+            or state.shape != (n, 20) or poses.shape != (n, 4, 4)):
         raise ValueError("Incomplete action, state or camera trace")
     if not all(np.isfinite(a).all() for a in (actions, state, poses)):
         raise ValueError("Non-finite trajectory")
@@ -101,26 +109,27 @@ def motion(actions, state, poses, fps):
     ):
         raise ValueError("Invalid rigid transform")
     roll = np.abs(np.degrees(np.arctan2(r[:, 2, 0], r[:, 2, 1]))).max()
-    travel = np.linalg.norm(np.diff(poses[:, :3, 3], axis=0), axis=1)
-    rotation = Rotation.from_matrix(r[:-1].swapaxes(1, 2) @ r[1:]).magnitude()
-    step = np.degrees(rotation).max()
+    travel, rotation = _increments(poses)
+    # Compare peak speeds at video rate, but integrate travel between policy observations.
+    path, turn = _increments(poses[::stride]) if stride > 1 else (travel, rotation)
+    speed = float(np.degrees(rotation).max() * fps)
     # Gripper commands describe the desired opening. Physical contact stops the
     # fingers short of that target, so only compare actuated arm joints here.
-    errors = np.max(np.abs(actions - state[1:]), axis=0)
+    errors = np.max(np.abs(actions - state[stride::stride]), axis=0)
     camera = errors[14:].max()
     arm = max(errors[:6].max(), errors[7:13].max())
-    if np.any(r[:, 2, 1] <= 0) or roll > 8.0 or step > 3.0:
-        raise ValueError(f"Review camera motion. Roll {roll:.2f} deg, rotation per frame {step:.2f} deg")
+    if np.any(r[:, 2, 1] <= 0) or roll > 8.0 or speed > 75.0:
+        raise ValueError(f"Review camera motion. Roll {roll:.2f} deg, rotation speed {speed:.2f} deg/s")
     if camera > 0.01 or arm > 0.04:
         raise ValueError(f"Review tracking errors. Camera {camera:.4f} rad, working arm {arm:.4f} rad")
     return dict(
         roll_deg=float(roll),
         min_up_z=float(r[:, 2, 1].min()),
         final_view=final_view(poses, fps),
-        travel_m=float(travel.sum()),
-        rotation_rad=float(rotation.sum()),
+        travel_m=float(path.sum()),
+        rotation_rad=float(turn.sum()),
         max_speed_m_s=float(travel.max() * fps),
-        max_turn_deg_s=float(step * fps),
+        max_turn_deg_s=speed,
         camera_error_rad=float(camera),
         arm_error_rad=float(arm),
     )
@@ -160,7 +169,7 @@ def check_trace(root, record):
     with np.load(root / "trace.npz", allow_pickle=False) as data:
         if len(data["state"]) != record["frames"]:
             raise ValueError(f"{root}: number of states differs from number of frames")
-        stats = motion(actions, data["state"], data["world_from_lens_usd"], record["fps"])
+        stats = motion(actions, data["state"], data["world_from_lens_usd"], record["fps"], frames_per_step(record))
     check_path(actions[:, 14:], record)
     result = record["result"]
     if not (
@@ -180,7 +189,8 @@ def check_phone(root, record):
     from PIL import Image
 
     phone = record.get("phone_frames", {})
-    phases = {tag: frame for frame, tag in record["phases"]}
+    stride = frames_per_step(record)
+    phases = {tag: step * stride for step, tag in record["phases"]}
     if not (
         {"framed", "ready", "take photo"} <= phases.keys()
         and set(phone) == {"initial", "framed", "exposure"}
@@ -225,14 +235,14 @@ def check(root, *, gallery=None, layout=None):
     if result["success"] is not True or result["reason"] != "success":
         raise ValueError(f"{task}: unsuccessful submission {result['reason']}")
     n, fps = record["frames"], record["fps"]
+    stride = frames_per_step(record)
     marks = record["phases"]
     if not (
-        n == result["steps"] + 1 <= spec.max_steps + 1
-        and fps == 25
-        and record["time_step"] == 1 / fps
+        0 < result["steps"] <= spec.max_steps
+        and n == result["steps"] * stride + 1
         and np.isclose(result["seconds"], (n - 1) / fps)
         and marks[0] == [0, "initial"]
-        and marks[-1] == [n - 1, "end"]
+        and marks[-1] == [result["steps"], "end"]
         and all(a[0] <= b[0] for a, b in zip(marks, marks[1:]))
     ):
         raise ValueError(f"{task}: incomplete or inconsistent timeline")

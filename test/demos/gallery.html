@@ -217,7 +217,7 @@ footer{font-size:13px;line-height:1.9;color:var(--muted);padding:20px 0 44px}foo
     <a id="materials" hidden href="materials/index.html">共享材质与接触参数 ↗</a>
     <a id="verify" hidden href="verification.json">检查报告 JSON</a>
   </div>
-  <footer><p id="caption"></p><p>示范使用已知布局和物体位姿进行运动规划。每项仅展示一个通过判分的回合，不能据此推算 VLA 成功率。单路与四视角均为 25 帧/秒，从初始帧连续录到提交。</p></footer>
+  <footer><p id="caption"></p><p>示范使用已知布局和物体位姿进行运动规划。每项仅展示一个通过判分的回合，不能据此推算 VLA 成功率。单路与四视角均为 <span id="fps"></span> 帧/秒，从初始帧连续录到提交。</p></footer>
 </main>
 <dialog id="pair" aria-labelledby="pairTitle">
   <div class="top">
@@ -242,6 +242,7 @@ const time=s=>pad(Math.floor(s/60))+":"+pad(Math.floor(s%60));
 const make=(tag,cls,txt)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(txt!==undefined)e.textContent=txt;return e};
 const pic=(url,text)=>{const im=make("img");im.src=url;im.alt=text;im.decoding="async";return im};
 $("stats").textContent=films.length+" 项 · "+time(Math.round(data.frames/data.fps));
+$("fps").textContent=data.fps;
 $("highlights").hidden=!data.highlights;$("rooms").hidden=!data.rooms;$("overview").hidden=!data.overview;
 $("materials").hidden=!data.materials;$("review").hidden=!data.changes;
 $("allFiles").hidden=!(data.compilation||data.verified||data.overview||data.materials);
@@ -432,7 +433,7 @@ function activate(row,reveal=false){
   $("replay").hidden=!row.replay;$("replay").href="replay/"+row.task+".json";
   $("goal").textContent=row.goal;$("instruction").textContent=row.instruction;
   $("lighting").textContent=row.room+" · 工作灯 "+row.light+" · 环境光 "+row.sky;
-  $("timing").textContent="头部相机行程 "+row.camera_path_m.toFixed(3)+" m · 最大侧倾 "+row.roll_deg.toFixed(2)+"° · "+(row.frames-1)+" 个动作 · "+row.frames+" 帧 · "+row.fps+" 帧/秒";
+  $("timing").textContent="头部相机行程 "+row.camera_path_m.toFixed(3)+" m · 最大侧倾 "+row.roll_deg.toFixed(2)+"° · "+row.steps+" 个动作 · "+row.frames+" 帧 · "+row.fps+" 帧/秒";
   switchStream(multi,true);list(true);
   if($("motion").open)seek(0);
   if(reveal){
@@ -496,7 +497,7 @@ function printSheets(){
     }
     const end=make("div","folioBottom");
     end.append(make("span","","每项选取一个通过判分的回合。规划器使用场景状态，录像不代表 VLA 的评测结果。"),
-               make("span","","主动相机   /   640 × 480   /   25 fps"));
+               make("span","","主动相机   /   640 × 480   /   "+data.fps+" fps"));
     page.append(end);$("sheets").append(page);
   }
 }

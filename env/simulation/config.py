@@ -21,7 +21,23 @@ class SimulationSettings:
     rate_limit_frequency: int = 25  # Kit YAML key rateLimitFrequency, in wall-clock Hz.
     observation_hz: int | None = None  # Inherit capture_fps from the camera profile.
     rendering_mode: Literal["performance", "balanced", "quality"] = "quality"
+    dlss: bool = False
+    dlaa: bool = True
     render_settings: dict[str, Any] = field(default_factory=dict)  # Kit overrides.
+
+    def __post_init__(self):
+        if not isinstance(self.dlss, bool) or not isinstance(self.dlaa, bool):
+            raise ValueError("DLSS and DLAA must be boolean values")
+        if self.dlss and self.dlaa:
+            raise ValueError("DLSS and DLAA are mutually exclusive. Enable at most one.")
+        if "rtx:post:aa:op" in self.render_settings:
+            raise ValueError("Use DLSS and DLAA instead of render_settings.rtx:post:aa:op")
+
+    @property
+    def antialiasing(self) -> str:
+        if self.dlss:
+            return "DLSS"
+        return "DLAA" if self.dlaa else "Off"
 
 
 def load_config(path: str | Path = DEFAULT_SIM_CONFIG) -> SimulationSettings:
@@ -32,4 +48,7 @@ def load_config(path: str | Path = DEFAULT_SIM_CONFIG) -> SimulationSettings:
         raw["rate_limit_enabled"] = raw.pop("rateLimitEnabled")
     if "rateLimitFrequency" in raw:
         raw["rate_limit_frequency"] = raw.pop("rateLimitFrequency")
+    if "DLSS" in raw or "DLAA" in raw:
+        raw["dlss"] = raw.pop("DLSS", False)
+        raw["dlaa"] = raw.pop("DLAA", False)
     return SimulationSettings(**raw)

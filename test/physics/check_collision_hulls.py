@@ -98,11 +98,13 @@ def check(name):
                     seen.add(key)
                     cooked, planes = cook(stage_id, prim.GetPath())
                     volume, shift = changes(points, cooked)
-                    if name == "balance_scale" and (str(prim.GetPath()).startswith("/World/Scale/Weight/")
-                                                   or prim.GetName() == "Seat"):
+                    if name == "balance_scale" and (
+                        str(prim.GetPath()).startswith(("/World/Scale/Weight/", "/World/Scale/RearWeight/"))
+                        or prim.GetName() == "PanFloor"
+                    ):
                         # A reduced hull can tilt the foot or lose a bevel.
                         error = face_shift_mm(points, planes, basis)
-                        assert error < .04, (prim.GetPath(), "weight or seat face shift in mm", error)
+                        assert error < .04, (prim.GetPath(), "weight or pan face shift in mm", error)
                     if name == "complete_domino_chain" and prim.GetName() == "Tile":
                         # A misfitted face can leave a loaded finger clear of the
                         # visible tile. Stay within its contact prediction offset.

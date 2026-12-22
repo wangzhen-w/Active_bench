@@ -31,11 +31,22 @@ def _housing_front_center(housings, frame):
 
 
 def _set_rtx_pinhole(prim, width, height, fx, fy):
-    """Write the Isaac 5.1 OpenCV lens schema, including on offline OpenUSD stages."""
+    """Use native perspective for square pixels, OpenCV for independent focal lengths."""
     from pxr import Gf, Sdf
 
-    prim.AddAppliedSchema("OmniLensDistortionOpenCvPinholeAPI")
+    schema = "OmniLensDistortionOpenCvPinholeAPI"
     prefix = "omni:lensdistortion:"
+    # FOVs are rounded to four decimals in the profiles. Even with zero distortion
+    # the OpenCV projection can leave a narrow seam through the optical centre.
+    if math.isclose(fx, fy, abs_tol=0.001):
+        model = prim.GetAttribute(prefix + "model")
+        if model and model.HasAuthoredValueOpinion():
+            prim.RemoveAppliedSchema(schema)
+            # A weaker layer may still specify a lens when remounting an exported camera.
+            model.Block()
+        return
+
+    prim.AddAppliedSchema(schema)
     prim.CreateAttribute(prefix + "model", Sdf.ValueTypeNames.Token, custom=False).Set("opencvPinhole")
     prefix += "opencvPinhole:"
     prim.CreateAttribute(prefix + "imageSize", Sdf.ValueTypeNames.Int2, custom=False).Set(Gf.Vec2i(width, height))
@@ -181,7 +192,6 @@ class VirtualCameras:
         camera.GetFocalLengthAttr().Set(focal)
         camera.GetClippingRangeAttr().Set(Gf.Vec2f(clip[0] / meters_per_unit, clip[1] / meters_per_unit))
         prim.CreateAttribute("activeBench:resolution", Sdf.ValueTypeNames.Int2).Set(Gf.Vec2i(width, height))
-        # The OpenCV lens accepts the independent horizontal and vertical FOVs.
         _set_rtx_pinhole(prim, width, height, width * focal / horizontal_aperture,
                          height * focal / vertical_aperture)
 

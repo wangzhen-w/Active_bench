@@ -67,10 +67,10 @@ pack_spare_battery:
     - ["clear PackLeft",-12,"满电电池入盒"]
 balance_scale:
   seed: 13
-  note: 先看左盘砝码的克数，再正对右侧指示窗。松手等红针停稳，根据偏向微调游码。
+  note: 近看两枚砝码的刻字，按总重移动游码。松手后正对刻度窗，确认红针停在绿区。
   moments:
-    - ["brass weight",-6,"读砝码的 20 g 标记"]
-    - ["trim 1 push",-4,"指针偏低，向左微调"]
+    - ["brass weights",-6,"读出 20 g 和 5 g"]
+    - ["poise push",-4,"把游码推到 25 g 附近"]
 shelve_tray:
   seed: 2
   note: 移到斜向柜口前，确认下面两层已有盒子。将橙色托盘沿柜口送入顶层，把手留在外面。

@@ -111,7 +111,7 @@ def replay_evidence(folder, record, checksum):
         or data["seed"] != record["seed"]
         or data["task"] != record["task"]
         or data["scene_seed"] != record["scene"].get("seed")
-        or data["recorded_steps"] != record["frames"] - 1
+        or data["recorded_steps"] != record["result"]["steps"]
     ):
         raise ValueError(f"Stale replay metrics at {path}")
     steps = data["replay_steps"]
@@ -141,6 +141,8 @@ def audit(folder, task, entry):
     for key in ("task", "frames", "fps", "instruction"):
         if record[key] != entry[key]:
             raise ValueError(f"{task} index and capture differ for {key}")
+    if entry["steps"] != record["result"]["steps"]:
+        raise ValueError(f"Check action count for {task}")
     if record["task"] != task or not entry["success"] or entry["metrics"] != record["result"]["metrics"]:
         raise ValueError(f"Check verdict for {task}")
 
@@ -188,7 +190,7 @@ def audit(folder, task, entry):
         seed=record["seed"],
         scene_seed=record["scene"].get("seed"),
         frames=n,
-        steps=n - 1,
+        steps=record["result"]["steps"],
         seconds=record["result"]["seconds"],
         fps=record["fps"],
         mp4_sha256=sources,
@@ -273,6 +275,8 @@ def verify(folder):
     frames = sum(v["frames"] for v in evidence)
     if frames != gallery["frames"]:
         raise ValueError("Frame total differs from the gallery")
+    if any(row["fps"] != gallery["fps"] for row in evidence):
+        raise ValueError("Recording frame rate differs from the gallery")
     report = dict(
         source="scripted demonstration",
         tasks=len(entries),
@@ -281,7 +285,7 @@ def verify(folder):
         verified_stills=sum(x["stills"] for x in evidence),
         frames_per_stream=frames,
         video_seconds=frames / gallery["fps"],
-        simulation_seconds=sum(x["steps"] for x in evidence) / gallery["fps"],
+        simulation_seconds=sum(x["seconds"] for x in evidence),
         max_abs_roll_deg=max(x["roll_deg"] for x in evidence),
         max_turn_deg_s=max(x["max_turn_deg_s"] for x in evidence),
         max_speed_m_s=max(x["max_speed_m_s"] for x in evidence),

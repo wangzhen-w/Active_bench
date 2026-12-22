@@ -44,6 +44,12 @@ class Environment:
         observation_hz = self.simulation_settings.observation_hz
         self.observation_hz = self.cameras.capture_fps if observation_hz is None else observation_hz
         self.render_settings = {**_rtx_camera_settings(self.cameras), **self.simulation_settings.render_settings}
+        mode = self.simulation_settings.antialiasing
+        if mode == "Off":
+            # Isaac Sim otherwise restricts the selection to DLSS and DLAA.
+            self.render_settings["rtx-transient:post:aa:limitedOps"] = False
+            self.render_settings["rtx-transient:dldenoiser:enabled"] = False
+        self.render_settings["rtx:post:aa:op"] = {"Off": 0, "DLSS": 3, "DLAA": 4}[mode]
 
     def compose(self, stage, scene=None, *, layers=(), **scene_options):
         from pxr import Usd

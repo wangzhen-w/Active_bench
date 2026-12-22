@@ -199,7 +199,7 @@ class SimulationRuntime:
             physics_prim_path=path, dt=settings.dt, render_interval=settings.render_interval,
             gravity=settings.gravity, device=device,
             physx=PhysxCfg(solver_type=1, enable_ccd=True),
-            render=RenderCfg(rendering_mode=settings.rendering_mode),
+            render=RenderCfg(rendering_mode=settings.rendering_mode, antialiasing_mode=settings.antialiasing),
         ))
         # Isaac Lab 2.3.0 does not expose this Isaac Sim 5.1 PhysX setting in its config.
         PhysxSchema.PhysxSceneAPI(stage.GetPrimAtPath(path)).CreateEnableExternalForcesEveryIterationAttr(True)

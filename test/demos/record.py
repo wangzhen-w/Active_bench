@@ -5,6 +5,7 @@ import subprocess
 import numpy as np
 from PIL import Image
 
+from env.motion.control import joint_state
 from env.task_env import TaskEnv
 from test.demos.kinematics import ARMS
 
@@ -64,6 +65,22 @@ class Filming(TaskEnv):
 
     studio = None
     sensor = None
+    midpoint = None
+
+    def _control_tick(self, plans, tick):
+        super()._control_tick(plans, tick)
+        if self.midpoint is None:
+            return
+        halfway = 2 * tick == self._ticks
+        if halfway:
+            self._sim.render()
+        if (halfway or tick == self._ticks) and self._env.simulation_settings.antialiasing != "Off":
+            # Give temporal AA a second sample at the *same* pose to reduce ghosting.
+            # Only the last sample is written. The simulation clock does not advance.
+            self._sim.render()
+        if halfway:
+            # Keep this exposure out of the pilot, phone display and policy observations.
+            self.midpoint(self, joint_state(self._arms), self._cameras.capture(self._steps))
 
     @property
     def phone_sensor(self):
@@ -149,8 +166,13 @@ class Stream:
 
 
 class Recorder:
-    def __init__(self, root, mode, dt):
-        self.root, self.mode, self.fps = root, mode, round(1 / dt)
+    def __init__(self, root, mode, env, video_fps):
+        self.root, self.mode = root, mode
+        self.fps = video_fps if mode == "record" else round(1 / env.dt)
+        if self.fps * env.dt == 2 and env._ticks % 2 == 0:
+            env.midpoint = self.capture
+        elif self.fps * env.dt != 1:
+            raise ValueError("Recording requires one or two evenly spaced frames per action")
         self.streams = {}
         self.poses, self.joints = [], []
         self.vantage = None
@@ -160,25 +182,27 @@ class Recorder:
         (self.root / "frames").mkdir(exist_ok=True)
 
     def __call__(self, obs, p):
-        self.poses.append(p.env._cameras.poses["cam_head"]() @ np.diag([1.0, -1.0, -1.0, 1.0]))
-        self.joints.append(np.concatenate([obs["state"][k] for k in ARMS.values()]))
+        self.capture(p.env, obs["state"], obs.get("vision"))
+
+    def capture(self, env, state, vision):
+        self.poses.append(env._cameras.poses["cam_head"]() @ np.diag([1.0, -1.0, -1.0, 1.0]))
+        self.joints.append(np.concatenate([state[k] for k in ARMS.values()]))
         if self.mode == "sample":
             return
-        if p.env.phone_sensor is not None:
-            self.phone_rgb = np.asarray(p.env.phone_sensor.get_data())[:, :, :3]
+        if env.phone_sensor is not None:
+            self.phone_rgb = np.asarray(env.phone_sensor.get_data())[:, :, :3]
             if self.phone_rgb.shape != (1200, 900, 3) or not np.any(self.phone_rgb):
                 raise RuntimeError("Missing phone image")
             self._write("phone", self.phone_rgb)
-            shots = p.env._task.outcome.metrics.get("shots", 0)
+            shots = env._task.outcome.metrics.get("shots", 0)
             if shots > self.shots:
-                self._phone_still("exposure", len(p.history))
+                self._phone_still("exposure", len(self.poses) - 1)
                 self.shots = shots
-        vision = obs["vision"]
         head = vision["cam_head"]["rgb"]
-        extra = np.asarray(p.env.sensor.get_data())[:, :, :3]
+        extra = np.asarray(env.sensor.get_data())[:, :, :3]
         if extra.shape != head.shape or not np.any(extra):
             raise RuntimeError("Missing studio frame")
-        self.vantage = p.env.vantage
+        self.vantage = env.vantage
         wrists = np.concatenate([vision["cam_" + k + "_wrist"]["rgb"] for k in ("left", "right")], axis=1)
         four = np.concatenate([np.concatenate([head, extra], axis=1), wrists], axis=0)
         self._write("head", head)
@@ -197,7 +221,7 @@ class Recorder:
         if self.phone_rgb is not None:
             tag = p.notes[-1][1]
             if tag in ("initial", "framed"):
-                self._phone_still(tag, n)
+                self._phone_still(tag, len(self.poses) - 1)
         obs = p.env.snapshot() if self.mode == "sample" else p.obs
         head = obs["vision"]["cam_head"]["rgb"]
         Image.fromarray(head).save(self.root / "frames" / f"{n:04}.png")

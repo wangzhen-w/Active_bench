@@ -8,7 +8,7 @@ import numpy as np
 
 from env.simulation.runtime import application
 from env.task_env import TaskEnv
-from test.demos.catalog import CATALOG, select_tasks
+from test.demos.catalog import CATALOG, frames_per_step, select_tasks
 from test.demos.compat import digest
 
 
@@ -28,7 +28,9 @@ def run(episode, *, layout=None):
     seed, scene = record["seed"], record["scene"].get("seed")
     if (record["task"], seed, scene) != (task, expected_seed, None):
         raise ValueError(f"Check the saved task, layout and scene in {episode}")
-    if actions.shape != (record["frames"] - 1, 20) or not len(actions):
+    stride = frames_per_step(record)
+    if (actions.shape != (record["result"]["steps"], 20) or not len(actions)
+            or record["frames"] != len(actions) * stride + 1):
         raise ValueError(f"Expected one action per control step in {episode}")
     with TaskEnv(task) as env:
         obs, _ = env.reset(seed=seed)
@@ -43,9 +45,9 @@ def run(episode, *, layout=None):
         else:
             info = env.finish()
     with np.load(episode / "trace.npz", allow_pickle=False) as data:
-        original = data["state"]
+        original = data["state"][::stride]
     if original.shape != (len(actions) + 1, 20):
-        raise ValueError(f"Expected a measured state per recorded frame in {episode}")
+        raise ValueError(f"Expected a measured state at every action boundary in {episode}")
     difference = np.abs(original[: len(states)] - np.stack(states))
     return dict(
         task=task,

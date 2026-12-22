@@ -51,7 +51,7 @@ def arrange(env, event):
         # This illustrative overcorrection follows the assembled slide axis.
         guide = UsdPhysics.PrismaticJoint(env._task.objects["Scale"].GetChild("Guide"))
         along = 1000*np.asarray(guide.GetLocalPos0Attr().Get())
-        along[0] = 103.
+        along[0] = 119.  # Past the 70 g balance point of the featured pair.
         position(env, "Scale/Poise", body_pose(body(env, "Scale/Beam")), along, np.eye(3))
         for _ in range(round(1.35/sim.settings.dt)):
             sim.step(render=False)

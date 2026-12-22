@@ -16,6 +16,29 @@ class ReferenceScenes(unittest.TestCase):
         except ImportError:
             raise unittest.SkipTest("Run via bash scripts/usd_python.sh for offline joint state checks")
 
+    def test_native_projection_and_independent_focal_lengths(self):
+        from pxr import Usd, UsdGeom
+        from env.camera.camera import VirtualCameras
+
+        stage = Usd.Stage.CreateInMemory()
+        rig = VirtualCameras()
+        for name in rig.models:
+            lens = UsdGeom.Camera.Define(stage, "/" + name)
+            rig.apply_image_settings(lens)
+            self.assertIsNone(lens.GetPrim().GetAttribute("omni:lensdistortion:model").Get())
+        # A custom lens can require independent fx and fy. Remounting the default
+        # over an exported scene must suppress that lens in the weaker layer.
+        head = UsdGeom.Camera.Get(stage, "/cam_head")
+        model = "omni:lensdistortion:model"
+        rig._optics["cam_head"].fov = (96., 71.)
+        rig.apply_image_settings(head)
+        self.assertEqual(head.GetPrim().GetAttribute(model).Get(), "opencvPinhole")
+        with Usd.EditContext(stage, stage.GetSessionLayer()):
+            VirtualCameras().apply_image_settings(head)
+        self.assertIsNone(head.GetPrim().GetAttribute(model).Get())
+        self.assertAlmostEqual(head.GetHorizontalApertureAttr().Get() / head.GetVerticalApertureAttr().Get(),
+                               4 / 3, delta=2e-6)
+
     def test_reference_camera_rig(self):
         from pxr import PhysxSchema, UsdGeom, UsdPhysics
 

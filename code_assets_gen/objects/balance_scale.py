@@ -1,26 +1,26 @@
-"""Single-beam comparator with a sample cup, a loose weight and a captive poise. Dimensions in mm."""
+"""Single-beam comparator with two loose brass weights and a captive poise. Dimensions in mm."""
 
 from itertools import product
 from math import cos, radians, sin
 
 from manifold3d import CrossSection
-from pxr import Gf, Sdf, UsdLux, UsdPhysics
+from pxr import Sdf, UsdLux
 
 from . import calibration_weight
 from .craft import front_print, inlay, lathe, smooth_turns
-from .instrument_parts import Assembly, NOTES, STOCK, bolts, disk, footplate, front, label, link, prism
+from .instrument_parts import Assembly, NOTES, STOCK, bolts, disk, footplate, front, link, prism
 from .model import _physx, box, plate, union
 from .trim import data_plate, place, ring, screws, sticker, surround
 
 FOLDER = "beam_balance"
 PIVOT = 113
 REFERENCE = ["https://us.ohaus.com/en-us/dial-o-gramandcent-o-gram300series"]
-SAMPLES_G = (10, 19, 30, 46)
-# Keep the centres on the same lever arm, on opposite sides of the pan.
-PAN_X, CUP_Y, SEAT_Y = -125, 16, -17
-SEAT = (PAN_X, SEAT_Y, 11.4)
+# Both weights are the same distance from the pivot, so the rule reads the sum.
+PAN_X = -125
+PAN_TOP = 10.2
+STATIONS = (("Weight", "weight", -17), ("RearWeight", "rear_weight", 17))
 ZERO_MM = 37
-# The tray and sample move with the beam. The scale plate under the guide
+# The tray moves with the beam. The scale plate under the guide
 # also moves with it, leaving the entire row of numbers below the poise.
 TIP_X = 210
 TILT = 35
@@ -106,7 +106,7 @@ def frame():
 
 
 def pan(m):
-    """A spun tray with a tared sample cup and a non-slip landing for a check weight."""
+    """Both loose weights bear directly on the flat centre of the spun aluminium pan."""
     def mount(name, shape, material):
         solid = shape.translate((PAN_X, 0, 0))
         m.part(name, solid, material)
@@ -116,38 +116,26 @@ def pan(m):
     mount("PanFoot", disk(0, 0, 8, 17, 2), "Indigo")
     section = CrossSection([[
         (0, 9), (38, 9), (42, 9.65), (58, 19), (60, 19),
-        (61, 20), (60.5, 21.2), (57.8, 21.2), (41.5, 10.8), (38, 10.2), (0, 10.2)
+        (61, 20), (60.5, 21.2), (57.8, 21.2), (41.5, 10.8), (38, PAN_TOP), (0, PAN_TOP)
     ]])
     m.part("Pan", section.revolve(120).translate((PAN_X, 0, 0)), "Alloy")
     # Keep the bowl open. One convex hull for the tray would float a test
     # weight eleven millimetres above its real seat.
-    m.convex_collider("PanFloor", disk(PAN_X, 0, 9.6, 38, 1.2), "Alloy")
-    edge = CrossSection([[(38, 9), (61, 19), (61, 21.2), (58, 21.2), (38, 10.2)]])
+    # Two rings of 30 points preserve the flat contact face within the convex hull budget.
+    m.convex_collider("PanFloor", disk(PAN_X, 0, PAN_TOP-.6, 38, 1.2, 30), "Alloy", cook_scale=64.)
+    edge = CrossSection([[(38, 9), (61, 19), (61, 21.2), (58, 21.2), (38, PAN_TOP)]])
     sector = edge.revolve(5, 15)
     for i in range(24):
         side = sector.rotate((0, 0, 15*i)).translate((PAN_X, 0, 0))
         m.convex_collider(f"PanRim{i}", side, "Alloy")
 
-    # The mass of the cup is tared out. A sealed sample and the loose
-    # standard exert independent moments. Only the latter is marked in grams.
-    outer = disk(0, CUP_Y, 17.7, 16, 15, 80)
-    shell = outer - disk(0, CUP_Y, 19.2, 14.5, 14, 80)
-    m.part("Cup", shell.translate((PAN_X, 0, 0)), "Ivory")
-    m.convex_collider("Cup", outer.translate((PAN_X, 0, 0)), "Ivory")
-    mount("Gasket", disk(0, CUP_Y, 25.7, 16, 1), "Ink")
-    mount("Cap", disk(0, CUP_Y, 27.7, 17, 3, 80), "Indigo")
-    m.part("CapPrint", label("NET", 6).translate((PAN_X, CUP_Y, 29.2)), "Ivory")
-    m.part("Seat", disk(PAN_X, SEAT_Y, 10.8, 14.5, 1.2, 60), "Rubber")
-    m.convex_collider("Seat", disk(PAN_X, SEAT_Y, 10.8, 14.5, 1.2, 30), "Rubber", cook_scale=64.)
-    m.frame("WeightSeat", SEAT)
+    for name, _, y in STATIONS:
+        m.frame(name + "Seat", (PAN_X, y, PAN_TOP))
     rim = lathe([(59, 21.2), (60.45, 21.2), (60.04, 21.56), (59.5, 21.56)], 120)
     m.detail("RolledLip", rim.translate((PAN_X, 0, 0)), "Steel")
     m.detail("SpinningLines", union(ring(r, .24, .06, 120) for r in (34.5, 35.25, 37))
-             .translate((PAN_X, 0, 10.2)), "Alloy")
-    m.detail("CapRim", ring(16., .74, .2, 80).translate((PAN_X, CUP_Y, 29.2)), "Brass")
-    knurls = union(disk(16.95, 0, 27.7, .32, 2.35, 8).rotate((0, 0, a)) for a in range(0, 360, 9))
-    m.detail("CapKnurl", knurls.translate((PAN_X, CUP_Y, 0)), "Indigo")
-    smooth_turns(m, "Pedestal", "PanFoot", "Pan", "Cup", "Cap", "Seat")
+             .translate((PAN_X, 0, PAN_TOP)), "Alloy")
+    smooth_turns(m, "Pedestal", "PanFoot", "Pan")
 
 
 def graduations(m, poise_g):
@@ -182,7 +170,7 @@ def graduations(m, poise_g):
 
 
 def beam(poise_g):
-    m = link(FOLDER, "Beam", ("Alloy", "Steel", "Ivory", "Indigo", "Red", "Ink", "Brass", "Rubber"), brushed=True)
+    m = link(FOLDER, "Beam", ("Alloy", "Steel", "Ivory", "Indigo", "Red", "Ink", "Brass"), brushed=True)
     outer = box(20, 0, -17, 326, 14, 12)
     tube = outer - box(20, 0, -17, 323, 11, 9)
     m.part("Tube", tube, "Alloy")
@@ -202,36 +190,26 @@ def beam(poise_g):
     m.part("Needle", needle, "Red")
     m.convex_collider("Needle", needle, "Red")
     # Machine one fixed brass trim under the beam. This tares the actual
-    # rigid body (including its pan, closed sample cup, markings and needle)
+    # rigid body (including its pan, markings and needle)
     # with the empty poise at zero. There is no torque drive to any reading.
     moment = sum(body.mass*body.center_mass[0] for body, _, _ in m.parts.values())*1e6
     remainder = -moment - ZERO_MM*poise_g
     x = 174 if remainder > 0 else PAN_X
-    mass_per_mm = disk(0, 0, 0, 7, 1).volume()*.00853
+    trim_radius = 3.5
+    mass_per_mm = disk(0, 0, 0, trim_radius, 1).volume()*.00853
     height = remainder / (x * mass_per_mm)
     if not 1 < height < 46:
         raise ValueError(f"Trim height {height} mm outside machining range")
-    weight = disk(x, 0, -23-height/2, 7, height)
+    weight = disk(x, 0, -23-height/2, trim_radius, height)
     m.part("Trim", weight, "Brass")
     m.convex_collider("Trim", weight, "Brass")
     smooth_turns(m, "Axle", "Hub", "Trim")
     m.export(NOTES + [
         "326 mm tube and open spun tray with two weighing positions at a 125 mm radius.",
         "The gram scale is computed from the mass of the complete brass poise and grip.",
-        "A machined brass trim tares the empty tray and sample container at the zero graduation.",
-        "The sealed brass sample is fixed inside the cup. The tray rim uses 24 collision sectors.",
+        "A machined brass trim tares the empty tray at the zero graduation.",
+        "The tray rim uses 24 collision sectors.",
     ], REFERENCE + STOCK)
-
-
-def sample(grams):
-    m = link(FOLDER, f"Sample{grams}", ("Brass",))
-    m.finish(["Brass"], tile_mm=35, pattern="brushed")
-    # Match the volume of the actual tessellated solid, including chord error.
-    height = grams / (disk(0, 0, 0, 13, 1).volume() * .00853)
-    weight = disk(0, 0, height/2, 13, height)
-    m.part("Plug", weight, "Brass")
-    m.convex_collider("Plug", weight, "Brass")
-    m.export(NOTES + [f"Sealed {grams} g brass sample. The flat underside is bonded to the cup floor."], STOCK)
 
 
 def poise():
@@ -268,8 +246,6 @@ def poise():
 def build():
     frame()
     beam(poise())
-    for grams in SAMPLES_G:
-        sample(grams)
     calibration_weight.build()
     assy = Assembly(FOLDER, "Scale")
     base = assy.body("Frame")
@@ -293,40 +269,28 @@ def build():
     # Set the sleep threshold below the specific kinetic energy at 2 mm/s.
     _physx(arm, "RigidBody", sleepThreshold=1e-6)
     slider = assy.body("Poise", (32, 0, PIVOT-17))
-    choices = assy.root.GetVariantSets().AddVariantSet("sample")
-    for grams in SAMPLES_G:
-        choices.AddVariant(str(grams))
-        choices.SetVariantSelection(str(grams))
-        with choices.GetVariantEditContext():
-            load = assy.body("Sample", (PAN_X, CUP_Y, PIVOT+12.2), f"Sample{grams}")
-    choices.SetVariantSelection(str(SAMPLES_G[0]))
-    # Only the hidden sample is sealed. The marked weight rests freely on
-    # the pad and loads the beam through gravity and contact alone.
-    bonded = UsdPhysics.FixedJoint.Define(assy.stage, "/Scale/Bond")
-    bonded.CreateBody0Rel().SetTargets([arm.GetPath()])
-    bonded.CreateBody1Rel().SetTargets([load.GetPath()])
-    bonded.CreateLocalPos0Attr(Gf.Vec3f(.001*PAN_X, .001*CUP_Y, .0122))
-    bonded.CreateCollisionEnabledAttr(False)
-    weights = assy.root.GetVariantSets().AddVariantSet("weight")
-    for grams in calibration_weight.MASSES_G:
-        instance = f"{grams}g"
-        weights.AddVariant(instance)
-        weights.SetVariantSelection(instance)
-        with weights.GetVariantEditContext():
-            assy.body("Weight", (PAN_X, SEAT_Y, PIVOT+SEAT[2]+.04), f"../calibration_weight/{instance}")
-    weights.SetVariantSelection("20g")
+    # Both weights rest freely on the pan. Only contact transfers their load.
+    for name, key, offset in STATIONS:
+        weights = assy.root.GetVariantSets().AddVariantSet(key)
+        for grams in calibration_weight.MASSES_G:
+            instance = f"{grams}g"
+            weights.AddVariant(instance)
+            weights.SetVariantSelection(instance)
+            with weights.GetVariantEditContext():
+                assy.body(name, (PAN_X, offset, PIVOT+PAN_TOP+.04), f"../calibration_weight/{instance}")
+        weights.SetVariantSelection("20g" if name == "Weight" else "10g")
     assy.bearing("Pivot", base, arm, "Y", (0, 0, PIVOT), (-3.5, 3.5), angular=True,
                  stiffness=.32, damping=.066)
     assy.bearing("Guide", arm, slider, "X", (32, 0, -17), (-1, 116), damping=2400, max_force=1.35)
     assy.save([
         "Fixed indicator light on the underside of the hood. The housing mass includes the strip.",
         "The 35 degree readout faces a standing operator. At balance, the pointer tip projects into the green band.",
-        "Single-beam balance with a loose brass weight, sealed sample, 0-100 g rule and captive poise.",
+        "Single-beam balance with two loose brass weights, 0-100 g rule and captive poise.",
         "Magnetic-damping principle and moving pointer inspired by mechanical balances, not a product replica.",
         "Pivot flexure 0.32 N m/rad and damping 0.066 N m s/rad, hard stops at ±3.5 degrees.",
         "Beam sleep threshold 1e-6 J/kg allows the loaded pointer to settle after release.",
         "Slide resistance is a 2400 N s/m damper capped at 1.35 N. Joints represent bearing contact and stops.",
-        "The sample and check weight vary independently. The weight bears on a bonded rubber pad by contact.",
+        "Each weight varies independently and rests directly on the aluminium pan.",
     ], REFERENCE)
 
 

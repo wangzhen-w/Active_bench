@@ -6,6 +6,7 @@ from pathlib import Path
 import subprocess
 import tempfile
 
+from test.demos.catalog import VIDEO_RATES
 from test.demos.check import probe
 from test.demos.compat import digest
 from test.demos.gallery import complete_gallery
@@ -21,20 +22,24 @@ def timecode(ms):
 def timeline(entries):
     chapters, labels = [], []
     offset = 0
+    fps = entries[0]["fps"]
+    if fps not in VIDEO_RATES:
+        raise ValueError(f"Unsupported frame rate {fps}")
+    frame_ms = 1000 // fps
     for i, row in enumerate(entries, 1):
-        if row["fps"] != 25 or not row["success"]:
+        if row["fps"] != fps or not row["success"]:
             raise ValueError(f"Check original recording for {row['task']}")
-        start, end = offset * 40, (offset + row["frames"]) * 40
+        start, end = offset * frame_ms, (offset + row["frames"]) * frame_ms
         title = f"{i:02}  {row['title']}"
         chapters.append(dict(task=row["task"], title=title, start_ms=start, end_ms=end))
         # Keep the default picture unobstructed. These short captions are optional in players.
         labels.append((start, title))
         for item in row["moments"][1:3]:
-            labels.append((start + 40 * item["frame"], item["text"]))
+            labels.append((start + frame_ms * item["frame"], item["text"]))
         offset += row["frames"]
     srt = []
     for i, (start, text) in enumerate(labels):
-        latest = labels[i + 1][0] if i + 1 < len(labels) else offset * 40
+        latest = labels[i + 1][0] if i + 1 < len(labels) else offset * frame_ms
         end = min(start + 2200, latest)
         if end <= start:
             raise ValueError("Timeline out of order")
@@ -68,9 +73,10 @@ def decoded(path):
     return [line.rsplit(",", 1)[1].strip() for line in lines.splitlines() if not line.startswith("#")]
 
 
-def check_movie(path, chapters, sources, scale):
-    n = chapters[-1]["end_ms"] // 40
-    probe(path, 640 * scale, 480 * scale, n, 25)
+def check_movie(path, chapters, sources, scale, fps):
+    frame_ms = 1000 // fps
+    n = chapters[-1]["end_ms"] // frame_ms
+    probe(path, 640 * scale, 480 * scale, n, fps)
     info = json.loads(
         subprocess.check_output(
             [
@@ -90,7 +96,7 @@ def check_movie(path, chapters, sources, scale):
             raise ValueError(f"Chapter does not match {row['task']}")
     full = decoded(path)
     for source, row in zip(sources, chapters, strict=True):
-        if decoded(source) != full[row["start_ms"] // 40 : row["end_ms"] // 40]:
+        if decoded(source) != full[row["start_ms"] // frame_ms : row["end_ms"] // frame_ms]:
             raise ValueError(f"Decoded frames differ from {source}")
 
 
@@ -109,7 +115,8 @@ def make(folder, entries, scratch):
         )
     (scratch / "info.txt").write_text("\n".join(meta) + "\n", encoding="utf-8")
     (scratch / "tasks.srt").write_text(srt, encoding="utf-8")
-    index = dict(chapters=chapters, fps=25, frames=chapters[-1]["end_ms"] // 40, files={})
+    fps = entries[0]["fps"]
+    index = dict(chapters=chapters, fps=fps, frames=sum(row["frames"] for row in entries), files={})
     for name, scale in (("head", 1), ("four", 2)):
         prefix = "" if scale == 1 else "multiview/"
         paths = [prefix + row["task"] + ".mp4" for row in entries]
@@ -147,7 +154,7 @@ def make(folder, entries, scratch):
             cwd=scratch,
             check=True,
         )
-        check_movie(target, chapters, (folder / p for p in paths), scale)
+        check_movie(target, chapters, (folder / p for p in paths), scale, fps)
         index["files"][target.name] = digest(target)
         print(f"{target.name} matches all {index['frames']} original frames", flush=True)
     (scratch / "chapters.json").write_text(json.dumps(index, ensure_ascii=False, indent=2) + "\n")

@@ -121,14 +121,14 @@ set_timer_dial:
 balance_scale:
   title: 移动游码配平天平
   seed: 2
-  goal: 保持天平和砝码原位，滑动橙色游码并松手，让红针稳定在绿色零位带内。
-  initial: 左盘里放着砝码和密封样品杯。两件一起称量，需要观察指针才能判断还差多少。
+  goal: 保持天平和两枚砝码原位，滑动橙色游码并松手，让红针稳定在绿色零位带内。
+  initial: 从初始视角很难看清左盘两枚黄铜砝码的顶面刻字和右侧指针的位置。
   highlight: 2
   examples:
     anchor: Scale/Weight
     target: [0, 0, 12]
     offset: [0, -34, 50]
-    # Compare the four weights with the same sealed load and poise setting.
+    # Vary the front weight while keeping the rear weight and poise setting fixed.
     layouts:
       calibration_weight/5g: 0
       calibration_weight/10g: 137
@@ -136,9 +136,9 @@ balance_scale:
       calibration_weight/50g: 46
   shots:
     - anchor: Scale/Weight
-      target: [0, 0, 14]
-      offset: [0, -41, 61]
-      caption: 从上方看清黄铜砝码顶面的 20 g 标记。密封杯内样品的质量仍然未知。
+      target: [0, 17, 20]
+      offset: [0, -18, 59]
+      caption: 从上方读出两枚砝码上的 20 g 和 50 g 刻字，游码应先对准 70 g 附近。
     - anchor: Scale/Frame
       target: [210, -26, 89]
       offset: [0, -90, 63]

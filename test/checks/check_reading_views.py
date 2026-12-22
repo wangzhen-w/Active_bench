@@ -10,6 +10,7 @@ import numpy as np
 
 from env.camera.config import load_config
 from tasks.registry import load_task
+from test.demos.catalog import frames_per_step
 from test.demos.check import check_path
 from test.demos.kinematics import table
 from test.demos.views import load_views
@@ -118,14 +119,15 @@ def targets(stage, name, seed=None):
     raise ValueError(f"No inspection defined for {name}")
 
 
-def hold_frames(views, tag, duration, step, last):
+def hold_frames(views, tag, duration, step, last, stride=1):
     """Frame zero precedes any action. The next move starts *after* its start frame."""
     matches = [i for i, (_, label) in enumerate(views) if label == tag]
     if len(matches) != 1:
         raise ValueError(f"Expected one inspection at {tag!r}, found {len(matches)}")
     i = matches[0]
-    first = views[i][0] + round(duration / step)
-    end = views[i + 1][0] if i + 1 < len(views) else last
+    # The pilot rounds to whole commands before the recorder samples substeps.
+    first = (views[i][0] + round(duration / step)) * stride
+    end = views[i + 1][0] * stride if i + 1 < len(views) else last
     if not 0 <= first <= end <= last:
         raise ValueError(f"Invalid hold at {tag!r}: {first} through {end}, last frame {last}")
     return range(first, end + 1)
@@ -183,7 +185,7 @@ def check_usb_bays(stage, poses):
     return round(float(width.min()), 2), round(float(height.min()), 2)
 
 
-def measure(name, seed, views, dt, cameras):
+def measure(name, seed, views, dt, cameras, *, stride=1):
     """Use observed poses in table coordinates, including the first frame after approach."""
     from pxr import Usd
 
@@ -193,7 +195,7 @@ def measure(name, seed, views, dt, cameras):
     head = load_config().cameras["cam_head"]
     focal = np.asarray(head.resolution) / (2 * np.tan(np.radians(head.fov) / 2))
     for tag, (point, normal) in targets(stage, name, seed).items():
-        hold = hold_frames(views, tag, plan[tag]["t"], dt, len(cameras) - 1)
+        hold = hold_frames(views, tag, plan[tag]["t"], dt, len(cameras) - 1, stride)
         poses = cameras[hold.start:hold.stop]
         ray, axis = np.array([sight(pose, point, normal) for pose in poses]).T
         local = np.einsum("bi,bij->bj", point - poses[:, :3, 3], poses[:, :3, :3])
@@ -220,9 +222,10 @@ def recorded(folder):
     check_path(actions[:, 14:], record)
     with np.load(folder / "trace.npz", allow_pickle=False) as data:
         cameras = np.stack([table(pose) for pose in data["world_from_lens_usd"]])
-    if len(cameras) != len(actions) + 1 or len(cameras) != record["frames"]:
+    stride = frames_per_step(record)
+    if len(cameras) != len(actions) * stride + 1 or len(cameras) != record["frames"]:
         raise ValueError(f"Incomplete measured camera trace in {folder}")
-    yield from measure(record["task"], record["seed"], record["views"], record["time_step"], cameras)
+    yield from measure(record["task"], record["seed"], record["views"], record["time_step"], cameras, stride=stride)
 
 
 if __name__ == "__main__":

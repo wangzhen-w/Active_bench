@@ -159,6 +159,23 @@ class EnvironmentConfigTests(unittest.TestCase):
             with self.subTest(module=load.__module__):
                 self.assertTrue(is_dataclass(load()))
 
+    def test_antialiasing_switches_set_a_single_rtx_mode(self):
+        self.assertEqual(load_simulation().antialiasing, "DLAA")
+        for options, mode, op in (({"DLSS": True}, "DLSS", 3),
+                                  ({"DLSS": False, "DLAA": True}, "DLAA", 4),
+                                  ({"DLSS": False, "DLAA": False}, "Off", 0)):
+            with self.subTest(**options):
+                env = Environment(sim_config=self.write(options))
+                self.assertEqual(env.simulation_settings.antialiasing, mode)
+                self.assertEqual(env.render_settings["rtx:post:aa:op"], op)
+                if not op:
+                    self.assertFalse(env.render_settings["rtx-transient:post:aa:limitedOps"])
+                    self.assertFalse(env.render_settings["rtx-transient:dldenoiser:enabled"])
+        for options in ({"DLSS": True, "DLAA": True}, {"DLAA": "false"}, {"DLSS": 1},
+                        {"render_settings": {"rtx:post:aa:op": 3}}):
+            with self.subTest(**options), self.assertRaisesRegex(ValueError, "DLSS.*DLAA"):
+                load_simulation(self.write(options))
+
     def test_loading_a_robot_does_not_require_installed_assets(self):
         config = load_robots(self.write({"robots": {"arm": {"type": "custom", "joint_positions": [0]}}}))
         self.assertEqual(config.robots["arm"].type, "custom")

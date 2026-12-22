@@ -168,7 +168,7 @@ class RoundGalleryTests(unittest.TestCase):
             task = load_task(name, check_assets=False)
             goal = task.instruction_for(seeds_for(name)[-1])
             self.assertNotEqual(goal, task.config.instruction)
-            rows.append(dict(task=name, instruction=goal, frames=7))
+            rows.append(dict(task=name, instruction=goal, frames=7, fps=50))
         with TemporaryDirectory() as tmp, patch.object(gallery, "collect", return_value=rows), \
                 redirect_stdout(StringIO()):
             folder = Path(tmp)
@@ -179,3 +179,6 @@ class RoundGalleryTests(unittest.TestCase):
             with patch.object(verify, "complete_gallery", return_value={"episodes": rows}), \
                     self.assertRaisesRegex(ValueError, "instruction.yaml"):
                 verify.verify(folder)
+            rows[-1]["fps"] = 25
+            with self.assertRaisesRegex(ValueError, "one recording frame rate"):
+                gallery.build(folder, partial=True)

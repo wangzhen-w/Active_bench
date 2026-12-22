@@ -119,6 +119,7 @@ def collect(folder, partial, suite):
             light=scene["lamps"],
             sky=scene["hdri"],
             frames=data["frames"],
+            steps=result["steps"],
             fps=data["fps"],
             webm=mirrors,
             seconds=result["seconds"],
@@ -141,6 +142,9 @@ def build(folder, *, partial=False, suite="all"):
     rows = list(collect(folder, partial, suite))
     if not rows:
         raise ValueError("No published demo pairs were found")
+    fps = rows[0]["fps"]
+    if any(row["fps"] != fps for row in rows):
+        raise ValueError("Use one recording frame rate throughout a gallery")
     materials = folder / "materials"
     has_samples = (materials / "samples.json").is_file()
     if has_samples:
@@ -153,7 +157,7 @@ def build(folder, *, partial=False, suite="all"):
         suite=suite,
         episodes=rows,
         materials=has_samples,
-        fps=25,
+        fps=fps,
         tasks=len(rows),
         frames=sum(r["frames"] for r in rows),
         changes=(folder / "changes" / "index.html").is_file(),

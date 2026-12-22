@@ -1,4 +1,4 @@
-instruction: Slide the orange counterweight until the red needle settles in the green band. Let go and leave the scale and brass weight in place.
+instruction: Slide the orange counterweight until the red needle settles in the green band. Let go and leave the scale and both brass weights in place.
 max_steps: 1250
 
 objects:
@@ -7,7 +7,7 @@ objects:
 
 cue:
   kind: hidden
-  description: What mass is stamped on the brass weight, and where does the red needle settle relative to the green band?
+  description: What masses are stamped on the two brass weights, and where does the red needle settle relative to the green band?
 
 success:
   contact_n: 0.03

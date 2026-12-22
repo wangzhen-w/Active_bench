@@ -7,13 +7,13 @@ import shutil
 import subprocess
 import tempfile
 
+from test.demos.catalog import ACTION_HZ, VIDEO_RATES
 from test.demos.check import probe
 from test.demos.compat import validate
 from test.demos.gallery import complete_gallery
 
-FPS = 25
-LENGTH = 110
-# Keyframe index, offset from that keyframe in frames. The left panel shows
+CLIP_SECONDS = 4.4
+# Keyframe index, offset from that keyframe in 25 Hz control steps. The left panel shows
 # a continuous 4.4 s interval, the two panels on the right are stills.
 CLIPS = {
     "connect_monitor_power": (2, -34),
@@ -51,8 +51,10 @@ def ffmpeg(*args, cwd):
 def excerpt(folder, dest, row, *, count, draft=False):
     task = row["task"]
     moment, offset = CLIPS[task]
-    start = row["moments"][moment]["frame"] + offset
-    if row["fps"] != FPS or not 0 <= start <= row["frames"] - LENGTH:
+    fps = row["fps"]
+    length = round(CLIP_SECONDS * fps)
+    start = row["moments"][moment]["frame"] + offset * (fps // ACTION_HZ)
+    if fps not in VIDEO_RATES or not 0 <= start <= row["frames"] - length:
         raise ValueError(f"Invalid excerpt for {task} at {start}")
     number = row["number"]
     multiscreen = task in FOUR
@@ -79,9 +81,9 @@ def excerpt(folder, dest, row, *, count, draft=False):
     label(row["title"], 36, 121, 33)
     label(row["room"] + "   /   " + row["category"], 22, "1060-tw", 45, SECONDARY)
     label(cue["text"], 26, 1108, 41)
-    label(f"{cue['frame'] / FPS:.2f} s", 21, "1564-tw", 45, SECONDARY)
+    label(f"{cue['frame'] / fps:.2f} s", 21, "1564-tw", 45, SECONDARY)
     label("最终状态", 26, 1108, 462)
-    label(f"{end['frame'] / FPS:.2f} s", 21, "1564-tw", 466, SECONDARY)
+    label(f"{end['frame'] / fps:.2f} s", 21, "1564-tw", 466, SECONDARY)
     label("Active Bench    /    运动规划示范片段", 19, 36, 870, SECONDARY)
     label("同步四视角" if multiscreen else "主动相机", 19, "1060-tw", 870, SECONDARY)
     label("完整回合见视频目录", 19, 1108, 870, SECONDARY)
@@ -93,7 +95,7 @@ def excerpt(folder, dest, row, *, count, draft=False):
         "-threads",
         "1",
         "-ss",
-        f"{start / FPS:.3f}",
+        f"{start / fps:.3f}",
         "-i",
         str(source),
         "-i",
@@ -107,7 +109,7 @@ def excerpt(folder, dest, row, *, count, draft=False):
         "-map",
         "[out]",
         "-frames:v",
-        "1" if draft else str(LENGTH),
+        "1" if draft else str(length),
         "-an",
         "-c:v",
         "libx264",
@@ -128,14 +130,16 @@ def excerpt(folder, dest, row, *, count, draft=False):
         task=task,
         source=source.relative_to(folder).as_posix(),
         frame_first=start,
-        frame_last=start + LENGTH - 1,
+        frame_last=start + length - 1,
         movie=output,
         title=row["title"],
     )
 
 
 def make(folder, font, scratch, *, webm=False):
-    rows = complete_gallery(folder)["episodes"]
+    gallery = complete_gallery(folder)
+    rows, fps = gallery["episodes"], gallery["fps"]
+    length = round(CLIP_SECONDS * fps)
     shutil.copyfile(font, scratch / "ui.ttf")
     clips = []
     for row in rows:
@@ -146,13 +150,13 @@ def make(folder, font, scratch, *, webm=False):
     for i, clip in enumerate(clips):
         chapters += [
             "[CHAPTER]",
-            f"TIMEBASE=1/{FPS}",
-            f"START={i * LENGTH}",
-            f"END={(i + 1) * LENGTH}",
+            f"TIMEBASE=1/{fps}",
+            f"START={i * length}",
+            f"END={(i + 1) * length}",
             "title=" + clip["title"],
         ]
         del clip["movie"]
-        clip["start_s"] = i * LENGTH / FPS
+        clip["start_s"] = i * length / fps
     (scratch / "chapters.txt").write_text("\n".join(chapters) + "\n")
     ffmpeg(
         "-f",
@@ -176,8 +180,8 @@ def make(folder, font, scratch, *, webm=False):
         "highlights.mp4",
         cwd=scratch,
     )
-    total = LENGTH * len(rows)
-    probe(scratch / "highlights.mp4", 1600, 900, total, FPS)
+    total = length * len(rows)
+    probe(scratch / "highlights.mp4", 1600, 900, total, fps)
     if webm:
         ffmpeg(
             "-threads",
@@ -204,13 +208,13 @@ def make(folder, font, scratch, *, webm=False):
             "-crf",
             "23",
             "-g",
-            str(LENGTH),
+            str(length),
             "-pix_fmt",
             "yuv420p",
             "highlights.webm",
             cwd=scratch,
         )
-        validate(scratch / "highlights.webm", 1600, 900, dict(frames=total, fps=FPS))
+        validate(scratch / "highlights.webm", 1600, 900, dict(frames=total, fps=fps))
         (scratch / "highlights.webm").replace(folder / "highlights.webm")
     (scratch / "highlights.mp4").replace(folder / "highlights.mp4")
     (folder / "highlights.json").write_text(json.dumps(clips, ensure_ascii=False, indent=2) + "\n")

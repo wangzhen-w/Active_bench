@@ -7,9 +7,10 @@ from pathlib import Path
 import numpy as np
 
 from env.motion.control import joint_state
+from env.simulation.config import load_config as load_simulation
 from env.simulation.runtime import application
 from env.task_env import TaskEnv
-from test.demos.catalog import CATALOG, select_tasks
+from test.demos.catalog import CATALOG, DEFAULT_VIDEO_FPS, VIDEO_RATES, select_tasks
 from test.demos.contacts import ArmContacts, enable_arm_reports
 from test.demos.driver import EpisodeEnded, Pilot, serial
 from test.layouts.bank import seeds_for
@@ -39,7 +40,7 @@ class Rehearsal(TaskEnv):
         return {"state": joint_state(self._arms)}
 
 
-def run_one(root, name, seed=None, mode="probe", verbose=True, check_contacts=False):
+def run_one(root, name, seed=None, mode="probe", verbose=True, check_contacts=False, video_fps=DEFAULT_VIDEO_FPS):
     seed = CATALOG[name]["seed"] if seed is None else seed
     root.mkdir(parents=True, exist_ok=True)
     from test.demos.record import Filming
@@ -59,7 +60,7 @@ def run_one(root, name, seed=None, mode="probe", verbose=True, check_contacts=Fa
         if mode in ("record", "sample"):
             from test.demos.record import Recorder
 
-            recorder = Recorder(root, mode, env.dt)
+            recorder = Recorder(root, mode, env, video_fps)
         audit = ArmContacts(env) if check_contacts else None
         try:
             p = Pilot(env, obs, recorder, verbose)
@@ -83,6 +84,7 @@ def run_one(root, name, seed=None, mode="probe", verbose=True, check_contacts=Fa
                 mode=mode,
                 instruction=obs["instruction"],
                 time_step=env.dt,
+                antialiasing=env._env.simulation_settings.antialiasing,
                 phases=p.notes,
                 views=p.view_starts,
                 result=result,
@@ -125,10 +127,11 @@ def take_dir(folder, task, seed):
     return folder / "takes" / task / str(seed)
 
 
-def jobs(folder, cases, *, resume, standalone, check_contacts=False):
+def jobs(folder, cases, *, resume, standalone, check_contacts=False, video_fps=DEFAULT_VIDEO_FPS):
     """Only skip matching, verified movies when resuming an interrupted run."""
     from test.demos.check import check
 
+    antialiasing = load_simulation().antialiasing
     todo = []
     for task, seed in cases:
         if standalone:
@@ -145,6 +148,10 @@ def jobs(folder, cases, *, resume, standalone, check_contacts=False):
             record = check(target, layout=(task, seed)) if standalone else check(target, gallery=folder)
             if record["task"] != task:
                 raise ValueError(f"Wrong capture in {target}")
+            if record["fps"] != video_fps:
+                raise ValueError(f"Expected {video_fps} fps in {target}. Use a fresh recording directory.")
+            if record.get("antialiasing") != antialiasing:
+                raise ValueError(f"Expected antialiasing {antialiasing} in {target}. Use a fresh recording directory.")
             if check_contacts:
                 contacts = record.get("arm_contacts")
                 if not contacts or not all(entry["allowed"] for entry in contacts.values()):
@@ -152,7 +159,7 @@ def jobs(folder, cases, *, resume, standalone, check_contacts=False):
     return todo
 
 
-def render(folder, cases, *, mode, verbose, standalone, suite, check_contacts=False):
+def render(folder, cases, *, mode, verbose, standalone, suite, check_contacts=False, video_fps=DEFAULT_VIDEO_FPS):
     import shutil
     import tempfile
 
@@ -163,7 +170,8 @@ def render(folder, cases, *, mode, verbose, standalone, suite, check_contacts=Fa
     for task, seed in cases:
         take = Path(tempfile.mkdtemp(prefix=f"{task}-{seed}-", dir=folder))
         print(f"Running {task} seed {seed} in {take}", flush=True)
-        result = run_one(take, task, seed=seed, mode=mode, verbose=verbose, check_contacts=check_contacts)
+        result = run_one(take, task, seed=seed, mode=mode, verbose=verbose, check_contacts=check_contacts,
+                         video_fps=video_fps)
         if not result["success"]:
             # Keep evidence for diagnosis. Never put a failed take in the index.
             failed.append(f"{task} seed {seed}")
@@ -200,6 +208,8 @@ def main():
     selection.add_argument("--seed", type=int, help="One layout seed. Recording requires a registered seed")
     selection.add_argument("--all-layouts", action="store_true", help="Run every registered layout")
     parser.add_argument("--resume", action="store_true", help="Verify and reuse existing published movies")
+    parser.add_argument("--video-fps", type=int, choices=VIDEO_RATES, default=DEFAULT_VIDEO_FPS,
+                        help="Record at 25 or 50 fps (default). Commands always run at 25 Hz.")
     parser.add_argument("--log-phases", action="store_true", help="Log privileged waypoint diagnostics")
     parser.add_argument("--check-contacts", action="store_true",
                         help="Report gripper loads and fail on other robot contacts during execution")
@@ -217,11 +227,12 @@ def main():
     folder = args.output.resolve()
     folder.mkdir(parents=True, exist_ok=True)
     if args.mode == "record":
-        cases = jobs(folder, cases, resume=args.resume, standalone=standalone, check_contacts=args.check_contacts)
+        cases = jobs(folder, cases, resume=args.resume, standalone=standalone,
+                     check_contacts=args.check_contacts, video_fps=args.video_fps)
     if cases:
         with application(args.renderer_gpu):
             render(folder, cases, mode=args.mode, verbose=args.log_phases, standalone=standalone, suite=suite,
-                   check_contacts=args.check_contacts)
+                   check_contacts=args.check_contacts, video_fps=args.video_fps)
     elif not standalone:
         from test.demos.gallery import build
 

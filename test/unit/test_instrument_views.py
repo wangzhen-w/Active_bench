@@ -26,6 +26,7 @@ class InspectionTiming(unittest.TestCase):
     def test_only_include_frames_from_arrival_through_the_start_of_the_next_move(self):
         views = [[5, "read"], [21, "handle"], [40, "check"]]
         self.assertEqual(hold_frames(views, "read", .4, .04, 60), range(15, 22))
+        self.assertEqual(hold_frames(views, "read", .415, .04, 120, stride=2), range(30, 43))
         self.assertEqual(hold_frames(views, "check", .4, .04, 60), range(50, 61))
         with self.assertRaisesRegex(ValueError, "found 0"):
             hold_frames(views, "missing", .4, .04, 60)
@@ -124,7 +125,7 @@ class InstrumentViews(unittest.TestCase):
                         origins = glyphs - [x, 0, -17]
                         self.assertFalse(slider.ray.intersects_any(origins, lens-glyphs).any())
 
-    def test_the_balance_inspection_resolves_the_stamp_at_both_stops(self):
+    def test_the_balance_inspection_resolves_both_stamps_at_both_stops(self):
         from scipy.spatial.transform import Rotation
 
         from env.camera.config import load_config
@@ -134,17 +135,25 @@ class InstrumentViews(unittest.TestCase):
         focal = half / np.tan(np.radians(sensor.fov) / 2)
         for stage in self.stages("balance_scale"):
             plan = load_views("balance_scale", self.seed, self.head)
-            lens = self.head.fk(plan["brass weight"]["q"][-1])
+            lens = self.head.fk(plan["brass weights"]["q"][-1])
             beam = frame(stage, "Scale/Beam")
-            stamp = vertices(stage, "Scale/Weight/Visuals/Stamp")
             for pitch in (-3.5, 0., 3.5):
-                swing = Rotation.from_rotvec(beam[:3, 1] * np.radians(pitch))
-                world = beam[:3, 3] + swing.apply(stamp - beam[:3, 3])
-                local = (world - lens[:3, 3]) @ lens[:3, :3]
-                self.assertTrue(np.all(local[:, 2] < 0))
-                pixels = focal * local[:, :2] / -local[:, 2:]
-                self.assertTrue(np.all(abs(pixels) < half))
-                self.assertGreater(np.ptp(pixels[:, 1]), 10.)
+                with self.subTest(seed=self.seed, pitch=pitch):
+                    swing = Rotation.from_rotvec(beam[:3, 1] * np.radians(pitch))
+
+                    def project(name, part):
+                        points = vertices(stage, f"Scale/{name}/Visuals/{part}")
+                        world = beam[:3, 3] + swing.apply(points - beam[:3, 3])
+                        local = (world - lens[:3, 3]) @ lens[:3, :3]
+                        self.assertTrue(np.all(local[:, 2] < 0))
+                        pixels = focal * local[:, :2] / -local[:, 2:]
+                        self.assertTrue(np.all(abs(pixels) < half))
+                        return pixels[:, 1]
+
+                    # Even two 50 g weights must have distinct silhouettes.
+                    self.assertLess(project("Weight", "Body").max(), project("RearWeight", "Body").min())
+                    for name in ("Weight", "RearWeight"):
+                        self.assertGreater(np.ptp(project(name, "Stamp")), 10.)
 
     def test_the_green_band_and_half_degree_ticks_match_the_pointer_sweep(self):
         from pxr import Usd

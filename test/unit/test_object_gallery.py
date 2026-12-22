@@ -51,17 +51,28 @@ class ObjectCatalogueTests(unittest.TestCase):
             self.assertEqual(emission["bias"], [0.]*3)
         self.assertEqual(sha256((OBJECTS / path).read_bytes()).hexdigest(), LAKE_HASH)
 
-    def test_alternate_bodies_are_separate(self):
+    def test_balance_reuses_standalone_weights_at_both_seats(self):
+        from pxr import Usd
+
+        from tasks.definitions.balance_scale import layout
+        from test.gallery.render_task_views import check_instance
+
+        task = load_task("balance_scale")
         weights = [a for a in self.data["tasks"]["balance_scale"]["assets"]
                    if a.startswith("calibration_weight/")]
         self.assertEqual(weights, [f"calibration_weight/{g}g" for g in (5, 10, 20, 50)])
-        product = self.data["products"]["beam_balance"]
-        bodies = {b["path"]: b for b in product["bodies"]}
-        charges = [bodies[f"beam_balance/Sample{n}"] for n in (10, 19, 30, 46)]
-        self.assertEqual(len({b["description"] for b in charges}), 1)
-        for body in charges:
-            expected = yaml.safe_load((OBJECTS / body["path"] / "properties.yaml").read_text())
-            self.assertEqual(body["mass_g"]["default"], expected["bodies"]["default"]["mass_g"])
+        balance = self.data["products"]["beam_balance"]
+        self.assertCountEqual([b["path"] for b in balance["bodies"]],
+                              ["beam_balance/Frame", "beam_balance/Beam", "beam_balance/Poise"])
+        for key, grams in zip(weights, (5, 10, 20, 50), strict=True):
+            body, = self.data["products"][key]["bodies"]
+            self.assertEqual(body["path"], key)
+            self.assertAlmostEqual(body["mass_g"]["default"], grams, places=4)
+            seed = next(s for s in seeds_for("balance_scale") if layout(s)[:2] == (grams, grams))
+            stage = Usd.Stage.CreateInMemory()
+            task.setup(stage, seed=seed)
+            check_instance(stage, "Scale/Weight", key)
+            check_instance(stage, "Scale/RearWeight", key)
 
     def test_examples_show_the_selected_product_and_hold_other_choices_fixed(self):
         from pxr import Usd

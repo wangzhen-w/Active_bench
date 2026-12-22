@@ -22,7 +22,7 @@ from test.demos.driver import Pilot
 from test.demos.gallery import complete_gallery, lens_series
 from test.demos.highlights import CLIPS, FOUR
 from test.demos.kinematics import TABLE_HEIGHT, offline_chains
-from test.demos.record import observer_pose
+from test.demos.record import Filming, Recorder, observer_pose
 from test.demos.replay import command, measured
 from test.demos.runner import jobs, layouts, take_dir
 from test.demos.verify import phone_stills, replay_evidence, viewing_guide
@@ -123,9 +123,8 @@ class DemoTests(unittest.TestCase):
     def test_balance_scale_corrects_the_poise_using_the_released_beam(self):
         task = load_task("balance_scale", check_assets=False)
         self.assertIsInstance(task, BalanceScale)
-        # Only the visible stamp is known. With the needle at its stop,
-        # 50 g raises the lower bound from 54 mm to 83.5 mm.
-        task.weight_g = 50
+        # The two visible stamps put the 70 g graduation at 102.1 mm.
+        task.weights_g = {"Weight": 50, "RearWeight": 20}
         pilot = Mock(spec=Pilot)
         frame = np.eye(4)
         beam = np.eye(4)
@@ -134,7 +133,7 @@ class DemoTests(unittest.TestCase):
         poise[:3, 3] = beam[:3, 0] * 40
         pilot.pose.side_effect = {"Scale/Frame": frame, "Scale/Beam": beam, "Scale/Poise": poise}.__getitem__
         # Read a positive deflection after the trial, then a level beam after correction.
-        readings = iter(((1.25, 106.75), (0., 101.125)))
+        readings = iter(((1.25, 107.725), (0., 102.1)))
 
         def settle(seconds, tag):
             angle, position = next(readings)
@@ -143,8 +142,8 @@ class DemoTests(unittest.TestCase):
 
         pilot.hold.side_effect = settle
         task.play_once(pilot)
-        self.assertEqual([call.args[0] for call in pilot.look.call_args_list], ["brass weight", "poise and needle"])
-        np.testing.assert_allclose([call.args[4] for call in pilot.slide.call_args_list], [66.75, -5.625])
+        self.assertEqual([call.args[0] for call in pilot.look.call_args_list], ["brass weights", "poise and needle"])
+        np.testing.assert_allclose([call.args[4] for call in pilot.slide.call_args_list], [62.1, -5.625])
         for call in pilot.slide.call_args_list:
             # Follow a change of push direction with the fingertip, not the palm.
             self.assertLess(call.kwargs["lean"] * call.args[4], 0.)
@@ -186,9 +185,13 @@ class DemoTests(unittest.TestCase):
             with self.assertRaises(FileExistsError):
                 jobs(folder, cases, resume=False, standalone=True)
             verify.assert_not_called()
-            verify.return_value = {"task": "balance_scale"}
+            verify.return_value = {"task": "balance_scale", "fps": 50, "antialiasing": "DLAA"}
             self.assertEqual(jobs(folder, cases, resume=True, standalone=True), cases[1:])
             verify.assert_called_once_with(take, layout=cases[0])
+            with self.assertRaisesRegex(ValueError, "25 fps"):
+                jobs(folder, cases, resume=True, standalone=True, video_fps=25)
+            with patch.dict(verify.return_value, antialiasing="DLSS"), self.assertRaisesRegex(ValueError, "DLAA"):
+                jobs(folder, cases, resume=True, standalone=True)
             with self.assertRaisesRegex(ValueError, "contact report"):
                 jobs(folder, cases, resume=True, standalone=True, check_contacts=True)
             verify.return_value["arm_contacts"] = {"pair": {"allowed": True}}
@@ -216,6 +219,14 @@ class DemoTests(unittest.TestCase):
             path.write_text(json.dumps(record))
             self.assertEqual(check(root, layout=(name, seed)), record)
             self.assertEqual(probe.call_count, 2)
+            record.update(fps=50, frames=101)
+            path.write_text(json.dumps(record))
+            self.assertEqual(check(root, layout=(name, seed)), record)
+            self.assertEqual(probe.call_args.args[-2:], (101, 50))
+            path.write_text(json.dumps(dict(record, frames=51)))
+            with self.assertRaisesRegex(ValueError, "timeline"):
+                check(root, layout=(name, seed))
+            path.write_text(json.dumps(record))
             with self.assertRaisesRegex(ValueError, "layout"):
                 check(root)
             record["scene"]["lamps"] = "card_spot"
@@ -228,12 +239,13 @@ class DemoTests(unittest.TestCase):
 
         phone = dict(initial=0, framed=15, exposure=39)
         phases = [[0, "initial"], [15, "framed"], [31, "ready"], [43, "take photo"], [52, "end"]]
-        record = dict(phases=phases, phone_frames=phone)
+        record = dict(phases=phases, phone_frames=phone, time_step=.04, fps=25)
         with TemporaryDirectory() as tmp:
             root = Path(tmp)
             for tag in phone:
                 Image.new("RGB", (900, 1200), "white").save(root / f"phone_{tag}.png")
             check_phone(root, record)
+            check_phone(root, dict(record, fps=50, phone_frames=dict(initial=0, framed=30, exposure=77)))
             for bad in (dict(framed=14), dict(exposure=31), dict(exposure=44), dict(exposure=38.5)):
                 with self.assertRaisesRegex(ValueError, "shutter"):
                     check_phone(root, dict(record, phone_frames=phone | bad))
@@ -266,8 +278,10 @@ class DemoTests(unittest.TestCase):
     def test_phases_are_unambiguous_and_chronological(self):
         name = next(iter(CATALOG))
         (a, da, _), (b, db, _) = CATALOG[name]["moments"]
-        take = dict(task=name, phases=[[100 - da, a], [200 - db, b]], frames=301)
+        take = dict(task=name, phases=[[100 - da, a], [200 - db, b]], frames=301, fps=25, time_step=.04)
         self.assertEqual([frame for _, frame, _ in moments(take)], [0, 100, 200, 300])
+        doubled = dict(take, frames=601, fps=50)
+        self.assertEqual([frame for _, frame, _ in moments(doubled)], [0, 200, 400, 600])
         for phases in (
             [[100 - da, a]],
             [[100 - da, a], [110 - da, a], [200 - db, b]],
@@ -301,7 +315,7 @@ class DemoTests(unittest.TestCase):
 
     def test_replay_reports_check_provenance_and_separate_metric_equality(self):
         record = dict(
-            task="insert_usb", seed=1, scene=dict(seed=2), frames=6, result=dict(metrics={"depth_mm": 10.2})
+            task="insert_usb", seed=1, scene=dict(seed=2), frames=11, result=dict(steps=5, metrics={"depth_mm": 10.2})
         )
         evidence = dict(
             task="insert_usb",
@@ -400,6 +414,9 @@ class DemoTests(unittest.TestCase):
         self.assertEqual([(x["start_ms"], x["end_ms"]) for x in chapters], [(0, 1640), (1640, 5160)])
         self.assertIn("00:00:01,560 --> 00:00:01,640", captions)
         self.assertIn("00:00:01,640 --> 00:00:01,760", captions)
+        chapters, captions = timeline([dict(row, fps=50) for row in entries])
+        self.assertEqual([(x["start_ms"], x["end_ms"]) for x in chapters], [(0, 820), (820, 2580)])
+        self.assertIn("00:00:00,820 --> 00:00:00,880", captions)
         self.assertEqual(timecode(3600120), "01:00:00,120")
         entries[0]["success"] = False
         with self.assertRaises(ValueError):
@@ -583,3 +600,40 @@ class DemoTests(unittest.TestCase):
         poses[:, :3, :3] = Rotation.from_euler("x", -90, degrees=True).as_matrix()
         with self.assertRaisesRegex(ValueError, "camera motion"):
             motion(actions, state, poses, 25)
+
+    def test_midpoint_records_a_physical_step_without_repeating_an_action(self):
+        env = Filming.__new__(Filming)
+        env._env = SimpleNamespace(simulation_settings=SimpleNamespace(antialiasing="DLAA"))
+        env._sim, env._task, env._cameras = Mock(), Mock(), Mock()
+        env.dt, env._ticks, env._steps, env._arms = .04, 10, 0, {}
+        arm = Mock()
+        with TemporaryDirectory() as tmp, patch("test.demos.record.joint_state") as state:
+            writer = Recorder(Path(tmp), "record", env, 50)
+            self.assertEqual(env.midpoint, writer.capture)
+            env.midpoint = Mock()
+            for tick in range(1, 11):
+                env._control_tick([(arm, 1., 2., 0.)], tick)
+                self.assertEqual(env.midpoint.call_count, int(tick >= 5))
+                self.assertEqual(arm.command.call_args.args[0], 1 + tick / 10 * 2)
+            env.midpoint.assert_called_once_with(env, state.return_value, env._cameras.capture.return_value)
+            self.assertEqual(env._sim.step.call_count, 10)
+            self.assertEqual(env._task.evaluate.call_count, 10)
+            # The tenth tick renders automatically inside the real simulator.
+            self.assertEqual(env._sim.render.call_count, 3)
+            self.assertEqual(env._steps, 0)
+
+    def test_video_samples_and_actions_use_different_time_bases(self):
+        poses = np.repeat(np.eye(4)[None], 5, axis=0)
+        poses[:, :3, :3] = Rotation.from_euler("x", 90, degrees=True).as_matrix()
+        poses[:, 0, 3] = [0., .002, .003, .004, .006]
+        state = np.zeros((5, 20))
+        state[:, 0] = [0., .05, .10, .15, .20]
+        targets = state[2::2].copy()
+        stats = motion(targets, state, poses, 50, stride=2)
+        self.assertEqual(stats["arm_error_rad"], 0.)
+        self.assertAlmostEqual(stats["max_speed_m_s"], .10)
+        self.assertAlmostEqual(stats["travel_m"], .006)
+        with self.assertRaisesRegex(ValueError, "Incomplete"):
+            motion(targets, state[:-1], poses[:-1], 50, stride=2)
+        with self.assertRaisesRegex(ValueError, "tracking"):
+            motion(state[1::2], state, poses, 50, stride=2)

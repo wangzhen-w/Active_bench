@@ -155,15 +155,19 @@ class TaskEnv(gym.Env):
         self._last_head = head
         return {"instruction": self._task.instruction, "vision": vision, "state": joint_state(self._arms)}
 
+    def _control_tick(self, plans, tick):
+        """Interpolate joint targets and evaluate contacts at the control rate."""
+        for arm, start, delta, velocity in plans:
+            arm.command(start + (tick / self._ticks) * delta, velocity)
+        self._sim.step()
+        self._task.evaluate()
+
     def step(self, action):
         if not self._running:
             raise gym.error.ResetNeeded("Call reset() before stepping a new episode")
         plans = commands(action, self._arms, self.action_space, self.dt, self.fixed_camera)
         for tick in range(1, self._ticks + 1):
-            for arm, start, delta, velocity in plans:
-                arm.command(start + (tick / self._ticks) * delta, velocity)
-            self._sim.step()
-            self._task.evaluate()
+            self._control_tick(plans, tick)
         self._steps += 1
         obs = self._observe()
         # Do not act as an oracle while a policy sweeps a dial or tries bins in succession.

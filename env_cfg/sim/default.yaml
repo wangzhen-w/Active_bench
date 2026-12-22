@@ -7,4 +7,7 @@ rateLimitEnabled: false
 rateLimitFrequency: 25  # Wall-clock Hz.
 
 rendering_mode: quality
-render_settings: {}  # Matching keys override the preset and camera exposure.
+# Choose one RTX mode. Set both to false to disable anti-aliasing.
+DLSS: false  # Upscale from a lower render resolution.
+DLAA: true   # Anti-alias at native camera resolution.
+render_settings: {}  # Override other preset and camera exposure settings.

@@ -49,7 +49,7 @@
 
 | 任务与配置 | 主要困难 / 时限 | 每轮可变条件 | 观察和操作判据 |
 | --- | --- | --- | --- |
-| [配平天平](../tasks/definitions/balance_scale.py) [`balance_scale`](../tasks/config/balance_scale.yaml) | 遮挡 / 50 s | 5、10、20、50 g 黄铜砝码各搭配四种密封样品和四个游码起点。天平位置也有变化。 | 看左盘的砝码标记，转向右侧刻度窗，移动游码并根据松手后的指针偏角微调。砝码须留在盘上承重，红针须稳定在绿区。 |
+| [配平天平](../tasks/definitions/balance_scale.py) [`balance_scale`](../tasks/config/balance_scale.yaml) | 遮挡 / 50 s | 前后两枚黄铜砝码各从 5、10、20、50 g 中独立选择。游码有四个起点，天平位置也有变化。 | 读两枚砝码的刻字，转向右侧刻度窗，按总重移动游码并根据松手后的指针偏角微调。两枚砝码须各自在原位承重，红针须稳定在绿区。 |
 | [垫稳显示器架](../tasks/definitions/steady_monitor_riser.py) [`steady_monitor_riser`](../tasks/config/steady_monitor_riser.yaml) | 视角 / 72 s | 四脚中一只较短，短 5 或 8 mm。改变载荷位置、架子位置、楔垫位置和角度。 | 结合脚下空隙和滚珠水平仪判断该垫哪边。楔垫要承重，架面稳定且水平，红球回到绿环内。仅消除晃动仍可能失败。 |
 | [调整量具体积](../tasks/definitions/set_dosing_volume.py) [`set_dosing_volume`](../tasks/config/set_dosing_volume.yaml) | 视角 / 40 s | 量具位置、零点、柱塞起点和 40、50、60 mL 三种指令目标。 | 正视刻度及指示边，推拉柱塞。按真实孔径与行程换算容量，松手后读数须稳定。 |
 | [设置机械定时器](../tasks/definitions/set_timer_dial.py) [`set_timer_dial`](../tasks/config/set_timer_dial.yaml) | 视角 / 40 s | 底座位置、30、60、120 分钟量程、初始角和量程内目标分钟数。 | 对照指令读表盘，再转红针。按该盘的实际量程换算指向，松手后不能靠推走底座达标。 |

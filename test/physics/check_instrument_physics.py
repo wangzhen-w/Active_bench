@@ -108,7 +108,7 @@ def gauges(tasks, wrong):
     poise = UsdPhysics.MassAPI(scale.device.GetChild("Poise"))
     # Use the actual static torques to set the independent fixture target.
     balance = -arm.GetMassAttr().Get()*1000*arm.GetCenterOfMassAttr().Get()[0]
-    for name in ("Sample", "Weight"):
+    for name in ("Weight", "RearWeight"):
         load = scale.device.GetChild(name)
         x = load.GetAttribute("xformOp:translate").Get()[0]
         balance -= UsdPhysics.MassAPI(load).GetMassAttr().Get()*1000*x
@@ -166,6 +166,7 @@ def trial(ctx, index, wrong):
                 # The near-balance starts leave the needle between its stops.
                 assert task.config.success.level_deg < abs(initial.metrics["beam_deg"]) <= 3.53, initial
                 assert abs(initial.metrics["weight_gap_mm"]) < .05, initial
+                assert abs(initial.metrics["rear_weight_gap_mm"]) < .05, initial
             if name == "set_timer_dial":
                 start = task.device.GetChild("Knob").GetAttribute("xformOp:rotateXYZ").Get()[1]
                 np.testing.assert_allclose(initial.metrics["angle_deg"], start, atol=.02)
@@ -181,6 +182,7 @@ def trial(ctx, index, wrong):
             print("END", index, name, result, flush=True)
             if name == "balance_scale":
                 assert result.metrics["weight_supported"], result
+                assert result.metrics["rear_weight_supported"], result
             if wrong and name == "set_timer_dial":
                 assert not result.success and result.metrics["operated"] and result.metrics["released"], result
                 assert abs(result.metrics["error_deg"]) > 30., result
@@ -193,8 +195,8 @@ def trial(ctx, index, wrong):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--renderer-gpu", type=int, default=0)
-    # Case 19 checks the slow return swing with a 50 g weight and 30 g sample.
-    parser.add_argument("--cases", nargs="+", type=int, default=[*range(6), 19])
+    # Cases 39 and 42 exercise the longest strokes with two 5 g and two 50 g weights.
+    parser.add_argument("--cases", nargs="+", type=int, default=[*range(6), 39, 42])
     args = parser.parse_args()
     with application(args.renderer_gpu):
         import omni.usd
