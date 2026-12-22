@@ -34,7 +34,8 @@
 - 在小型离散任务中尽量覆盖完整组合。固定可见因素，核对同一可见摆位下是否覆盖不同答案。换标签时不要让位置、颜色、握柄接缝、无关质量差异或可见零件顺序同步透露答案。
 - [按图卡搭木屋](../tasks/definitions/build_card_house.py)的两层墙块顺序与烟囱方向组成八种图样。散件起始次序也有八种，共组成 64 个布局。每块另有小幅位置变化。参阅[设计分析](active_perception.md)。
 - 用 `sample_xy` 和 `sample_uniform` 在可达范围内给各物体单独取样。保持固连件的相对变换，留出手腕和关节的行程。桌沿、立柱、机壳和其他物体也要参加碰撞检查。
-- 区分布局种子和实验种子。开发时从每项 64 个登记布局中按实验种子 0、1、2 各取 50 个，允许跨组复用。用 `scripts.evaluate plan` 对照每轮编号，并比较物体、变体和关节的实际初态。等整个基准定稿后，再按[评测约定](evaluation.md)为每个种子独立生成 X5 布局，保存到 `assets/eval_layout/x5/`。
+- 每项任务根据布局种子装配初态。`scripts.evaluate plan` 用一个实验种子确定 50 轮。核对不同指令和种子对应的实际初态，等基准定稿后再生成[正式评测布局](evaluation.md)。
+- 当机构只有有限档位时，参照[双屏对齐](../tasks/definitions/align_dual_monitors.py)声明 `layout_count`，让 `layout_key(seed)` 返回由真实档位构成的 [LayoutKey](../tasks/core/base_task.py)。摆放空间狭窄时，可像[定量器](../tasks/definitions/set_dosing_volume.py)一样分别提供起始档位、刻度与目标、底座偏移量。多个独立移动的零件分别给出毫米偏移量，参照[挂画](../tasks/definitions/hang_picture.py)。`layout_key` 与 `setup` 要调用相同的取样函数。
 - 将成功翻译成可观测的物理事实。明确首次按错、碰球或移走非目标件是否应立即失败，哪些状态允许修正。设定误差时对照尺寸与净空，给接触稳定留出时间。
 - 每回合步数按 25 Hz 的环境步计。对需要抓取、观察再投放的长任务预留操作时间。对滚动等动态过程，考虑仿真时间和模型每次返回的动作数。
 
@@ -42,13 +43,14 @@
 
 检查 `assets/object/` 中可复用的模型。自行建模或从可用资产库复制时，保留设计源、来源、授权和修改说明。遵循[资产规范](../assets/AGENTS.md)。当前任务使用参数化几何，不依赖外部资产库的绝对路径。
 
-单个刚体使用下列目录。多个刚体组成的装置由上层 `object.usda` 装配，子件各自使用同样的刚体结构。材质按需带法线、粗糙度和颜色贴图。
+单一型号可以直接使用 `assets/object/<asset_id>/`。同类物体的不同实例放在 `assets/object/<family>/<instance>/`，如 `calibration_weight/5g`、`calibration_weight/20g` 和 `desktop_monitor/ivory`。每款完整物体有自己的入口。多个刚体组成的装置由上层 `object.usda` 装配，子件有独立的几何与物理记录。
 
 ```text
 assets/object/<asset_id>/
 ├── object.usda
 ├── geometry.usdc
 ├── properties.yaml
+├── description.json
 └── material/
     ├── material.usda
     ├── basecolor_<Material>.png
@@ -57,6 +59,10 @@ assets/object/<asset_id>/
 ```
 
 在[物体描述目录](../code_assets_gen/objects/descriptions.yaml)为每个物体和机构子件填写简短描述，键使用相对于 `assets/object/` 的目录名。生成器把描述写入 `properties.yaml` 和 USD 根节点。物体的几何、质量和接触参数要通过生成器修改。设计假设和参考资料保留在 USD 文件头。字段用途、颜色空间及接触材料设置见[材质说明](materials.md)。
+
+完整物体的外观词汇写入[实例说明](../env_cfg/object/captions.yaml)。每款写两组确实匹配的名称和颜色，第一项材料用能跟在英文 `with` 后面的可见特征，如 `a brushed aluminium stand`。生成器为每款导出 `description.json`，其中的 `caption` 列出名称、颜色、材质、尺寸、形状和用途，`description` 包含两条可直接放入指令的名词短语。子件使用上面的单句说明。隐藏载荷、正确端口和挡住喷臂的槽位只能从观察和操作中确认。
+
+固定实例直接写 `asset: house_wall/jade`。需要在同一任务中抽取型号时，按[显示器配置](../tasks/config/connect_monitor_power.yaml)写 `asset: desktop_monitor` 和 `instances: [graphite, ivory, teal]`。[装配器](../tasks/core/base_task.py)按物体名与布局种子选定型号。若模板需要指代该实例，可在 `instruction_for` 中用同名、同种子的 `resolve` 取得型号，再调用 [describe](../env/object_language.py)。型号、措辞、位置和隐藏答案分别采样。开发样例时还要检查交叉覆盖，避免外观或文字成为答案的捷径。
 
 1. 把参数化源放到 [code_assets_gen/objects](../code_assets_gen/objects)。[Model](../code_assets_gen/objects/model.py) 用毫米建模，以米、千克、Z 向上导出。`material` 定义材质与密度，`finish` 规定微表面纹理尺寸，`part` 添加闭合实体，`frame` 建立装配基准。使用 `collider` 或 `convex_collider` 单独定义接触面。关键通孔、狭缝、挡板与承重面必须保留。
 2. 对照设计尺寸检查壁厚、圆角、功能细节与默认灯光下的外观。质量、质心和惯量由实体体积、密度和实际装配变换计算。改变装配位置的变体应重算惯量。等密度换色印刷可参考 [print_variants](../code_assets_gen/objects/craft.py)。多色覆膜可参考[拼搭图卡](../code_assets_gen/objects/card_house.py)，在同一层内分割色块并统一表面光泽，避免图案浮雕或接缝透露答案。检查实体重叠、悬空、预期接触和是否重复计重。
@@ -87,8 +93,7 @@ tasks/
 | --- | --- |
 | `instruction` | 给策略的自然语言指令。目标数值或编号可由任务的 `instruction_for(seed)` 填入 |
 | `max_steps` | 本回合允许的环境步数 |
-| `evaluation_seeds` | 互不重复的非负整数，覆盖选定组合 |
-| `table` | 普通任务默认用矩形桌。落地设备或沙发前方用 `robot_island`。只有物件确实需要沿半环分布时才选 `annular_table`，尺寸见[工作台说明](scenes.md)，可选桌型见[场景配置测试](../test/test_environment_config.py)。 |
+| `table` | 普通任务默认用矩形桌。落地设备或沙发前方用 `robot_island`。只有物件确实需要沿半环分布时才选 `annular_table`，尺寸见[工作台说明](scenes.md)，可选桌型见[场景配置测试](../test/unit/test_environment_config.py)。 |
 | `objects` | 物体名到初始配置的映射。`asset` 指向资产目录，`position` 为世界坐标，单位米，`yaw` 为绕 Z 轴的角度，单位度 |
 | `cue.kind` | `hidden` 表示关键信息隐藏或须交互才能取得。`viewpoint` 表示分辨、读数或几何对准依赖视角。`glare` 表示与反射方向相关的遮蔽或显现 |
 | `cue.lamps` | 可选。光学机制依赖灯型时列出可用灯具。例如调音台用 `[bench_key, inspection_bars]`，拼搭板用 `[card_spot]` |
@@ -112,7 +117,11 @@ tasks/
 
 在活动目标的当前局部坐标中判定几何关系。[Contacts](../tasks/core/contact_sensors.py) 区分手指触碰、同一夹爪两指同时接触和机器人连杆释放。检查支撑的方向和承重面。物体休眠后可能停止报告接触力，只有先前测到支撑且仍处于正确放置关系时才能沿用证据。更换邻接物体、拿起或离座时清除旧状态。可用 [StableRelease](../tasks/core/base_task.py) 计连续静止时间。
 
-拼搭任务要验证支撑关系。每块墙先由夹爪夹起，落下后各自受底板支撑。同一物理步内，两墙都要对屋顶施加向上的支撑力。不同时间的单侧接触不能相加。若重新碰到积木、积木离座或屋顶恢复为单侧承重，应重新确认相关支撑。三件都松手并稳定后再计成功。见[双侧承重和错误摆放测试](../test/test_card_house.py)。
+拼搭任务要验证支撑关系。每块墙先由夹爪夹起，落下后各自受底板支撑。同一物理步内，两墙都要对屋顶施加向上的支撑力。不同时间的单侧接触不能相加。若重新碰到积木、积木离座或屋顶恢复为单侧承重，应重新确认相关支撑。三件都松手并稳定后再计成功。见[双侧承重和错误摆放测试](../test/unit/test_card_house.py)。
+
+### 选择开发样例
+
+把用于覆盖分支和反例的布局种子按任务名加入 [test/layouts/seeds.yaml](../test/layouts/seeds.yaml)，任务配置无需增加测试字段。当前每项有 64 个样例。先确定需要覆盖的条件，例如砝码质量、密封载荷和游码初位，再选出能覆盖这些组合的布局。只有测试工具读取这份表。已有演示所用的种子也应在表内，变动时同步核对镜头与指令。详见[开发检查](../test/guide.md)。
 
 ### 编写专家动作
 
@@ -122,22 +131,23 @@ tasks/
 
 ## 5. 交付前检查
 
-以下命令以 `build_card_house` 为例。将它替换为新任务名。
+以下命令以 `build_card_house` 为例。将它替换为新任务名。各类测试的用途和运行方式见[开发检查指南](../test/guide.md)。
 
 ```bash
 .venv/bin/python -m scripts.evaluate list
 .venv/bin/python -m scripts.evaluate describe build_card_house
 bash scripts/usd_python.sh -m unittest discover -s test -v
-bash scripts/usd_python.sh -m test.check_scene_catalog
-GPU=6 bash test/headless.sh -m test.check_collision_hulls all
-.venv/bin/python -m scripts.evaluate check build_card_house
+bash scripts/usd_python.sh -m test.checks.check_scene_catalog
+bash scripts/usd_python.sh -m test.checks.check_scene_catalog --experiment-seeds 0 1 2
+GPU=6 bash test/headless.sh -m test.physics.check_collision_hulls all
+.venv/bin/python -m test.checks.check_initial build_card_house --rounds 2
 ```
 
-离线测试覆盖布局均衡、模型引用、正确结果和关键反例。重点检查错件、悬空、反向、未释放、操作被中断和休眠。`check_scene_catalog` 在固定场景和参考随机场景中检查布局、灯具限制及任务配置的一致性。`scripts.evaluate check` 启动仿真，按布局检查重置、相机和一步控制。
+离线测试覆盖布局均衡、模型引用、正确结果和关键反例。重点检查错件、悬空、反向、未释放、操作被中断和休眠。`check_scene_catalog` 在固定场景和参考随机场景中检查布局、灯具限制及任务配置的一致性。`test.checks.check_initial` 启动仿真，按布局检查重置、相机和一步控制。
 
-[凸包检查](../test/check_collision_hulls.py)逐项装配登记布局，从 PhysX 取回处理过的碰撞凸包。同一任务内重复出现的相同网格只测一次。检查两组凸包各面的法线方向，用处理前的投影厚度归一化外缘位移。如果位移达到厚度的一半，或体积变化达到原体积的一半，检查会报告任务、布局和出错零件。这里的阈值用来发现几何严重失真。插口、卡扣等精密配合仍要在实际插拔时检查可见间隙和接触力。命令中的 GPU 编号可按实际分配更换。
+[凸包检查](../test/physics/check_collision_hulls.py)逐项装配开发样例，从 PhysX 取回处理过的碰撞凸包。同一任务内重复出现的相同网格只测一次。检查两组凸包各面的法线方向，用处理前的投影厚度归一化外缘位移。如果位移达到厚度的一半，或体积变化达到原体积的一半，检查会报告任务、布局和出错零件。这里的阈值用来发现几何严重失真。插口、卡扣等精密配合仍要在实际插拔时检查可见间隙和接触力。命令中的 GPU 编号可按实际分配更换。
 
-体积变化很小时，受力边缘也可能缺角。检查还会核对喷淋臂尖端的承力边，以及长柄刮刀握持段、骨牌和背包肩垫沿各个碰撞面法向的偏移。新增类似物件时，用实际夹持面或承力面的尺寸设定容差，再看夹持和放手时的可见网格与载荷。[局部缩放与接触预测](materials.md#仿真检查)会影响这些量的读法。
+体积变化很小时，受力边缘也可能缺角。检查还会核对喷淋臂尖端的承力边，以及刮刀握持段和骨牌沿各个碰撞面法向的偏移。新增类似物件时，用实际夹持面或承力面的尺寸设定容差，再看夹持和放手时的可见网格与载荷。[局部缩放与接触预测](materials.md#仿真检查)会影响这些量的读法。
 
 复核夹持时要同时看物件和指腹。夹爪靠近掌部的外形和碰撞体可能有细小偏差。对照每个受力步始末的可见表面，区分首次接触前的间隙、抬起后的持续悬空和受力时的穿入。调过腕姿后，复查最偏的摆法、反向推拉和松手后的稳定性。
 

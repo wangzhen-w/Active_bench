@@ -1,0 +1,296 @@
+license: CC0-1.0
+license_url: https://polyhaven.com/license
+scans:
+  wood_table_large:
+    source: https://polyhaven.com/a/wood_table_large
+    authors:
+    - Dimitrios Savva
+    dimensions_mm:
+    - 1550
+    - 1550
+    files:
+      Diffuse:
+        url: https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/wood_table_large/wood_table_large_diff_2k.jpg
+        sha256: 0715b5761a4fd46074ce0ff533af49ae06fd3750d23865bc0bf537b67b92d5de
+      Rough:
+        url: https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/wood_table_large/wood_table_large_rough_2k.jpg
+        sha256: ce2e885d21b2a32ce4007e9a64d36f5a2f661d93c2606956b52c31b11bc9da86
+      nor_gl:
+        url: https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/wood_table_large/wood_table_large_nor_gl_2k.jpg
+        sha256: 45d2f48f6001664056d235ea3d91ae7b64d1e87f404e6f17bf7e8bd619147ca6
+  oak_veneer_01:
+    source: https://polyhaven.com/a/oak_veneer_01
+    authors:
+    - Jenelle van Heerden
+    dimensions_mm:
+    - 1830
+    - 1830
+    files:
+      Diffuse:
+        url: https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/oak_veneer_01/oak_veneer_01_diff_2k.jpg
+        sha256: 0718c2e1a209afe6138ccb41d70e1a18cd825d1e73db33ad7cf80806fa9ce5a4
+      Rough:
+        url: https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/oak_veneer_01/oak_veneer_01_rough_2k.jpg
+        sha256: 5c81718ee172299c44e0754fadbe652758b6feed05a8fd88be6efff5aa70ca1e
+      nor_gl:
+        url: https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/oak_veneer_01/oak_veneer_01_nor_gl_2k.jpg
+        sha256: e74a9d3ddcd86473a21815a28464f4dac4ceb8f86e7f170226dede8ed70d8eb9
+  wood_table_worn:
+    source: https://polyhaven.com/a/wood_table_worn
+    authors:
+    - Dimitrios Savva
+    - Rico Cilliers
+    dimensions_mm:
+    - 550
+    - 550
+    files:
+      Diffuse:
+        url: https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/wood_table_worn/wood_table_worn_diff_2k.jpg
+        sha256: 165cdba449d56ea8e9675116622b95d7af372b7d7c47b8a98a03fcc630f1d51c
+      Rough:
+        url: https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/wood_table_worn/wood_table_worn_rough_2k.jpg
+        sha256: 4263780c4b7737b8714eefcbda1b43c28f8e1e0ee2b797c125521cbe6e3889dd
+      nor_gl:
+        url: https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/wood_table_worn/wood_table_worn_nor_gl_2k.jpg
+        sha256: a90aaa321194fb41d6e44776c6ee88134e4be416051357a3c9e323cc447c4cf0
+  concrete_floor:
+    source: https://polyhaven.com/a/concrete_floor
+    authors:
+    - eye-candy.xyz
+    dimensions_mm:
+    - 2080
+    - 2080
+    files:
+      Diffuse:
+        url: https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/concrete_floor/concrete_floor_diff_2k.jpg
+        sha256: 72249ce8ba5cedd518ebb60840e882a3506a4b2a24958055d1b36752dbcfda36
+      Rough:
+        url: https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/concrete_floor/concrete_floor_rough_2k.jpg
+        sha256: 03db782c91585efd510282792338b54a89742c416ede34c8a2a65ada6fbab778
+      nor_gl:
+        url: https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/concrete_floor/concrete_floor_nor_gl_2k.jpg
+        sha256: b540b5d2ecb3d9eae96dbfda158b488abae243fe5d77b3ea37cc5453015419bf
+  painted_plaster_wall:
+    source: https://polyhaven.com/a/painted_plaster_wall
+    authors:
+    - Amal Kumar
+    dimensions_mm:
+    - 2000
+    - 2000
+    files:
+      Diffuse:
+        url: https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/painted_plaster_wall/painted_plaster_wall_diff_2k.jpg
+        sha256: 6fd812ed8dd5be1873c29aeef38ce9bf1fb30a22c6d4b3a12db725e98c26a1be
+      Rough:
+        url: https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/painted_plaster_wall/painted_plaster_wall_rough_2k.jpg
+        sha256: 35aad595469533cc3b7cc209cc6c7e065d660211f02c867f4492d3b371b1fee1
+      nor_gl:
+        url: https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/painted_plaster_wall/painted_plaster_wall_nor_gl_2k.jpg
+        sha256: 2d601a46ed5ce2af866741c53cafa3cba472620c272e633b6484d4de16a80eb1
+  concrete_floor_painted:
+    source: https://polyhaven.com/a/concrete_floor_painted
+    authors:
+    - Rob Tuytel
+    dimensions_mm:
+    - 2000
+    - 2000
+    files:
+      Diffuse:
+        url: https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/concrete_floor_painted/concrete_floor_painted_diff_2k.jpg
+        sha256: 0a2a6983d52d20ef21030c4e03b485ce0ce6d6157b94e905fd2c1ec631c8934c
+      Rough:
+        url: https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/concrete_floor_painted/concrete_floor_painted_rough_2k.jpg
+        sha256: 0076e9c665473db41a409a9d0f1d6aba12aa89fbacdf027a4aded2d92bc6b895
+      nor_gl:
+        url: https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/concrete_floor_painted/concrete_floor_painted_nor_gl_2k.jpg
+        sha256: 1f57758d80eb90e09738eb94d18518b30c7f9f7453a9c7c45f42e7d751c3731b
+  white_oak_veneer:
+    source: https://polyhaven.com/a/white_oak_veneer
+    authors:
+    - Jenelle van Heerden
+    dimensions_mm:
+    - 500
+    - 500
+    files:
+      Diffuse:
+        url: https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/white_oak_veneer/white_oak_veneer_diff_2k.jpg
+        sha256: 00e09e2f901fb76c6d206e7a0197f257f8a9d5f662d3cd863c2258c9b287131e
+      Rough:
+        url: https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/white_oak_veneer/white_oak_veneer_rough_2k.jpg
+        sha256: 1e325ebc77729c09afb9a2c6ed3bf51b2f0b3f8c1731642dca39b197c79097f0
+      nor_gl:
+        url: https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/white_oak_veneer/white_oak_veneer_nor_gl_2k.jpg
+        sha256: 262b2c0b9020e34abbba2f3d02a5d7184d5ef008f12499c5350187125929b053
+  ash_veneer:
+    source: https://polyhaven.com/a/ash_veneer
+    authors:
+    - Jenelle van Heerden
+    dimensions_mm:
+    - 1000
+    - 1000
+    files:
+      Diffuse:
+        url: https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/ash_veneer/ash_veneer_diff_2k.jpg
+        sha256: 00abb70f86bdfe49aa6e09f350af9e8e1605ccf13171f9be46ceb6018846c06b
+      Rough:
+        url: https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/ash_veneer/ash_veneer_rough_2k.jpg
+        sha256: 3e6b077f6af6ba7725668b438bfc523f1342d0fb4bd497f1c9668663ad189ef0
+      nor_gl:
+        url: https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/ash_veneer/ash_veneer_nor_gl_2k.jpg
+        sha256: 64bbd775ba2978aa12108ecd58419c333eb0c194b52cbc8e1d2bea02252020af
+  rectangular_parquet:
+    source: https://polyhaven.com/a/rectangular_parquet
+    authors:
+    - Jenelle van Heerden
+    - Sergej Majboroda
+    dimensions_mm:
+    - 2250
+    - 2250
+    files:
+      Diffuse:
+        url: https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/rectangular_parquet/rectangular_parquet_diff_2k.jpg
+        sha256: fdc14d07dc9af34715fbd314c4bf343861960b174a0a4768839fd7b589c67b05
+      Rough:
+        url: https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/rectangular_parquet/rectangular_parquet_rough_2k.jpg
+        sha256: 41c3e27ea9cda7e6c7e07c4299c3b9556cb2a44225637c81deb284d49e2ebd9c
+      nor_gl:
+        url: https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/rectangular_parquet/rectangular_parquet_nor_gl_2k.jpg
+        sha256: 89490c45ebce778281301f7081b1e59a7ef464ea489189831d23158052ce5bbb
+  oak_wood_planks:
+    source: https://polyhaven.com/a/oak_wood_planks
+    authors:
+    - Dimitrios Savva
+    dimensions_mm:
+    - 1200
+    - 1200
+    files:
+      Diffuse:
+        url: https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/oak_wood_planks/oak_wood_planks_diff_2k.jpg
+        sha256: ec3d2deb1fe21150ede5f987b48c691b3c7dbffe4183850a9b8717e904917a46
+      Rough:
+        url: https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/oak_wood_planks/oak_wood_planks_rough_2k.jpg
+        sha256: 18b2a97f44b18e1a794652dbb2ec4bbdfc35869e2f028e4bbb85441258da1018
+      nor_gl:
+        url: https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/oak_wood_planks/oak_wood_planks_nor_gl_2k.jpg
+        sha256: 340a51d81e5ec2ead28a1c864637375becb00a1e11861e47a72dde4c03950968
+  terrazzo_tiles:
+    source: https://polyhaven.com/a/terrazzo_tiles
+    authors:
+    - Amal Kumar
+    dimensions_mm:
+    - 2000
+    - 2000
+    files:
+      Diffuse:
+        url: https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/terrazzo_tiles/terrazzo_tiles_diff_2k.jpg
+        sha256: 26cc390c19e468de03fc9699198398590a7adc1ddd4972e6d6fb65d76403bb66
+      Rough:
+        url: https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/terrazzo_tiles/terrazzo_tiles_rough_2k.jpg
+        sha256: 23ee634b3550f8e0130406925671a35cc3ebae6be83ee1e543640a19283f64b5
+      nor_gl:
+        url: https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/terrazzo_tiles/terrazzo_tiles_nor_gl_2k.jpg
+        sha256: 48f79a943f626c90cfeac4528b765d9f7df862883890a9d05ddf00a2209e0fa4
+  white_plaster_02:
+    source: https://polyhaven.com/a/white_plaster_02
+    authors:
+    - Rob Tuytel
+    dimensions_mm:
+    - 1000
+    - 1000
+    files:
+      Diffuse:
+        url: https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/white_plaster_02/white_plaster_02_diff_1k.jpg
+        sha256: a1ebbe091bd1ae93d2abd5de8d69f9003a8d0ee6532bcf9a87c2492c97051f23
+      Rough:
+        url: https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/white_plaster_02/white_plaster_02_rough_1k.jpg
+        sha256: 4ff1fe957cd161b07f721fe6c28a9459c8c2e8ec65627a26c16e483a07c80d85
+      nor_gl:
+        url: https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/white_plaster_02/white_plaster_02_nor_gl_1k.jpg
+        sha256: eb572ca3630d5bfde72e2601b1f02412da23ca005cd19384dced8690be4cb783
+  metal_plate_02:
+    source: https://polyhaven.com/a/metal_plate_02
+    authors:
+    - Rob Tuytel
+    dimensions_mm:
+    - 2000
+    - 2000
+    files:
+      Diffuse:
+        url: https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/metal_plate_02/metal_plate_02_diff_1k.jpg
+        sha256: 6e80877d0e9d5973d96298c6091df7ace906b0a6760afc4f3592e4855f3f1d4c
+      Rough:
+        url: https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/metal_plate_02/metal_plate_02_rough_1k.jpg
+        sha256: 73a6bd6393f6de7be42058584c2d382f2a3e9148ceabc2d02e748e2c860e74d1
+      nor_gl:
+        url: https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/metal_plate_02/metal_plate_02_nor_gl_1k.jpg
+        sha256: 58736fbb8aa4fc6690cf8152b174db65caf22a766375b625fb0087e1bc955bc7
+  rough_linen:
+    source: https://polyhaven.com/a/rough_linen
+    authors:
+    - colormass
+    - Rico Cilliers
+    dimensions_mm:
+    - 271
+    - 271
+    files:
+      Diffuse:
+        url: https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/rough_linen/rough_linen_diff_1k.jpg
+        sha256: 04897d7611d7390ddf5b2c6f7273f448dfc48341fdbd1f4f207fa30b331d7f57
+      Rough:
+        url: https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/rough_linen/rough_linen_rough_1k.jpg
+        sha256: 734ad6718841a6e296aacaa6e9ee2e1686eed5f62bb8d71c915c5605e162bcb4
+      nor_gl:
+        url: https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/rough_linen/rough_linen_nor_gl_1k.jpg
+        sha256: e2402166d1a489f7414814e69e1836ab672aa24e30bec2d41fea356f81687e53
+  terry_cloth:
+    source: https://polyhaven.com/a/terry_cloth
+    authors:
+    - colormass
+    - Rico Cilliers
+    dimensions_mm:
+    - 367
+    - 363
+    files:
+      Diffuse:
+        url: https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/terry_cloth/terry_cloth_diff_1k.jpg
+        sha256: 8605d028a0109de5f2db5992795581f441b56266f27f7969dca32d30866eb9db
+      Rough:
+        url: https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/terry_cloth/terry_cloth_rough_1k.jpg
+        sha256: 5974e1cb44ae7782255f330b46740945ba1cf373ab588728b142169791681abe
+      nor_gl:
+        url: https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/terry_cloth/terry_cloth_nor_gl_1k.jpg
+        sha256: 06ba21255a91259a95115b63cd894fd073327bde05948e51786f37cf46795955
+  natural_walnut_veneer:
+    source: https://polyhaven.com/a/natural_walnut_veneer
+    authors:
+    - Jenelle van Heerden
+    dimensions_mm:
+    - 1000
+    - 1000
+    files:
+      Diffuse:
+        url: https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/natural_walnut_veneer/natural_walnut_veneer_diff_1k.jpg
+        sha256: 41fe45f6457bddd4d97627bc610d2980d91683bc521c9692a6c4f2a6a3b05efd
+      Rough:
+        url: https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/natural_walnut_veneer/natural_walnut_veneer_rough_1k.jpg
+        sha256: a5c7353aa7886a383b04506145548f9d2ffb9753c3d0b6cf52d972c18e5578d9
+      nor_gl:
+        url: https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/natural_walnut_veneer/natural_walnut_veneer_nor_gl_1k.jpg
+        sha256: da621d3c7e96740313b459a034a30f46271d91a9dcad0c0c657a1485e32d336b
+  black_walnut_veneer_01:
+    source: https://polyhaven.com/a/black_walnut_veneer_01
+    authors:
+    - Jenelle van Heerden
+    dimensions_mm:
+    - 1000
+    - 1000
+    files:
+      Diffuse:
+        url: https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/black_walnut_veneer_01/black_walnut_veneer_01_diff_1k.jpg
+        sha256: 2598699fd562bb83e2fad1b2d4e02b5d93b29a90f9bec8157b9d6008af2c5cfb
+      Rough:
+        url: https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/black_walnut_veneer_01/black_walnut_veneer_01_rough_1k.jpg
+        sha256: a9bd52c6e71910b2e96b290a43797c3839144e391c77406d163e8fedae539cac
+      nor_gl:
+        url: https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/black_walnut_veneer_01/black_walnut_veneer_01_nor_gl_1k.jpg
+        sha256: 0f5645dc6d17b98cc7b7ed7a2348bed47faf950b79be0f6431d8bec1cfb31a93

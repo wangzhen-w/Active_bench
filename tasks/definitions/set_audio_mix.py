@@ -3,7 +3,7 @@
 from pydantic import Field
 
 from env.seed import sample_choice, sample_uniform
-from tasks.core.base_task import local_frame, select_variant
+from tasks.core.base_task import LayoutKey, local_frame, select_variant
 from tasks.core.instrument_task import InstrumentConfig, InstrumentTask, Limits
 
 CHANNELS = ("Mic", "Music")
@@ -33,6 +33,10 @@ def placement(seed):
 class SetAudioMix(InstrumentTask):
     Config = MixerConfig
     links = ("Frame", *CHANNELS)
+
+    @staticmethod
+    def layout_key(seed):
+        return LayoutKey(setting=(5, 5), variant=layout(seed), offsets_mm=(placement(seed),))
 
     def setup(self, stage, *, seed):
         super().setup(stage, seed=seed)

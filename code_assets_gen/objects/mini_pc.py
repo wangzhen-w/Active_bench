@@ -1,12 +1,13 @@
 """Build the compact desktop. Rear is +X, the bottom of the rubber feet is Z=0."""
 
 from itertools import permutations
-from math import cos, radians, sin, tan
+from math import cos, radians, sin
 
-from manifold3d import CrossSection, Manifold
+from manifold3d import Manifold
 
-from .craft import ESTIMATES, smooth_turns, text_solid
+from .craft import smooth_turns, text_solid
 from .model import Model, REFERENCES, box, connector_materials, face, plate, rounded, shaft, union, usb_mark
+from .trim import data_plate, place, ring, sticker, surround
 
 
 def _socket(m, number):
@@ -19,10 +20,10 @@ def _socket(m, number):
 
     plate_blank = face(-1.70, 0, 0, 2.70, 22, 16, 1.32, .22)
     pedestal = face(-3.35, 0, 0, .6, 23.6, 17.5, 1.55)
-    # Cable ID stickers face the person leaning over the case from the desk.
+    # Labels are upright when looking at the vertical rear panel.
     # Move the entire labelled module, including its physical mating frame.
     add("Label", face(-.98, 0, -12.55, .04, 11.5, 7.8, 1.5), "Polymer")
-    label = text_solid(str(number), 6.7, .035).rotate((0, 0, 180)).rotate((90, 0, 90))
+    label = text_solid(str(number), 6.7, .035).rotate((90, 0, 90))
     add("Number", label.translate((-.96, 0, -12.55)), "Ink")
     add("Bezel", (plate_blank + pedestal) - face(-1.5, 0, 0, 5, 13.79, 6.55, .68), "Polymer")
     add("Symbol", usb_mark().scale((.62, .62, 1)).rotate((0, 90, 0)).translate((-.335, 0, -5.53)), "Ink")
@@ -63,6 +64,8 @@ def _socket(m, number):
     contacts = union(leaves)
     add("Shield", shield - contacts, "Nickel")
     add("Retainers", contacts, "Spring")
+    frame = surround(21.4, 15.4, 1.18, .32, .07)
+    m.detail("SocketTrim", place(frame, (-.35, 0, 0), "x"), "BlackOxide", f"Port{number}")
 
 
 def _fasteners(m):
@@ -175,6 +178,11 @@ def _rear(m):
     dc_mark = box(69.014, -29, 70.33, .028, 6.6, .47)
     dc_mark += union(box(69.014, y, 69.08, .028, 1.83, .41) for y in (-31.37, -29, -26.63))
     m.part("PortSymbols", display + network + dc_mark, "Ink")
+    m.detail("PortRail", place(surround(92, 110, 3.5, .48, .08), (69, 0, 71), "x"), "BlackOxide")
+    m.detail("IOLegend", place(text_solid("I / O     •     SUPERSPEED", 2.7), (69, 0, 119), "x"), "Ink")
+    m.detail("SocketRims", union(place(ring(2.68, .45, .19), (69, y, z), "x")
+                                  for y in (-42, 42) for z in (18, 125)), "Chamfer")
+    sticker(m, "Inventory", (69, 0, 19.25), 26, 6.1, data_plate("M 140", "DESKTOP", dark=True), side="x")
 
     # No collider spans a module aperture. Fine ventilation slots are a rigid screen.
     for num, (bottom, top) in enumerate(((13.5, 73.1), (86.9, 95.825), (112.175, 128.5))):
@@ -192,76 +200,6 @@ def _rear(m):
     m.collider("Board", (51.9, 0, 69), (1.6, 107, 113), "FR4")
 
 
-def _cooling_stand():
-    """Open aluminium rails with a non-slip surface and padded front stops."""
-    from pxr import UsdGeom
-
-    m = Model("mini_pc_stand", "CoolingStand")
-    m.material("Graphite", (.10, .131, .155), .345, .77, 2700, (.46, .32))
-    m.material("Silicone", (.021, .022, .024), .67, 0., 1140, (.95, .78))
-    m.finish(["Graphite"], tile_mm=116, pattern="powder")
-    metal, rubber = [], []
-    tilt, lift = 22.5, 39.5
-    r = radians(tilt)
-
-    def edge(x):
-        # Rail underside in table coordinates, including the 1 mm pad.
-        return lift + x*tan(r) - 4/cos(r)
-
-    def lean(part):
-        return part.rotate((0, -tilt, 0)).translate((0, 0, lift))
-
-    def inclined(name, x, y, z, size, material):
-        centre = (x*cos(r) - z*sin(r), y, lift + x*sin(r) + z*cos(r))
-        m.collider(name, centre, size, material, angles=(0, -tilt, 0))
-
-    for i, sign in enumerate((-1, 1)):
-        y = 43*sign
-        metal.append(plate(0, y, 3., 148, 24, 2, 4, .42))
-        m.collider(f"Base{i}", (0, y, 3), (146, 23, 2), "Graphite")
-        # The lips sit outside the front switch and ventilation grille.
-        beam = plate(-.5, y, -2.5, 147, 24, 3, 2, .45)
-        stop = plate(-72.5, y, 8., 3, 18, 20, 1.4, .48)
-        metal.append(lean(beam + stop))
-        inclined(f"Rail{i}", -.5, y, -2.5, (146.5, 23.5, 3), "Graphite")
-        inclined(f"Retainer{i}", -72.5, y, 8, (3, 17.6, 20), "Graphite")
-        rubber.append(lean(plate(0, y, -.5, 135, 20, 1., 3., .22)))
-        rubber.append(lean(plate(-70.65, y, 9, .70, 16.5, 16, .32, .19)))
-        inclined(f"Strip{i}", 0, y, -.5, (134, 19.5, 1.), "Silicone")
-        inclined(f"Pad{i}", -70.65, y, 9, (.70, 16.25, 15.8), "Silicone")
-        for j, x in enumerate((-59, 59)):
-            rubber.append(plate(x, y, 1, 25, 20, 2, 4, .35))
-            m.collider(f"Foot{i}_{j}", (x, y, 1), (23, 19, 2), "Silicone")
-
-        # Four collision strips preserve the opening of each side frame.
-        frame = CrossSection([[(-63, 3.8), (65, 3.8), (65, edge(65)+.2), (-63, edge(-63)+.2)]])
-        inner = frame.offset(-5.2).offset(-3.5).offset(3.5, circular_segments=40)
-        metal.append((frame-inner).extrude(4).rotate((90, 0, 0)).translate((0, y+2, 0)))
-        rims = [
-            [(-63, 4), (65, 4), (65, 9), (-63, 9)],
-            [(-63, edge(-63)-5), (65, edge(65)-5), (65, edge(65)), (-63, edge(-63))],
-            [(-63, 4), (-58, 4), (-58, edge(-58)), (-63, edge(-63))],
-            [(60, 4), (65, 4), (65, edge(65)), (60, edge(60))],
-        ]
-        for j, points in enumerate(rims):
-            rim = CrossSection([points]).extrude(4).rotate((90, 0, 0)).translate((0, y+2, 0))
-            m.convex_collider(f"Web{i}_{j}", rim, "Graphite")
-        metal.append(plate(52*sign, 0, 3., 15, 71, 2., 3, .4))
-        m.collider(f"Brace{i}", (52*sign, 0, 3.), (15, 63, 2), "Graphite")
-
-    m.part("Frame", union(metal), "Graphite")
-    m.part("Pads", union(rubber), "Silicone")
-    m.frame("Deck", (0, 0, lift))
-    UsdGeom.Xformable(m.geometry.GetDefaultPrim().GetChild("Deck")).AddRotateYOp().Set(-tilt)
-    smooth_turns(m, "Frame", "Pads")
-    m.export([
-        ESTIMATES,
-        "Original folded-frame design for the 140 mm compact PC. Rear rise gives clearance for cables.",
-        "The computer rests on two padded rails with no fasteners. The retaining lips limit forward slip.",
-        "Collision strips preserve the open side frames but omit the rounded ends.",
-    ], ["https://www.matweb.com/search/datasheet.aspx?ckck=1&matguid=b8d536e0b9b54bd7b69e4124d8f1d20a&n=1"])
-
-
 def build():
     m = Model("mini_pc", "MiniPC")
     connector_materials(m)
@@ -277,11 +215,22 @@ def build():
     m.material("PSU", (.018, .022, .027), .58, .07, 790)
     m.material("Lens", (.029, .139, .312), .17, .01, 1200)
     m.material("Ink", (.75, .78, .8), .65, .04, 1150)
-    m.finish(["Anodized", "Panel"], tile_mm=52., pattern="brushed", seed=917)
+    m.finish(["Anodized", "Panel", "Nickel"], tile_mm=87., pattern="brushed", seed=917)
+    m.finish(["Polymer", "BluePBT"], tile_mm=32.)
+    m.finish(["Filter"], tile_mm=35., pattern="ribbon")
     _chassis(m)
     _interior(m)
     _rear(m)
     _fasteners(m)
+    m.detail("LidLip", surround(139.1, 119.1, 7.55, .52, .1).translate((0, 0, 139.59)), "Chamfer")
+    m.detail("Boss", ring(9.6, .49, .045).translate((0, 0, 140)), "Chamfer")
+    m.detail("TopMark", text_solid("M", 7.5, .045).rotate((0, 0, -90)).translate((0, 0, 140)), "Chamfer")
+    m.detail("FrontLegend", place(text_solid("M I C R O", 5.1), (-70, 0, 32), "-x"), "Ink")
+    m.detail("FrontRule", place(box(0, 0, .04, 45, .5, .08), (-70, 0, 26), "-x"), "Chamfer")
+    m.detail("FilterSupports", union(box(0, s*58.11, z, 94, .22, .55)
+                                      for s in (-1, 1) for z in range(24, 52, 3)), "BlackOxide")
+    sticker(m, "CaseLabel", (55.5, 0, 140), 45, 15, data_plate("M 140", "DESKTOP"),
+            roll=90, depth=.048)
     for number in "123":
         _socket(m, number)
     smooth_turns(m, "Chassis", "PowerRing", "PowerButton", "Barrel", "Bezel", "Fasteners", "Base")
@@ -301,7 +250,6 @@ def build():
         "https://gct.co/files/specs/usb1110-spec.pdf#page=3",
         "https://www.matweb.com/search/datasheet.aspx?ckck=1&matguid=b8d536e0b9b54bd7b69e4124d8f1d20a&n=1",
     ], variants, variant_set="wiring")
-    _cooling_stand()
 
 
 if __name__ == "__main__":

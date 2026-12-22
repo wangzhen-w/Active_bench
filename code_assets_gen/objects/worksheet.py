@@ -15,12 +15,12 @@ def line(a, b, width=.5):
             .rotate((0, 0, angle)).translate((x+dx/2, y+dy/2, 0)))
 
 
-def stroke(points, width=.78):
+def stroke(points, width=.96):
     segments = [line(a, b, width) for a, b in zip(points, points[1:])]
     return union(segments+[disk(x, y, .025, width/2, .05, 10) for x, y in points])
 
 
-def title(x, y, text, height=3.3):
+def title(x, y, text, height=4.0):
     return text_solid(text, height, .05).translate((x, y, 0))
 
 
@@ -34,16 +34,16 @@ def print_sheet(m):
         stroke([(-53, 23), (-49, 23), (-49, 19)], .45),
         stroke([(-56, -17), (-45, -34), (-15, -34), (-26, -17), (-56, -17)]),
         stroke([(-45, -17), (-45, -34)], .4),
-        disk(-35, -70, .025, 13, .05, 60) - disk(-35, -70, .025, 12.2, .1, 60),
+        disk(-35, -70, .025, 13, .05, 60) - disk(-35, -70, .025, 12., .1, 60),
         disk(-35, -70, .025, .95, .05), line((-35, -70), (-22, -70), .55),
-        title(-28, 80, "GEOMETRY", 7.2), title(44, 87, "PRACTICE   04", 3.2),
+        title(-28, 80, "GEOMETRY", 7.2), title(42, 87, "PRACTICE   04", 3.6),
     ]
     letters = [
-        title(-13, 56, "1     Find the area of the triangle.", 4.2),
-        title(-14, 0, "2     Calculate the shaded area.", 4.2),
-        title(-18, -52, "3     Find the circumference.", 4.2),
+        title(1, 56, "1     Find the area of the triangle.", 6.5),
+        title(-.3, 0, "2     Calculate the shaded area.", 5.4),
+        title(-6.2, -52, "3     Find the circumference.", 5.4),
         title(-58, 29, "6"), title(-35, 14.5, "8"), title(-42, -26, "5"),
-        title(-30, -38, "12"), title(-29, -65, "3"), title(34, 77, "Name", 3.2),
+        title(-30, -38, "12"), title(-29, -65, "3"), title(32, 77, "Name", 3.6),
     ]
     # Hand-plotted blue ballpoint answers with irregular baselines.
     ink = [
@@ -83,6 +83,7 @@ def build():
         m.material(mat, *MATERIALS[mat])
     m.finish(["Navy"], tile_mm=35)
     m.finish(["Steel"], tile_mm=31, pattern="brushed")
+    m.finish(["Paper"], tile_mm=74, pattern="paper")
     board = plate(-5, 0, 2.5, 238, 166, 5, 8, .9)
     m.part("Board", board, "Navy")
     # A continuous flat back bears against the desk while the clip is pulled.
@@ -109,6 +110,11 @@ def build():
     hinge = handle - plate(-114, 0, 18.64, 16.5, 53, 17.36, 1)
     m.part("Clip", arch+hinge, "Steel")
     m.part("Pads", union(disk(-116, y, 6.18, 3.5, 2.36) for y in (-24, 24)), "Navy")
+    m.detail("ClipRoll", union(disk(0, 0, 0, 1.28, 18, 24).rotate((90, 0, 0))
+                               .translate((-99, y, 9.13)) for y in (-17, 17)), "Steel")
+    m.detail("Pressing", union(plate(-115, y, 28.79, 12., 1.59, .30, .76, .098)
+                               for y in range(-15, 16, 5)), "Steel")
+    m.detail("JawFlutes", union(box(-123.5, 0, z, .38, 36, .74) for z in (13, 16, 22, 25)), "Steel")
     m.convex_collider("Spring", arch, "Steel")
     m.convex_collider("Handle", handle, "Steel")
     for i, y in enumerate((-25, 25)):

@@ -1,0 +1,4 @@
+# Cross each displayed channel with both console orientations.
+reset_service_panel: [
+  0, 1, 3, 5, 8, 11,
+]

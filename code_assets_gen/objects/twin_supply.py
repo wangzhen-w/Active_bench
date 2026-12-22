@@ -15,6 +15,8 @@ from scipy.spatial.transform import Rotation
 from .craft import ABS, BEECH, ESTIMATES, STEEL, disk, footpads, inlay, lathe, rubber, smooth_turns, text_solid
 from .instrument_parts import Assembly, prism
 from .model import Model, _physx, box, face, plate, shaft, union
+from .trim import data_plate, place, ring, screws, sticker, surround
+from .upholstery import slipcover
 
 FOLDER = "twin_supply"
 OUTLETS = (0., 88.)
@@ -35,7 +37,7 @@ BENDS = [(8, 14), (25, 30), (39, 28), (28, 22), (10, 12), (-10, 0), (-28, 0), (-
 def model(name):
     m = Model(FOLDER+"/"+name, name)
     m.material("Enamel", (.874, .825, .692), .4, .04, 1060, (.5, .37))
-    m.material("Teal", (.012, .252, .23), .36, .08, 1060, (.48, .35))
+    m.material("Teal", (.023, .151, .14), .37, .08, 1060, (.48, .35))
     m.material("Ink", (.014, .019, .022), .48, .01, 1060, (.56, .42))
     m.material("Cord", (.009, .012, .017), .59, .02, 1340, (.52, .4), .025)
     m.material("Steel", (.41, .446, .476), .4, .8, 7800, (.52, .36))
@@ -51,8 +53,8 @@ def console():
     m.material("Walnut", (.234, .095, .046), .54, 0., 650, (.54, .42))
     m.material("Veneer", (.62, .398, .213), .55, 0., 630, (.50, .38))
     m.material("Flax", (.468, .453, .367), .59, .02, 620, (.48, .36))
-    m.finish(["Oak", "Veneer", "Walnut"], tile_mm=428, pattern="wood")
-    m.finish(["Flax"], tile_mm=110, pattern="felt")
+    m.finish(["Oak", "Veneer", "Walnut"], tile_mm=729, pattern="wood")
+    m.finish(["Flax"], tile_mm=117, pattern="linen")
     # The shelf, uprights and stretchers are supported on solid rubber-tipped feet.
     for i, (x, y) in enumerate((x, y) for x in (-225, 120) for y in (-810, 0, 810)):
         for key, z, height, radius, material in (("Pad", 3, 6, 21, "Rubber"),
@@ -69,6 +71,10 @@ def console():
         m.part(f"Door{i}", slab, "Flax")
         m.collider(f"Door{i}", (-262, y, 361), (18, 445, 410), "Flax")
         prism(m, f"Pull{i}", (-278, y, 504), (14, 125, 17), "Walnut", 4, 2)
+        m.detail(f"DoorFrame{i}", place(surround(436, 401, 6, 15, 1.1),
+                                        (-271, y, 361), "-x"), "Oak")
+        m.detail(f"PullEnds{i}", union(place(ring(3.13, 1.75, .4), (-285, y+j, 504), "-x")
+                                        for j in (-48, 48)), "Steel")
     # Predict contact a tick ahead as the plug tips onto the recessed shelf.
     prism(m, "PowerShelf", (-53, 0, 579), (460, 1830, 22), "Veneer", 8, 1.5, contact_offset_mm=2.5)
     prism(m, "BackLip", (172, 0, 607), (10, 1810, 34), "Oak", 3, 1)
@@ -80,6 +86,12 @@ def console():
     m.collider("Drawer", (-185, 0, 695), (168, 876, 198), "Flax")
     prism(m, "Rail", (-277, 0, 741), (16, 375, 17), "Walnut", 4, 2)
     prism(m, "Top", (-185, 0, 812.5), (214, 1840, 25), "Oak", 11, 3)
+    m.detail("Lipping", surround(214.6, 1840.6, 11.3, .48, 1.7).translate((-185, 0, 805.6)), "Walnut")
+    m.detail("DrawerFront", place(surround(869, 189, 4, 12, 1.2), (-269, 0, 695), "-x"), "Oak")
+    m.detail("ShelfLine", surround(460.55, 1830.55, 8.28, .43, 1.15).translate((-53, 0, 571)), "Oak")
+    screws(m, "CabinetFixings", [(-83, y, z) for z in (630, 774) for y in (-889, -450, 450, 889)],
+           "Steel", "Walnut", side="x", radius=3.65)
+    smooth_turns(m, "Plinth", "PowerShelf", "Top", *(f"Door{i}" for i in range(4)))
     # Reference plane used when scoring a set-down. Neither the upper top
     # nor the seat of the sofa counts as the shelf.
     m.frame("Shelf", (0, 0, SHELF))
@@ -90,10 +102,10 @@ def console():
 def sofa():
     """Upholstered two-seater, rear facing the narrow console shelf."""
     m = model("Sofa")
-    m.material("Linen", (.127, .252, .278), .94, 0., 61, (.67, .50))
-    m.material("Cushion", (.182, .351, .368), .96, 0., 43, (.67, .50))
-    m.material("Piping", (.295, .463, .453), .91, 0., 120, (.67, .50))
-    m.finish(["Linen", "Cushion", "Piping"], tile_mm=139, pattern="felt")
+    m.material("Linen", (.102, .171, .181), .87, 0., 61, (.67, .50))
+    m.material("Cushion", (.153, .225, .233), .89, 0., 43, (.67, .50))
+    m.material("Piping", (.095, .147, .161), .85, 0., 120, (.67, .50))
+    m.finish(["Linen", "Cushion", "Piping"], tile_mm=163, pattern="linen")
     m.finish(["Maple"], tile_mm=275, pattern="wood")
     for i, (x, y) in enumerate((x, y) for x in (98, 713) for y in (-799, 799)):
         prism(m, f"Pad{i}", (x, y, 3), (59, 59, 6), "Rubber", 8, 1)
@@ -110,14 +122,15 @@ def sofa():
         m.part(name, solid-band, colour)
         m.part(name+"Seam", solid ^ band, "Piping")
         m.convex_collider(name, solid, colour)
+        slipcover(m, name, pos, size, radius, colour)
     pad("Back", (66, 0, 527), (132, 1838, 510), 41, "Linen")
     for i, sign in enumerate((-1, 1)):
         pad(f"Arm{i}", (469, sign*854, 447), (674, 130, 350), 48, "Linen")
         pad(f"Seat{i}", (477, sign*394, 351), (690, 786, 158), 52, "Cushion")
         pad(f"Bolster{i}", (228, sign*394, 665), (192, 786, 470), 62, "Cushion")
     m.export([*NOTES, "An upholstered sofa with a hardwood frame, foam cushions and woven welts.",
-              "The stationary upholstery is modelled at its resting shape, with bulk densities "
-              "43–61 kg/m³ for the cushions and foam-wrapped panels."], [BEECH])
+              "Bulk densities 43–61 kg/m³ include the fabric over the foam core. Rounded returns, "
+              "welt and cushion crown compress to the nominal bevelled envelope for contact."], [BEECH])
 
 
 def hub():
@@ -163,6 +176,10 @@ def hub():
         m.part(f"Fixing{i}", head-box(0, y, 37, 7, .9, 1.1), "Steel")
     text = text_solid("AC", 8, 1).rotate((0, 0, -90)).translate((0, 0, TOP-.5))
     inlay(m, "Deck", deck, "Enamel", "Power", text, "Ink")
+    m.detail("CaseJoint", surround(164.36, 88.36, 12.18, .27, .89).translate((0, 0, 16.7)), "Ink")
+    m.detail("SocketTrim", union(surround(47, 40, 10, .82, .081).translate((x, 0, 37))
+                                  for x in (-44, 44)), "Teal")
+    m.detail("SocketKeylines", union(box(x, 0, 37.05, .71, 56., .1) for x in (-17, 17)), "Ink")
     smooth_turns(m, "Base", "Deck", "Ring0", "Ring1")
     m.export([*NOTES, "Two paired sockets on 88 mm centres. Each 6.6 mm bore has a closed floor.",
               "The unit screws to the shelf and is supplied from below. Internal wiring is omitted."],
@@ -187,6 +204,9 @@ def plug():
     inlay(m, "Grip", grip + ridges, "Ink", "Band", ring, "Teal")
     m.part("Sleeve", neck, "Rubber")
     m.part("Elbow", shell, "Ink")
+    m.detail("SleeveRibs", union(shaft(x, 0, 11, 6.94, .91) - shaft(x, 0, 11, 6.6, 1.7)
+                                 for x in (20, 22.6, 25.2, 27.8)), "Rubber")
+    m.detail("MouldedSymbol", text_solid("AC", 4.2, .096).translate((0, 0, 56)), "Teal")
     m.convex_collider("Elbow", shell, "Ink")
     m.convex_collider("Neck", shaft(24, 0, 11, 6.6, 12), "Rubber")
     m.convex_collider("Pull", disk(0, 0, 35, 16, 30, 16), "Rubber")
@@ -302,6 +322,7 @@ def run(side):
 def _appliance(name):
     m = model(name)
     m.finish(["Enamel", "Teal", "Ink"], tile_mm=72)
+    m.finish(["Steel"], tile_mm=68, pattern="brushed")
     footpads(m, 39, 64, (22, 23, 3))
     foot = plate(0, 0, 12, 112, 172, 18, 22, 3)
     gland = shaft(63.5, 0, 14, 6, 15)
@@ -309,6 +330,10 @@ def _appliance(name):
     m.part("CableEntry", gland, "Rubber")
     m.convex_collider("Foot", foot, "Enamel")
     m.convex_collider("CableEntry", gland, "Rubber")
+    m.detail("PartingLine", surround(112.46, 172.46, 22.23, .31, .85).translate((0, 0, 8)), "Ink")
+    m.detail("StrainRelief", union(shaft(x, 0, 14, 6.43, 1.4) - shaft(x, 0, 14, 6, 2)
+                                    for x in (59, 62, 65, 68)), "Ink")
+    screws(m, "PedestalBolts", [(56, s*48, 12) for s in (-1, 1)], "Steel", "Ink", side="x")
     return m
 
 
@@ -343,7 +368,23 @@ def fan():
     m.convex_collider("Stand", stem, "Teal")
     m.convex_collider("Motor", motor, "Ink")
     m.convex_collider("Fan", shaft(-10, 0, z, 111, 72), "Enamel")
-    smooth_turns(m, "Foot", "Shroud", "Blades", "Motor", "Badge")
+    m.detail("ShroudSeam", place(ring(111.45, .69, 2.29, 112), (-32, 0, z), "x"), "Steel")
+    m.detail("RearLip", place(ring(111.32, .57, 1.32, 112), (19, 0, z), "x"), "Teal")
+    wires = union(plate(0, 65, .49, 1.56, 87.6, .98, .77).rotate((0, 0, a+7.5))
+                  for a in range(0, 360, 15))
+    m.detail("SafetyWires", place(wires, (-39.95, 0, z), "x"), "Enamel")
+    m.detail("GuardTrim", place(ring(108.9, 1.1, .42, 112), (-41., 0, z), "-x"), "Steel")
+    m.detail("BadgeRim", place(ring(20.7, 1.49, .44), (-45.5, 0, z), "-x"), "Steel")
+    m.detail("Mark", place(text_solid("ARIA", 6.82, .17), (-45.5, 0, z), "-x"), "Enamel")
+    for j, y in enumerate((-51., -17., 17., 51.)):
+        m.detail(f"ButtonSeat{j}", ring(9.4, 1.21, .35).translate((-29, y, 21)), "Ink")
+        m.detail(f"Key{j}", disk(-29, y, 21.58, 8.2, 1.16), "Teal" if j == 3 else "Enamel")
+        m.detail(f"Speed{j}", place(text_solid(str(3-j), 5.5), (-29, y, 22.16), roll=-90),
+                 "Enamel" if j == 3 else "Ink")
+    fins = union(plate(0, 18.7, .25, 2.11, 13, .5, 1.04).rotate((0, 0, a)) for a in range(0, 360, 15))
+    m.detail("AirIntake", place(fins, (56, 0, z), "x"), "Steel")
+    m.detail("MotorCover", place(ring(27.5, .8, .34), (56, 0, z), "x"), "Steel")
+    smooth_turns(m, "Foot", "Shroud", "Blades", "Motor", "Badge", "Stand", "Guard")
     m.export([*NOTES, "Rotor is stopped. Guard, motor and rotor share a rigid body. The outer contact hull closes the grille."],
              [STEEL, ABS])
 
@@ -359,6 +400,10 @@ def radio():
     m.part("Driver", speaker, "Ink")
     bezel = shaft(-56, 50, 85, 51, 4)-shaft(-56, 50, 85, 48, 5)
     m.part("Bezel", bezel, "Steel")
+    m.coating("Cloth", (.074, .074, .058), .76)
+    m.finish(["Cloth"], tile_mm=52, pattern="acoustic")
+    m.detail("DriverCloth", shaft(-59.11, 50, 85, 47.58, .22), "Cloth")
+    m.detail("Beading", place(ring(49.9, 2.27, 1.27), (-58., 50, 85), "-x"), "Steel")
     grille = shaft(-56.5, 50, 85, 48, 5)
     slots = union(face(-58.5, 50, 85+z, 2, 84, 2, .8) for z in range(-42, 45, 6))
     # Flush alternating weave painted over the protective grille.
@@ -368,12 +413,24 @@ def radio():
     band = text_solid("FM", 8, 1).rotate((90, 0, -90)).translate((-56.4, -18, 115))
     ticks = union(box(-56, -37-4*i, 116, 1, 1, 7+4*(i % 4 == 0)) for i in range(13))
     inlay(m, "Dial", display, "Ink", "Ticks", ticks+band, "Enamel")
+    m.detail("GlassTrim", place(surround(87., 39., 6., 1.97, 1.8), (-54, -50, 115), "-x"), "Steel")
+    m.detail("Needle", box(-56.13, -53, 116, .26, .79, 25), "Teal")
+    m.detail("Frequencies", union(place(text_solid(s, 3.38), (-56, y, 106), "-x")
+                                   for s, y in zip(("88", "94", "100", "108"), (-37, -53, -69, -85))), "Enamel")
+    m.detail("Selector", union(place(text_solid(s, 4.5), (-54, y, 39), "-x")
+                               for s, y in (("VOL", -25), ("TUNE", -73))), "Ink")
+    m.detail("FrontSeam", place(surround(195, 119, 6, .87, .18), (-54, 0, 85), "-x"), "Ink")
+    sticker(m, "Model", (54, -57, 76), 64, 21, data_plate("FM 8", "RADIO", dark=True), side="x")
+    m.detail("RearVent", union(place(plate(0, 0, .14, 3., 59, .28, 1.45), (54, y, 90), "x")
+                               for y in range(14, 88, 6)), "Ink")
     m.convex_collider("Display", display, "Ink")
     for i, y in enumerate((-25, -73)):
         knob = shaft(-63, y, 64, 16, 18)
         line = box(-72, y, 74, 1, 2, 11)
         inlay(m, f"Knob{i}", knob, "Enamel", f"Line{i}", line, "Ink")
         m.convex_collider(f"Knob{i}", knob, "Enamel")
+        m.detail(f"DialSeat{i}", place(ring(18.6, 2.53, .8), (-54, y, 64), "-x"), "Steel")
+        m.detail(f"DialBand{i}", place(ring(16.32, .43, 1.44), (-70, y, 64), "-x"), "Steel")
     smooth_turns(m, "Foot", "Cabinet", "Bezel", "Speaker", "Knob0", "Knob1")
     m.export([*NOTES, "Hollow wood radio with a stationary volume knob, a tuning dial and a fabric-covered driver."],
              [BEECH, STEEL, ABS])

@@ -1,7 +1,5 @@
 instruction: Open the socket case. Pick up the missing size from the three spares and put it upright in its labelled well, hex end up. Close the lid and let go. Keep the case and all other sockets in place.
 max_steps: 2000
-# Each group shares the same visible spare order and spans all three missing sizes.
-evaluation_seeds: [0, 18, 32, 5, 28, 1, 27, 4, 31, 2, 34, 10, 6, 11, 8, 7, 9, 54]
 objects:
   Case: {asset: socket_case, position: [-0.175, 0, 0.76504]}
   Lid: {asset: socket_case_lid, position: [-0.175, 0, 0.76504]}

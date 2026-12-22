@@ -2,6 +2,15 @@
 
 使用[任务目录](task_ideas.md)选择任务。[TaskEnv](../env/task_env.py) 按种子装配场景，外部策略读取指令、三路相机与关节状态，同时控制两台操作臂和一台相机臂。[命令行入口](../scripts/evaluate.py)支持单任务、整套运行、断点续跑和配对比较。设计依据和实验边界见[主动感知分析](active_perception.md)。
 
+| 需要查看的环节 | 实现位置 |
+| --- | --- |
+| 发现任务、载入定义与配置 | [tasks/registry.py](../tasks/registry.py) |
+| 根据任务、实验种子和轮号确定布局 | [tasks/rounds.py](../tasks/rounds.py) |
+| 选择轮次、搭配场景、调整执行顺序 | [scripts/episode_plan.py](../scripts/episode_plan.py) |
+| 加载策略、执行动作和提交结果 | [scripts/evaluate.py](../scripts/evaluate.py) |
+| 保存进度与断点续跑 | [scripts/episode_log.py](../scripts/episode_log.py) |
+| 汇总任务成绩、配对主动与固定相机结果 | [scripts/episode_report.py](../scripts/episode_report.py) |
+
 ## 先确认安装和布局
 
 在仓库根目录使用 `requirements.lock` 对应的 Python 3.11 环境。仿真需要本地机器人、相机、房间、材质、任务物体、NVIDIA GPU 和已完成许可确认的 Isaac Sim 5.1。`list`、`describe` 和 `plan` 不启动 Kit。
@@ -13,24 +22,17 @@
 .venv/bin/python -m scripts.evaluate plan insert_usb --seed 0 --rounds 50
 ```
 
-`core` 选取 13 种观察与操作方式有差异的任务，共 832 个布局。省略选择时 `list` 列出全部任务。`check` 和 `run` 均接受 `core`、`all` 或单个任务编号。分组依据见[任务目录](task_ideas.md)。
+`core` 选取 13 种观察与操作方式有差异的任务，`all` 包含全部 23 项。省略选择时 `list` 列出全部任务。`plan` 和 `run` 接受任务名或任务集。分组依据见[任务目录](task_ideas.md)。
 
-`list` 每行依次给出任务编号、线索类别、首个登记布局的指令示例和供评测者阅读的信息缺口。`describe` 校验配置和物体入口。若缺少任务物体，用 `bash scripts/usd_python.sh -m code_assets_gen.objects.build` 从源码重建。房间、基础材质、灯具与桌面的生成过程见[场景说明](scenes.md)。机器人、相机和 HDR 等原始文件仍需本地准备。
+`list` 每行依次给出任务编号、线索类别、首轮指令示例和供评测者阅读的信息缺口。`describe` 校验配置和物体入口。若缺少任务物体，用 `bash scripts/usd_python.sh -m code_assets_gen.objects.build` 从源码重建。房间、基础材质、灯具与桌面的生成过程见[场景说明](scenes.md)。机器人、相机和 HDR 等原始文件仍需本地准备。
 
-```bash
-.venv/bin/python -m scripts.evaluate check insert_usb --seed 0 --rounds 2
-.venv/bin/python -m scripts.evaluate check all --rounds 1
-```
-
-`check` 在 Isaac 中按布局执行重置、三路相机采集、动作保持和观测空间检查。每个布局输出一行 JSON，包含任务、种子、指令、图像字段和形状、动作形状与可选的像素诊断。默认在固定场景中每项抽取 50 个布局。检查 24 项需要 1,200 回合，检查核心 13 项需要 650 回合。该命令只做接口检查，没有运行模型。
-
-正常环境可用 `--renderer-gpu` 指定 Vulkan 物理设备。若本机容器的 NVIDIA Vulkan 清单为空，可将上面仿真命令开头的 `.venv/bin/python` 换成 `GPU=6 bash test/headless.sh`，按实际空闲设备选择编号，启动器会设置匹配的渲染设备。`list`、`describe` 和 `compare` 直接使用 Python。
+`list`、`describe`、`plan` 和 `compare` 无需启动仿真。运行策略时可用 `--renderer-gpu` 指定物理设备。
 
 ### 迁移到另一台机器
 
-Git 收录了 `code_assets_gen/` 中的生成代码、`tasks/definitions/` 中的任务类及其 `play_once` 方法、`test/demos/` 中的演示与录像工具，以及 `test/headless.sh`、`test/task_views.yaml`、[演示测试](../test/test_demos.py)和[评测接口测试](../test/test_evaluation.py)。迁移实验时，除仓库源码外还需复制本机的 `assets/` 模型库。若还要运行本地测试，请一并复制 `test/` 中未纳入 Git 的检查脚本和配置。结果图册可以单独存放。请按目标机器的条件重建虚拟环境。
+运行需要 [env/](../env/)、[env_cfg/](../env_cfg/)、[scripts/](../scripts/) 和 [tasks/](../tasks/) 中的现役代码与配置，以及配套的 `assets/` 资产库。物体源文件和生成器位于 [code_assets_gen/](../code_assets_gen/)。在目标机器上重建 Python 环境。开发工具和停用任务可整体省略。
 
-本版使用 Isaac Lab `3c6e67bb5c7ada942a6d1884ab69338f57596f77` 和 cuRobo `42498cf4e7d0d6fbd4ef9fbcec1243c00c888a83`，路径见 [Git 子模块配置](../.gitmodules)。在有 Git 历史的仓库中可运行 `git submodule update --init --recursive`。若使用已附带两个子模块源码的本地快照，可直接使用其中的目录。无 Git 元数据的快照在安装时可以设置 `SETUPTOOLS_SCM_PRETEND_VERSION_FOR_NVIDIA_CUROBO=0.9.0`，以便构建工具识别 cuRobo 的版本。详见 [setuptools-scm 的版本覆盖说明](https://setuptools-scm.readthedocs.io/en/latest/overrides/)。依赖安装需要兼容的 Python 3.11、Linux、CUDA 驱动和 Isaac Sim 运行条件。先按本页开头检查环境，再执行[场景装配测试](../test/check_scene_catalog.py)。
+本版使用 Isaac Lab `3c6e67bb5c7ada942a6d1884ab69338f57596f77` 和 cuRobo `42498cf4e7d0d6fbd4ef9fbcec1243c00c888a83`，路径见 [Git 子模块配置](../.gitmodules)。在有 Git 历史的仓库中可运行 `git submodule update --init --recursive`。若使用已附带两个子模块源码的本地快照，可直接使用其中的目录。无 Git 元数据的快照在安装时可以设置 `SETUPTOOLS_SCM_PRETEND_VERSION_FOR_NVIDIA_CUROBO=0.9.0`，以便构建工具识别 cuRobo 的版本。详见 [setuptools-scm 的版本覆盖说明](https://setuptools-scm.readthedocs.io/en/latest/overrides/)。依赖安装需要兼容的 Python 3.11、Linux、CUDA 驱动和 Isaac Sim 运行条件。可从本页开头的命令检查环境和任务配置。
 
 ## 接入 VLA
 
@@ -80,70 +82,68 @@ class Policy:
 
 ## 实验种子、轮次和场景
 
-日常评测用 `clean`。同一间车间里，物体位置、初始姿态、待识别的目标或操作顺序会随轮次改变。每项任务有 64 个登记布局。每轮使用一个布局种子，分别从带名称的采样流产生有界位移、角度和任务条件。譬如 U 盘任务独立抽取机箱偏移、U 盘偏移和目标插口编号。任务可变的数字在该轮的指令中解析，或通过设备上的实体提示卡提供。
+**一个实验种子对应每个任务 50 轮。** 同一个任务、实验种子和轮号总是指向同一个布局。主动相机和固定相机共用轮次计划。单独运行某项、切换任务集、缩短运行或续跑都保留相同的轮号与布局对应关系。
+
+| 参数 | 含义 |
+| --- | --- |
+| `--seed 0` | 选择一组实验，默认 0。轮号从 0 到 49 |
+| `--rounds 5` | 只执行该组的前五轮，可填 1 到 50 |
+| `--seeds 137 205` | 按顺序直接回放两个布局编号。只接受互不重复的非负整数，与 `--seed`、`--rounds`、`--order-seed` 互斥 |
+| `--order-seed 7` | 仅打乱执行顺序，报告仍保留原有轮号 |
 
 ```bash
-.venv/bin/python -m scripts.evaluate plan all --seed 0 --rounds 50
+.venv/bin/python -m scripts.evaluate plan all --seed 0
 .venv/bin/python -m scripts.evaluate plan insert_usb --seed 0 --rounds 5
-.venv/bin/python -m scripts.evaluate plan core --seed 0 --all-layouts
+.venv/bin/python -m scripts.evaluate plan balance_scale --seeds 137 205
 ```
 
-### 当前开发验证
+当前版本通过[轮次计划](../tasks/rounds.py)确定布局种子，再由各任务在重置时装配场景。物体位置、姿态、目标与操作条件使用[独立的采样流](../env/seed.py)。显示器插电分别抽取机身、指代表达、电源口位置和线头起点，同一指令允许对应不同的插口位置。策略看不到种子、轮号和隐藏变体。
 
-在 `clean` 下分别使用实验种子 **0、1、2**。每次调用用 `--seed` 选一个，默认 0。每项取 50 个组内不重复的布局，轮号从 0 开始。主动和固定相机、单项和整套运行都用同一顺序。缩短运行会得到相同的前缀。
+双屏对齐的五个机械档位共有 256 种组合，按组合去重。天平、定时器、调音台、定量器和挂画在每组内排除相近摆位。起始档位相同时，至少一个独立部件的位置要相差 1 mm。若物体变体和目标也相同，该间距提高到 3 mm。直接传入 `--seeds` 可逐个复现指定布局，不受摆位间距限制。
 
-[抽样程序](../env/seed.py)先按任务打乱 64 个布局，再循环取三批各 50 个，并调整批内顺序，让同一轮号在三个实验中对应三种摆位。任意两批共用 36 个布局，三批合起来覆盖全部 64 个，每个出现 2 或 3 次。报告时保留每个种子的结果和三次均值。这 150 轮中有重复布局，不能当作 150 个独立场景。
+### 场景模式
 
-- `--all-layouts` 遍历全部 64 个。轮数超过登记库大小会报错。开发时可用其他实验种子独立洗牌。
-- `--seeds 0 1 2` 仅回放布局编号 0、1、2，共三轮。此选项允许测试库外布局，不能同时指定实验种子、轮数、全量遍历或二次洗牌。库外布局未经逐一验证。
-- `run --order-seed N` 可独立打乱已选回合的执行顺序，报告中保留原来的轮号。配对时比较布局和实际场景。模型看不到轮号和种子。
+默认 `clean` 固定房间与表面，每轮改变任务布局。`random` 默认按该轮的布局种子独立抽取背景。显式传入 `--scene-seeds` 时才将每个布局与指定的所有背景交叉组合。每种模式都保留任务所需的桌型和照明。参考房间见[场景说明](scenes.md)。
 
-| 运行方式 | 每项回合数 | 全部 24 项 | 核心 13 项 |
+| 单个实验种子的运行方式 | 每项回合数 | 全部 23 项 | 核心 13 项 |
 | --- | ---: | ---: | ---: |
-| `clean`，单个实验种子 | 50 | 1,200 | 650 |
-| `clean`，开发验证合计三个种子 | 150 | 3,600 | 1,950 |
-| `clean --all-layouts` | 64 | 1,536 | 832 |
-| `--scene-mode random`，每个布局配三个参考场景 | 150 | 3,600 | 1,950 |
-| `--scene-mode random --scene-seeds 7 22` | 100 | 2,400 | 1,300 |
+| `clean` 或 `random` | 50 | 1,150 | 650 |
+| `--scene-mode random --scene-seeds 7 22` | 100 | 2,300 | 1,300 |
 
-场景模式单独控制环境。调双屏、清理洗碗机喷淋臂、挂画和从沙发后拔插头使用独立安装台，其他任务使用矩形桌。`random` 默认将每个布局与场景种子 1、24、49 交叉配对，保留任务对桌型和照明的限制。相同布局在三个背景中各出现一次，见[场景对照表](scenes.md)。
+手动重现指定背景可用 `TaskEnv("insert_usb", scene_mode="random")` 和 `env.reset(seed=0, options={"scene_seed": 24})`。`clean` 不接受场景种子。
 
-手动调试可用 `TaskEnv("insert_usb", scene_mode="random")` 和 `reset(seed=0, options={"scene_seed": 24})`。未传 `scene_seed` 时，随机场景会用该轮的布局种子在独立的流中取样。`clean` 不接受场景种子。
+### 定稿后的 X5 评测布局
 
-### X5 正式评测布局（待定稿后生成）
-
-等任务、资产和判分规则定稿后，再一次性生成 X5 的评测布局。每个任务按实验种子 `0`、`1`、`2` **各自独立采样 50 轮**，组内和跨组都要检查实际初态，合计 150 个不同布局。相同的目标值可以再次出现，物体摆位、朝向、关节状态和任务条件的完整组合不能重复。每个布局都要通过可达性和任务物理检查。
-
-布局按 `assets/eval_layout/x5/<实验种子>/<任务名>_<轮号>.json` 存放，轮号为 `0` 至 `49`。同一任务、种子和轮号下，各策略和主动、固定相机使用同一份布局。当前版本仅在运行时解析开发布局，不生成或读取这批文件。
+当前由运行时代码确定初态，跨版本复现还需固定代码、资产和依赖。任务、资产和判据定稿后，再统一生成和核验 X5 的固定布局。计划按 `assets/eval_layout/x5/<实验种子>/<任务名>_<轮号>.json` 保存。每项任务为实验 0、1、2 各准备 50 轮，核对组内和跨组的真实初态、可达性及接触行为。所有参评者和相机模式按相同索引读取同一份文件。当前评测命令不读写这批文件。
 
 ## 运行和续跑
 
-将 `/path/to/adapter` 替换成适配器所在目录。下面用第 6 号 GPU 分别运行三组主动和固定相机对照，保留每组报告。按实际分配调整 GPU 编号。
+将 `/path/to/adapter` 替换成适配器所在目录。下面分别运行三组主动和固定相机对照，保留每组报告。
 
 ```bash
 export PYTHONPATH="/path/to/adapter:${PYTHONPATH:-}"
 for seed in 0 1 2; do
     args=(run all --seed "$seed" --rounds 50 --policy my_adapter:Policy)
-    GPU=6 bash test/headless.sh -m scripts.evaluate "${args[@]}" --output "/tmp/active-$seed.json"
-    GPU=6 bash test/headless.sh -m scripts.evaluate "${args[@]}" --fixed-camera --output "/tmp/fixed-$seed.json"
+    .venv/bin/python -m scripts.evaluate "${args[@]}" --output "/tmp/active-$seed.json"
+    .venv/bin/python -m scripts.evaluate "${args[@]}" --fixed-camera --output "/tmp/fixed-$seed.json"
     .venv/bin/python -m scripts.evaluate compare "/tmp/active-$seed.json" "/tmp/fixed-$seed.json"
 done
 ```
 
 结果报告保留实验种子、轮号和实际使用的布局种子。重放某一轮时，用该轮的 `seed` 作为 `--seeds` 的参数。
 
-在多卡容器中，可以用下面的命令运行指定物理卡上的小规模对照。两份报告都包含同一个布局在三个房间中的实际场景记录。案例只用于检查适配器和运行流程。
+下面两份报告都包含同一个布局在三个指定背景中的实际场景记录。
 
 ```bash
-GPU=6 bash test/headless.sh -m scripts.evaluate run set_audio_mix --scene-mode random --seeds 0 --policy my_adapter:Policy --output /tmp/mix-active.json
-GPU=6 bash test/headless.sh -m scripts.evaluate run set_audio_mix --scene-mode random --seeds 0 --policy my_adapter:Policy --fixed-camera --output /tmp/mix-fixed.json
+.venv/bin/python -m scripts.evaluate run set_audio_mix --scene-mode random --scene-seeds 1 24 49 --seeds 0 --policy my_adapter:Policy --output /tmp/mix-active.json
+.venv/bin/python -m scripts.evaluate run set_audio_mix --scene-mode random --scene-seeds 1 24 49 --seeds 0 --policy my_adapter:Policy --fixed-camera --output /tmp/mix-fixed.json
 .venv/bin/python -m scripts.evaluate compare /tmp/mix-active.json /tmp/mix-fixed.json
 ```
 
 省略 `--output` 时最终结果打印到终端。指定路径后，每个已结束的回合先写入临时文件，刷新到磁盘后再替换同目录的 `<文件名>.partial`，成功完成后写入正式 JSON 并移除进度文件。若中断，保持原命令参数并追加 `--resume`。只有完成过至少一个回合才有可恢复的记录。复用结果路径时，旧报告会保留到新评测完成。`compare` 发现同名进度文件时会提示先续跑，以免误用旧报告。
 
 ```bash
-GPU=6 bash test/headless.sh -m scripts.evaluate run all --seed 0 --rounds 50 --policy my_adapter:Policy --output /tmp/active-0.json --resume
+.venv/bin/python -m scripts.evaluate run all --seed 0 --rounds 50 --policy my_adapter:Policy --output /tmp/active-0.json --resume
 ```
 
 续跑会检查任务与环境配置、结算协议、策略入口、相机模式、可见性设置与控制周期。进度还保存整份布局与场景种子配对顺序，包括未完成的部分。跳过完整回合，重新开始当前未完成的回合。已有进度时另起实验应使用不同文件名。进度文件不含模型内部状态。保持同一权重、随机性控制、资产、环境与软件版本，避免随机策略依赖跨回合的随机数流。脚本无法从相同的工厂名确认权重是否相同，也不校验模型与资产文件的字节内容。
@@ -156,7 +156,7 @@ from env.task_env import TaskEnv
 from scripts.evaluate import evaluate
 from my_adapter import Policy
 
-with application(renderer_gpu=6):
+with application(renderer_gpu=0):
     with TaskEnv("serve_tea_tin") as env:
         results = evaluate(env, Policy(), seed=0, rounds=50)
         print(results["summary"], flush=True)
@@ -164,7 +164,7 @@ with application(renderer_gpu=6):
 
 `application` 用于独立命令行进程，退出时 Kit 结束进程。它使用 `isaacsim.exp.base.zero_delay.kit` 同步渲染。自行启动 Isaac 时应配置同样的同步设置，再直接构造 `TaskEnv`。同一时刻只有一个环境占用舞台，切换种子时重新装配。
 
-手动访问第 8 轮可用 `env.reset(seed=0, options={"round": 7})`。它和 `plan` 在下标 7 给出的布局一致，不受此前重置次数影响。省略 `round` 时，`env.reset(seed=0)` 直接回放布局 0。无参数重置会新取一个种子，正式评测请走登记序列。
+手动访问第 8 轮可用 `env.reset(seed=0, options={"round": 7})`。它和 `plan` 在下标 7 给出的布局一致，不受此前重置次数影响。省略 `round` 时，`env.reset(seed=0)` 直接回放布局 0。无参数重置会新取一个种子。对照实验请使用相同的轮次计划。
 
 复现实验时核对任务名、轮号、布局编号、指令和物体落稳后的位姿。即使这些数据相同，重新启动渲染器后也可能出现轻微的像素差异。不要用 RGB 文件的哈希值统计独立布局数。
 
@@ -196,7 +196,7 @@ with application(renderer_gpu=6):
 
 ### 插 U 盘任务
 
-[配置](../tasks/config/insert_usb.yaml)在机箱和 U 盘的可达范围内单独改变两件物品的平面位置，机箱背面有三个带编号、可插入的 USB-A 插口。指令指定本轮的插口编号，只有插入对应插口才成功。单次预算 1500 步，即 60 s。抬升超过 20 mm 后插入，允许深度 9.6–10.5 mm，横向与竖向误差分别限制在 0.30、0.35 mm，旋转误差不超过 2.5°。释放后需检测到插接接触，两个刚体低速稳定至少 0.5 s。`metrics` 记录 `layout`、`port` 和两件物品各自的 X、Y 偏移。
+[配置](../tasks/config/insert_usb.yaml)在机箱和 U 盘的可达范围内单独改变两件物品的平面位置，机箱直接放在桌面上，背面有三个带编号、可插入的 USB-A 插口。指令指定本轮的插口编号，只有插入对应插口才成功。单次预算 1500 步，即 60 s。抬升超过 20 mm 后插入，允许深度 9.6–10.5 mm，横向与竖向误差分别限制在 0.30、0.35 mm，旋转误差不超过 2.5°。释放后需检测到插接接触，两个刚体低速稳定至少 0.5 s。`metrics` 记录 `layout`、`port` 和两件物品各自的 X、Y 偏移。
 
 ### 补齐骨牌链任务
 
@@ -208,79 +208,8 @@ with application(renderer_gpu=6):
 
 [拍照任务](../tasks/definitions/photograph_homework.py)只在有接触且快门行程达到 1.5 mm 时曝光。松开到行程小于 0.35 mm 才可重拍。以最近一次曝光为准。拍完再挪灯不会改变已有照片的分数。按键回弹、双手释放并稳定至少 0.45 s 后方可提交成功。
 
-相机臂可以俯看手机屏幕，手机后摄的实时图像驱动屏上取景框。快门接触后更新缩略图，拍摄失败也会更新。屏幕有一帧显示延迟，没有向策略增加相机通道。台灯在初始状态已照亮作业。
+相机臂可以俯看手机屏幕，手机后摄的 900 × 1200 图像以原分辨率写入屏幕纹理。快门接触后更新缩略图，拍摄失败也会更新。屏幕有一帧显示延迟，没有向策略增加相机通道。台灯在初始状态已照亮作业。
 
 按手机镜头的实际内参投影纸张四角。纸张中心距光轴不超过 7.5 mm，向上方向误差不超过 2.5°。四角均须入镜，纸面占画幅至少 60%，支架倾斜不超过 6°。在正文区域取 33 × 23 个采样点，检查各点和四角到镜头的视线。每个正文点还须看见台灯发光面上 19 个样本的至少 80%，计入入射角、出光角及距离衰减后，相对照度至少为 0.28。参考值取 450 mm 处正对光源且无遮挡时的照度。
 
 [遮挡检测](../tasks/core/sightlines.py)按物体和机器人各连杆的碰撞体包围盒近似。这个判据衡量构图、遮挡与台灯直射光，不评估文字识别率、传感器噪声或自动曝光。手机成片只在录制演示时保存。策略仍接收头部和两腕的相机观测。
-
-## 工程检查和物理假设
-
-离线测试覆盖配置、采样、观测边界、资产、计分反例、聚合和续跑。机械夹具在独立的 Isaac 进程中检查碰撞、支撑、行程和负载，适合在修改几何或材料后使用。
-
-```bash
-bash scripts/usd_python.sh -m unittest discover -s test -v
-bash scripts/usd_python.sh -m test.check_scene_catalog
-GPU=6 bash test/headless.sh -m test.check_clean_rounds all --seed 0 --rounds 50
-.venv/bin/python -m test.check_episode_results
-.venv/bin/python -m test.check_usb_fit
-.venv/bin/python -m test.check_domino_physics
-.venv/bin/python -m test.check_card_house_physics
-.venv/bin/python -m test.check_level_physics
-.venv/bin/python -m test.check_surface_physics
-.venv/bin/python -m test.check_dispatch_physics
-.venv/bin/python -m test.check_instrument_physics
-.venv/bin/python -m test.check_household_physics
-.venv/bin/python -m test.check_audio_mix
-.venv/bin/python -m test.check_spare_battery
-.venv/bin/python -m test.check_inspection
-.venv/bin/python -m test.check_random_episodes
-```
-
-`check_random_episodes` 对所有指定了工作台或灯具的任务，分别取第一个登记布局和三组参考场景。当前覆盖四项独立安装台任务和五项有照明限制的任务，共 27 对。检查场景约束、单步相机动作、显式提交，以及固定与可动组按布局和场景配对的结果。
-
-`check_clean_rounds` 逐轮调用普通场景的 `reset`，检查指令、布局编号、观测字段以及落稳后的物体位姿。小于 0.1 mm 和 0.1° 的差异视为相同，避免将仿真噪声当作新布局。再按布局编号、实验种子与轮号分别重放首轮。可以把 `all` 换成单项任务名。命令中的 GPU 编号按实际分配填写。
-
-在固定房间分别采集三个实验种子，再离线生成对照页。保留三个目录的相对位置，即可在浏览器中并排查看任意两轮。
-
-```bash
-for seed in 0 1 2; do
-    GPU=6 bash test/headless.sh -m test.check_clean_rounds all --seed "$seed" --rounds 50 --output "/tmp/rounds-$seed"
-done
-.venv/bin/python -m test.round_gallery /tmp/rounds-0 --compare /tmp/rounds-1 /tmp/rounds-2
-```
-
-打开 `/tmp/rounds-0/index.html`，选择任务并分别拖动 A、B 的轮次滑块。页面保留两轮实际指令和头部相机原图，用落稳后的实测位姿计算每个刚体的位移与转角。展开“查看模型配置与隐藏条件”可检查插口、划痕、空层等模型配置。只有设置了 USD 变体的任务显示这一项。
-
-在任一侧切换实验种子，轮号会保持不变。两个实验抽到相同布局时，点击“在 B 中查看 A 的布局”可以核对同一布置在不同执行顺序下的落稳位姿。
-
-要对照同一任务的不同录像，将 `--output` 设为[演示图册](demonstrations.md)下的 `validation/`。页面会从图册和 `takes/<任务名>/<布局编号>/` 查找本轮成功的固定场景录像。只有任务、布局编号和指令都匹配，且头部与四视角视频都存在时，才显示跳转按钮。轮次按钮上的数字与滑块使用相同的轮号。
-
-有关键帧索引时，可以把 A、B 设为同一轮，一侧保留初始观测，另一侧点击“主动观察”，直接查看镜头移到目标后的画面。也可以选两个不同轮次，分别查看操作和完成时的画面。初始图来自本次重置，其余三帧来自对应布局的头部录像，时间以录像起点为准。比较页会核对 `frames.json` 中的帧号顺序和源视频校验值。切换轮次后恢复初始图，位姿表始终比较落稳后的初态。电线和肩带的逐段位姿可以单独展开。
-
-复核具体案例时，点击页首“打开当前对照”，可以在新标签页恢复两侧所选的实验、布局和观察阶段。复制该标签页的链接即可再次定位，地址中不含图像或策略状态。打开本地相册时需要保留同一份目录和相对路径。
-
-每题目录中的 `rounds.json` 逐轮记录实验种子、轮号、布局编号、指令、图像校验值与物体位姿。位姿前 3 项是世界坐标，单位为毫米，后 9 项是按行排列的旋转矩阵。`replay.json` 记录两次首轮复现的最大平移误差及旋转矩阵之差的 Frobenius 范数。以上文件仅供离线检查，不能作为模型输入。将对照页写在演示图册的 `validation/` 子目录后，重新生成图册即可从每段录像进入本题的对照页。
-
-`check_episode_results` 单独抽取每项首个布局，在测试进程中把时限缩短为两帧并保持当前关节目标，检查动作块中断、超时、结果写入与恢复。它使用临时目录，不修改正式任务时限。
-
-夹具允许隔离关节和接触面。例如 USB 轴向试验固定机箱以测量插拔，正式任务中的机箱和 U 盘均为受重力的自由刚体。夹具通过代表机械可行性，不能当作真实机械臂完成全程或模型成功的证据。
-
-对要求夹起的物品，检测同一操作臂两指的接触与抬升高度。释放按任务所监测的物体与各机器人连杆之间的力低于阈值判断。休眠时接触报告可能消失，因此有支撑要求的任务还会记录有效接触历史并持续检查几何关系。测得零力不能证明绝对几何分离。摩擦、回弹、阻尼、印压等保留工程近似。运行时加载 USD，`properties.yaml` 供查阅与测试，参见[材质与参数](materials.md)。
-
-## 浏览初始观测与线索
-
-[完整操作视频及复现步骤](demonstrations.md)单独使用已知布局和仿真位姿规划动作。录像保留三个机器人镜头与一台旁观相机。旁观画面、布局信息和用于检查运动的轨迹仅在录制与分析环节可用。
-
-完整的房间、反光、相机臂视频和任务图册可按[场景说明](scenes.md)生成。下面的命令只生成任务图册。
-
-在仓库根目录运行以下两条命令。第一条使用[选定的评测种子与取景位置](../test/task_views.yaml)逐项启动环境，第二条将图片和说明汇成可离线使用的图册。需要 Linux 容器的 Vulkan 启动脚本时，可把第一条命令开头的 `.venv/bin/python -B` 换成 `bash test/headless.sh`。
-
-```bash
-.venv/bin/python -B -m test.render_task_views test/results/task_views
-.venv/bin/python -B -m test.build_task_gallery test/results/task_views --zip
-```
-
-打开输出目录里的 `index.html`，点“总览”或用左右方向键切换任务。每个任务目录的 `cam_head.png`、`cam_left_wrist.png`、`cam_right_wrist.png` 是 `reset` 的三路原始 RGB。画面为 640 × 480，使用默认房间、桌面和灯光，固定曝光 ISO 100、f/5、0.02 s，采样率 25 Hz。详细参数见[相机配置](../env_cfg/camera/default.yaml)和[渲染配置](../env_cfg/sim/default.yaml)。
-
-[展示脚本](../test/render_task_views.py)保存初始观测后才在临时图层改变头部相机位姿。线索图保留相同内参。取茶、清理卡纸、配平天平有脚本设置的展示状态，分别涉及开抽屉、掀打印机盖、移动游码。自由机位和摆拍状态仅说明线索位置。实际相机臂轨迹与抓取过程见[专家演示](demonstrations.md)。

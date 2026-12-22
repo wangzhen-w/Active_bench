@@ -7,6 +7,7 @@ from manifold3d import Manifold
 from .craft import inlay, print_variants, slot_screws, smooth_turns, text_solid
 from .instrument_parts import Assembly, NOTES, STOCK
 from .model import Model, box, plate, shaft, union
+from .trim import data_plate, place, ring, sticker, surround
 
 FADER = "https://tech.alpsalpine.com/e/products/detail/RS6011DP6003/"
 CHANNELS = (("Mic", 32, "Ivory"), ("Music", -32, "Tangerine"))
@@ -42,6 +43,17 @@ def chassis(m):
     m.part("Enclosure", shell - inside - union(holes), "Graphite")
     m.part("Sockets", union(sockets), "Ink")
     m.part("JackCollars", union(nuts), "Steel")
+    m.coating("WhiteInk", (.71, .68, .6), .51)
+    captions = (("LINE", -48), ("OUT", 0), ("MIC", 48))
+    m.detail("Connections", union(place(text_solid(text, 3.6), (38, y, 20), "x")
+                                  for text, y in captions), "WhiteInk")
+    m.detail("Washers", union(place(ring(9., 1.5, .31), (38, y, 34), "x")
+                              for y in (-48, 0, 48)), "Ink")
+    m.detail("CaseSeam", surround(176.6, 152.6, 9.3, .39, 1.3).translate((-50, 0, 50)), "Ink")
+    m.detail("SideSlots", union(place(plate(0, 0, .15, 3.65, 22., .3, 1.7),
+                                       (x, 76*sign, 32), "y" if sign > 0 else "-y")
+                                for x in range(-45, 22, 7) for sign in (-1, 1)), "Ink")
+    sticker(m, "ModelPlate", (-138, 0, 26), 56, 18, data_plate("MX 2", "STEREO", dark=True), side="-x")
     # No loose parts can enter the chassis. Preserve both stem openings above it.
     m.convex_collider("Chassis", shell ^ box(-50, 0, 22, 180, 160, 46), "Graphite")
 
@@ -73,6 +85,10 @@ def faceplate(m):
     m.part("Faceplate", deck - holes - union(slots), "Panel")
     m.part("Fasteners", heads, "Steel")
     m.part("ScreenPrint", union(markings), "Ink")
+    m.detail("TrackLine", union(surround(71.4, 7.2, 3.2, .61, .08).translate((MID, y, 57))
+                                 for y in (-32, 32)), "Graphite")
+    m.detail("Keylines", union(box(-81, y, 57.045, 101, .56, .09) for y in (-4.7, 4.7)), "Ink")
+    m.detail("Legend", lettering("MX  2     /     AUDIO", 3.75, -79, 0, 57), "Graphite")
 
     # Five convex regions around the two slots. The bearing connects the cap
     # to the frame, so its internal sliding surfaces need no extra constraints.
@@ -96,6 +112,8 @@ def cue_card(m):
     holes, heads = slot_screws(product((-17, 21), (-62, 62), (74.3,)))
     m.part("CardHolder", bridge - hollow - holes, "Graphite")
     m.part("HolderBolts", heads, "Steel")
+    m.detail("CardGasket", surround(52, 106, 5, 1.7, .22).translate((0, 0, 74.3)), "Ink")
+    m.detail("BridgeLine", surround(60, 142, 5, .59, .14).translate((4, 0, 74.3)), "Panel")
     m.convex_collider("Bridge", bridge, "Graphite")
 
     # The sealed edge is visible below the printed laminate. Cut the ink *into*
@@ -126,7 +144,7 @@ def frame():
     m.material("Card", (.029, .036, .046), .12, 0., 1250)
     m.material("Lettering", (.65, .60, .49), .12, 0., 1250)
     m.finish(["Graphite"], tile_mm=37)
-    m.finish(["Panel"], tile_mm=74, pattern="brushed")
+    m.finish(["Panel", "Steel"], tile_mm=74, pattern="brushed")
     m.gloss(["Laminate", "Card", "Lettering"])
     chassis(m)
     faceplate(m)

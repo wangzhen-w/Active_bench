@@ -1,11 +1,14 @@
 """Dual 13-inch monitors on a freestanding video rack. Dimensions in millimetres."""
 
-from manifold3d import CrossSection
+from hashlib import sha256
+
+import numpy as np
 from pxr import Gf, Sdf, UsdPhysics, UsdShade
 
-from .craft import smooth_turns
+from .craft import smooth_turns, text_solid
 from .instrument_parts import Assembly, NOTES, STOCK, bolts, disk, link
 from .model import box, face, plate, union
+from .trim import data_plate, place, ring, screws, sticker, surround
 
 
 FOLDER = "dual_monitors"
@@ -41,6 +44,10 @@ def frame():
         cap = plate(127, y, 847, 35, 45, 6, 5, 1)
         m.part(f"EndCap{i}", cap, "Charcoal")
         m.convex_collider(f"EndCap{i}", cap, "Charcoal")
+        m.detail(f"EndSeal{i}", surround(33, 42, 4.5, 1.1, .25).translate((127, y, 850)), "Rubber")
+    m.detail("MastTrim", surround(68, 95, 12, 1.9, .66).translate((127, 0, 48)), "Rubber")
+    m.detail("CableTrack", union(box(159.2, y, 326, .4, 1.8, 551) for y in (-21, 21)), "Rubber")
+    smooth_turns(m, "Mast", "Runner0", "Runner1", "Pads", "Ballast", "Crossbar")
     m.export(["Two weighted runners and a hollow pedestal on adjustable rubber feet."] + NOTES, STOCK)
 
 
@@ -56,6 +63,9 @@ def lift():
         m.collider(f"Wall{i}", (-96, sign*14.5, 0), (146, 4, 20), "Charcoal")
         m.collider(f"Flange{i}", (-96, 0, sign*12.5), (146, 33, 5), "Charcoal")
     bolts(m, "Bolts", [(0, y, 34) for y in (-24, 24)])
+    m.detail("SleeveCuff", place(surround(33.82, 30.82, 5.41, .6, 5.2), (-169, 0, 0), "x"), "Steel")
+    m.detail("SlideLine", union(box(-96, y, 15.16, 124, 1.4, .32) for y in (-10, 10)), "Steel")
+    smooth_turns(m, "Carriage", "Sleeve")
     m.export(["A vertical gas-spring carriage with a depth-adjustment sleeve.",
               "The collar uses an outer hull against everything except its own upright."] + NOTES, STOCK)
 
@@ -68,73 +78,41 @@ def spindle():
     m.part("Journal", pivot, "Charcoal")
     m.convex_collider("Slider", slide, "Alloy")
     m.convex_collider("Journal", pivot, "Charcoal")
-    smooth_turns(m, "Journal")
+    smooth_turns(m, "Journal", "Slider")
     m.export(["Nested extrusion ending at the vertical swivel."] + NOTES, STOCK)
 
 
+LAKE = "lago_disola_4k.hdr"
+SOURCE = "https://polyhaven.com/a/lago_disola"
+LAKE_HASH = "49b02525462f1e518bc39907277300d38bc611bbbc4703979d7881a9193c882c"
+
+
 def wallpaper(m, offset):
-    """Cut a single original lake panorama at the two panel crops. No overlay on the camera."""
-    def area(x, y, w, h):
-        return CrossSection.square((w, h), True).translate((x, y))
+    """Sample two LCD windows in one photographed landscape. The panel gap hides 20 mm."""
+    file = m.path.parent / "material" / LAKE
+    if sha256(file.read_bytes()).hexdigest() != LAKE_HASH:
+        raise ValueError(f"Expected the original {LAKE} from {SOURCE}")
+    m.material("LCD", (.012, .016, .019), .28, .06, 1440)
+    types = Sdf.ValueTypeNames
+    path = "/Looks/LCD/"
+    surface = UsdShade.Shader.Get(m.looks, path+"Surface")
+    uv = UsdShade.Shader.Define(m.looks, path+"PanelUV")
+    uv.CreateIdAttr("UsdPrimvarReader_float2")
+    uv.CreateInput("varname", types.Token).Set("st")
+    panel = UsdShade.Shader.Define(m.looks, path+"Panorama")
+    panel.CreateIdAttr("UsdUVTexture")
+    panel.CreateInput("file", types.Asset).Set(Sdf.AssetPath("../../material/"+LAKE))
+    panel.CreateInput("st", types.Float2).ConnectToSource(uv.CreateOutput("result", types.Float2))
+    panel.CreateInput("sourceColorSpace", types.Token).Set("raw")
+    panel.CreateInput("scale", types.Float4).Set(Gf.Vec4f(.53, .53, .53, 1.))
+    surface.CreateInput("emissiveColor", types.Color3f).ConnectToSource(panel.CreateOutput("rgb", types.Float3))
 
-    def ridge(points):
-        return CrossSection([[(-302, -90), (302, -90), *reversed(points)]])
+    def crop(xyz):
+        # Ridge at the panel join, horizon slightly below centre. The observer looks along +X.
+        return np.column_stack(((709 - .62*(xyz[:, 1]+offset))/1024,
+                                (276 + .62*(xyz[:, 2]-1.))/512))
 
-    sky = area(0, 0, 604, 160)
-    strokes = [
-        ("Mist", sky), ("Rose", area(0, 29, 604, 56)), ("Peach", area(0, 18, 604, 58)),
-        ("Sun", CrossSection.circle(19, circular_segments=64).translate((82, 29))),
-        ("Blush", ridge([(-302, 3), (-225, 54), (-203, 40), (-154, 56), (-132, 43),
-                         (-98, 51), (-60, 26), (-42, 36), (21, 12), (46, 20),
-                         (107, 4), (162, 36), (213, 16), (302, 61)])),
-        ("Iris", ridge([(-302, 52), (-255, 26), (-209, 32), (-161, 13), (-127, 23),
-                        (-96, 11), (-45, 18), (19, -3), (98, 6), (154, 0), (205, 13),
-                        (249, 7), (302, 23)])),
-        ("Denim", ridge([(-302, 26), (-208, 4), (-115, -5), (-100, 0), (-66, -3),
-                         (60, -15), (157, -3), (194, -10), (262, 10), (302, 13)])),
-        ("Lagoon", area(0, -53, 604, 78)),
-        ("Mist", area(0, -14.7, 604, 1.4)),
-        ("Deep", ridge([(-302, -2), (-269, -6), (-233, -20), (-175, -30), (-150, -39),
-                        (-105, -48), (-92, -55), (-18, -73), (104, -85), (140, -73),
-                        (228, -54), (302, -24)])),
-    ]
-    for i, width in enumerate((37, 21, 31, 13, 25, 9, 6)):
-        strokes.append(("Sun", area(82+(-1)**i*4, -19-5*i, width, 1.6)))
-    for x, y, w in ((-145, -30, 32), (-127, -25, 25), (-182, -21, 43),
-                    (156, -23, 34), (207, -22, 48), (181, -28, 22), (-9, -42, 64)):
-        strokes.append(("Mist", area(x, y, w, .84)))
-    for x, height in ((-284, 48), (-262, 62), (-239, 34), (230, 21),
-                      (249, 45), (271, 33), (287, 56)):
-        y = -44 if x < 0 else -48
-        tree = area(x, y, 1.4, height*.8)
-        for i, scale in enumerate((.24, .18, .13)):
-            base = y + height*(.27+i*.18)
-            tree += CrossSection([[(x-height*scale, base), (x+height*scale, base),
-                                  (x, base+height*.48)]])
-        strokes.append(("Deep", tree))
-    # Small sail, hull and reflection on the water.
-    strokes.extend([
-        ("Sun", CrossSection([[(-56, -23), (-56, 5), (-72, -23)],
-                              [(-53, -23), (-40, -23), (-53, 11)]])),
-        ("Deep", CrossSection([[(-76, -25), (-69, -30), (-43, -30), (-37, -25)]])),
-        ("Mist", area(-56, -34, 25, 1.5)),
-    ])
-    palette = dict(Mist=(.34, .68, .89), Peach=(1., .63, .40), Sun=(1., .92, .67),
-                   Blush=(.75, .29, .26), Iris=(.27, .18, .41), Denim=(.041, .10, .24),
-                   Deep=(.008, .025, .069), Lagoon=(.042, .29, .41), Rose=(.90, .50, .46))
-    for name, rgb in palette.items():
-        m.material(name, tuple(.13*v for v in rgb), .53, 0., 1440)
-        surface = UsdShade.Shader.Get(m.looks, f"/Looks/{name}/Surface")
-        surface.CreateInput("emissiveColor", Sdf.ValueTypeNames.Color3f).Set(Gf.Vec3f(*rgb) * .55)
-    canvas = area(0, 0, 280, 158)
-    for i, (ink, region) in enumerate(reversed(strokes)):
-        visible = canvas ^ region.translate((offset, 0))
-        if not visible.is_empty():
-            solid = visible.extrude(.65).rotate((90, 0, -90)).translate((-33.31, 0, 1))
-            m.part(f"Image{i}", solid, ink)
-            canvas -= visible
-    if not canvas.is_empty():
-        raise ValueError("The panorama has a gap in the active area")
+    m.part("Image", box(-33.635, 0, 1, .65, 280, 158), "LCD", uv=crop)
 
 
 def monitor(name, offset):
@@ -148,6 +126,13 @@ def monitor(name, offset):
     # The soft-touch case and the flush glass share a collision hull.
     m.convex_collider("Housing", housing, "Rubber")
     m.part("PowerDot", face(-34.04, -126, -83, .08, 2.5, 1.8, .8), "Ivory")
+    m.detail("PartingLine", place(surround(292.24, 176.24, 6.12, .2, .67), (-29, 0, 0), "x"), "Ink")
+    m.detail("Seal", place(surround(282.6, 160.6, 1.31, 1.28, .09), (-34, 0, 1), "-x"), "Ink")
+    m.detail("Brand", place(text_solid("A T L A S", 2.85), (-34, 0, -83), "-x"), "Alloy")
+    sticker(m, "Tag", (-20, 91, 0), 55, 18, data_plate("AV 13", "VIDEO PANEL", dark=True), side="x")
+    screws(m, "RearFasteners", [(-20, y, z) for y in (-130, 130) for z in (-73, 73)],
+           "Steel", "Ink", side="x", radius=2.34)
+    m.detail("Button", place(ring(5., 1., .46), (-20, -113, -23), "x"), "Ink")
     wallpaper(m, offset)
     bracket = face(-18, 0, 0, 4, 88, 86, 7, .8)
     lugs = union(disk(0, 0, z, 11, 5) + box(-8, 0, z, 16, 22, 5) for z in (-14.5, 14.5))
@@ -158,9 +143,11 @@ def monitor(name, offset):
                               for y in (-37.5, 37.5) for z in (-37.5, 37.5)), "Steel")
     m.frame("Top", (-27, 0, 78))
     m.frame("Glass", (-34, 0, 1))
+    smooth_turns(m, "Bezel", "VesaPlate")
     m.export(["292 × 176 × 14 mm panel with a recessed emissive LCD and 75 mm mount.",
               "The panel is a uniformly grippy outer hull. Vent slots, fasteners and internal wiring are omitted from collision.",
-              "The LCD shows a fixed landscape. Emission is tuned for the benchmark indoor lighting."] + NOTES, STOCK)
+              "The LCD shows Lago d'Isola, Andreas Mischok / Poly Haven (CC0). Indoor emission is estimated."] + NOTES,
+             STOCK + [SOURCE, "https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/4k/" + LAKE])
 
 
 def build():

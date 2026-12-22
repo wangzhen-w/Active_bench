@@ -4,7 +4,7 @@ import numpy as np
 from pydantic import Field
 
 from env.seed import sample_choice, sample_uniform
-from tasks.core.base_task import select_variant
+from tasks.core.base_task import LayoutKey, select_variant
 from tasks.core.instrument_task import InstrumentConfig, InstrumentTask, Limits, pitch_deg
 
 SWEEP_DEG = 216
@@ -41,6 +41,11 @@ def placement(seed):
 class SetTimerDial(InstrumentTask):
     Config = TimerConfig
     links = ("Frame", "Knob")
+
+    @staticmethod
+    def layout_key(seed):
+        span, start = layout(seed)
+        return LayoutKey(setting=start, variant=(span, target_min(seed)), offsets_mm=(placement(seed),))
 
     def instruction_for(self, seed):
         return self.config.instruction.format(minutes=target_min(seed))

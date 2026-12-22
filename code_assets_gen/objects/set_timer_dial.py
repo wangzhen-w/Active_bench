@@ -9,6 +9,7 @@ from pxr import UsdGeom
 from .craft import inlay, smooth_turns
 from .instrument_parts import Assembly, NOTES, STOCK, bolts, disk, front, label, link
 from .model import box, plate, union
+from .trim import place, ring
 
 FOLDER = "interval_timer"
 TILT_DEG = 35
@@ -46,6 +47,11 @@ def scale(m):
     inlay(m, "Bezel", front(bezel, 0, 0, 0), "Alloy",
           "BezelLine", front(rim, 0, 0, 0), "Charcoal")
     m.convex_collider("Dial", front(disk(0, 0, 1.7, 70, 3.4), 0, 0, 0), "Ivory")
+    m.detail("DialKeyline", front(ring(64.3, .46, .09, 128), 0, -3, 0), "Charcoal")
+    m.detail("ScaleRail", front(ring(47., .55, .08, 120), 0, -3, 0), "Oxblood")
+    m.detail("ChromedRim", front(ring(67.1, 1.08, .38, 128), 0, -4, 0), "Steel")
+    m.detail("DialSeat", front(ring(71.8, 1.76, .38, 128), 0, 0, 0), "Rubber")
+    m.detail("Series", front(label("IT  07", 3.1), 0, -3, -35), "Charcoal")
 
 
 def frame():
@@ -82,6 +88,12 @@ def frame():
     screws = union(fastener.translate((x, y, 177.2)) for x, y in product((-68, 68), (34, 52)))
     m.part("TopScrews", level(screws), "Steel")
     m.part("Identification", level(label("TIMER", 10).translate((0, 43, 177.2))), "Ivory")
+    m.detail("PanelReturns", front(union(box(x, 0, .09, .93, 142, .18) for x in (-74, 74)),
+                                    0, 0, 0), "Charcoal")
+    grating = union(place(plate(0, 0, .1, 32, 2.3, .2, 1.1), (s*78, 32, z),
+                          "x" if s == 1 else "-x")
+                    for s in (-1, 1) for z in range(45, 104, 7))
+    m.detail("Louvers", level(grating), "Ink")
     scale(m)
     smooth_turns(m, "Bezel", "BezelLine", "Cover", "TopScrews", "FaceScrews", "Housing")
     m.export(NOTES + ["Three face plates marked in minutes. Equal-density ABS inlay keeps mass invariant.",
@@ -90,7 +102,7 @@ def frame():
 
 
 def knob():
-    m = link(FOLDER, "Knob", ("Ink", "Red", "Ivory", "Steel", "Rubber", "Alloy"))
+    m = link(FOLDER, "Knob", ("Ink", "Red", "Ivory", "Steel", "Rubber", "Alloy"), brushed=True)
     shaft = front(disk(0, 0, 0, 6, 24), 0, 4, 0)
     m.part("Spindle", shaft, "Steel")
     m.convex_collider("Spindle", shaft, "Steel")
@@ -118,6 +130,10 @@ def knob():
         m.part(f"GripPad{i}", pad, "Rubber")
         m.collider(f"GripPad{i}", (9.7*side, -32, 0), (1.4, 19, 24), "Rubber")
     smooth_turns(m, "Handle", "Spindle", "Trim", "KnurledRim")
+    m.detail("IndexStripe", front(plate(0, 0, .07, 2.4, 16., .14, 1.), 0, -44.5, 8), "Red")
+    m.detail("HandleInsert", front(ring(3.9, .69), 0, -44.5, -9), "Steel")
+    m.detail("GripRidges", union(box(10.4*s, y, 0, .46, .81, 19)
+                                  for y in range(-39, -23, 3) for s in (-1, 1)), "Rubber")
     m.export(NOTES + ["Red tip points along +Z at the mid-point of the scale. The black vane is a counterbalance.",
                       "The grip has opposing elastomer pads, 20.8 mm across."], REFERENCES + STOCK)
 

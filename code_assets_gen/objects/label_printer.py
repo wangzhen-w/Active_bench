@@ -6,6 +6,7 @@ from pxr import Usd
 from .craft import (ABS, ALUMINIUM, ESTIMATES, STEEL, disk, footpads, inlay, metal, rubber,
                     slot_screws, smooth_turns, text_solid)
 from .model import Model, _physx, box, face, plate, shaft, union
+from .trim import data_plate, place, ring, sticker, surround
 
 PIVOT = (65, 0, 44)
 SOURCES = [ABS, ALUMINIUM, STEEL]
@@ -20,11 +21,12 @@ NOTES = [
 def _casing(m):
     m.material("Graphite", (.042, .056, .072), .45, 0., 1040, (.4, .31))
     m.material("Linen", (.75, .76, .73), .42, 0., 1040, (.4, .31))
-    m.material("Teal", (.026, .39, .44), .33, 0., 1040, (.55, .4))
+    m.material("Teal", (.019, .224, .242), .37, 0., 1040, (.55, .4))
     m.material("Slate", (.132, .159, .189), .52, 0., 1040, (.45, .31))
     rubber(m)
     metal(m)
     m.finish(["Linen", "Graphite", "Teal", "Slate"], tile_mm=41)
+    m.finish(["Aluminium", "Steel"], tile_mm=60, pattern="brushed")
 
 
 def _axle(x, y, z, r, length):
@@ -75,6 +77,11 @@ def printer():
                           for side in (-1, 1) for i in range(9)), "Rubber")
     m.part("Type", text_solid("LABEL", 8, .12).rotate((90, 0, -90)).translate((-60, 60, 25)), "Linen")
     m.part("Trim", face(-60.25, -56, 25, .5, 57, 3, 1.3), "Teal")
+    m.detail("CaseSeal", surround(120.44, 212.44, 11.2, .38, 1.17).translate((0, 0, 12)), "Rubber")
+    m.detail("FeedLights", union(shaft(-60.12, y, 25, 1.7, .24) for y in (-39, -35, -31)), "Linen")
+    for i, side in enumerate(("-y", "y")):
+        m.detail(f"VentRim{i}", place(surround(50, 20, 4, .77, .22), (0, (2*i-1)*106, 25), side), "Slate")
+    sticker(m, "Input", (60, -48, 25), 52, 17, data_plate("LP 210", "THERMAL", dark=True), side="x")
     _hinge(m, False)
     # Independent contact shapes keep the 9 mm retreat passage beneath each roller open.
     for i, x in enumerate((-40, 40)):
@@ -92,6 +99,10 @@ def printer():
             seat += _axle(x, side*91, 64, 9.5, 7)
             m.part(f"Bearing{i}{j}", seat-axle, "Graphite")
             m.convex_collider(f"Bearing{i}{j}", seat, "Graphite")
+            m.detail(f"BearingRing{i}{j}", place(ring(7, 2., .31), (x, side*94.5, 64),
+                                                   "y" if side == 1 else "-y"), "Steel")
+        m.detail(f"IdlerBands{i}", union(_axle(x, y, 64, 11.6, .97) - _axle(x, y, 64, 11.32, 1.5)
+                                         for y in (-85, 85)), "Steel")
     smooth_turns(m, "Base", "Shell", "Platen", "Knuckle0", "Knuckle1", "Roller0", "Roller1")
     _assembly_part(m, ["Chassis mass includes its 8 mm alloy bed. Internal electronics omitted."])
 
@@ -139,7 +150,18 @@ def cover():
     m.collider("LiftTab", (-76, 0, 70), (32, 34, 30), "Teal")
     grip = union(plate(-86+i*5, 0, 85.38, 1.8, 22, .76, .8) for i in range(5))
     m.part("Grip", grip, "Graphite")
-    smooth_turns(m, "Housing", "Cap", "LiftTab", "Knuckle0", "Knuckle1")
+    m.detail("CoverJoint", surround(120.4, 212.4, 11.2, .39, .85).translate((0, 0, 92.25)), "Slate")
+    m.detail("FeedSlot", place(surround(158., 8., 3.7, 1.37, .31), (-60, 0, 51), "-x"), "Graphite")
+    m.detail("ConsoleLip", surround(55, 65, 8.5, .62, .29).translate((-10, -62, 97.2)), "Steel")
+    m.detail("KeyCaps", union(place(text_solid(symbol, 4.6), (-22, y, 100.3), roll=-90)
+                              for symbol, y in (("+", -81), ("Ⅱ", -62), ("–", -43))), "Graphite")
+    m.detail("KeySeals", union(ring(6.81, .78, .28).translate((-22, y, 98.5))
+                               for y in (-81, -62, -43)), "Rubber")
+    m.detail("TopKeyline", surround(29., 132., 4., .72, .08).translate((33.4, 29, 97.2)), "Slate")
+    m.detail("Badge", place(text_solid("THERMAL   /   DIRECT", 3.36), (-36, 61, 97.2), roll=-90), "Graphite")
+    m.detail("TabLine", surround(32.49, 34.49, 4.24, .28, .83).translate((-76, 0, 59)), "Graphite")
+    sticker(m, "Service", (8, -106, 69), 63, 21, data_plate("LP 210", "LABEL PRINTER"), side="-y")
+    smooth_turns(m, "Housing", "Cap", "LiftTab", "Knuckle0", "Knuckle1", "Key0", "Key1", "Key2")
     _assembly_part(m, [
         "Printing is paused for maintenance. Power and electronics are not simulated.",
         "The hinge stop sets a nominal 0.2 mm clearance between the cover rim and the platen.",
@@ -195,6 +217,9 @@ def paper():
     strokes = union(box(i, 0, 44.035, width, 29, .07) for i, width in
                     ((-6, .7), (-4, 1.6), (-2, .6), (0, 1), (2, .6), (4, 1.6), (6, .7)))
     m.part("Barcode", strokes, "Ink")
+    # Matching perforations across both edges reveal nothing about the trapped end.
+    m.detail("Perforations", union(box(x, s*17., 44.04, .86, .68, .08)
+                                    for s in (-1, 1) for x in range(-6, 7, 2)), "Ink")
     m.export([ESTIMATES, "Scrap of self-adhesive label tape, already jammed and compressed in folds.",
               "The stiff laminated stack and exposed gold release liner move as one free rigid body.",
               "Thicknesses describe the stack, not a single sheet. No tearing, elastic bending or adhesion.",
@@ -205,7 +230,7 @@ def paper():
 
 def tray():
     m = Model("paper_scrap_tray", "Tray")
-    m.material("Blue", (.044, .23, .65), .46, 0., 1040, (.43, .35))
+    m.material("Blue", (.035, .133, .34), .48, 0., 1040, (.43, .35))
     m.material("White", (.81, .88, .97), .52, 0., 1040)
     m.finish(["Blue"], tile_mm=35)
     floor = plate(0, 0, 2, 144, 126, 4, 9., .6)
@@ -221,6 +246,8 @@ def tray():
         m.collider(f"Front{i}", (s*70.5, 0, 14), (3, 120, 20), "Blue")
         m.collider(f"Side{i}", (0, s*61.5, 14), (144, 3, 20), "Blue")
     m.frame("Floor", (0, 0, 4))
+    m.detail("Rim", surround(144.55, 126.55, 9.26, .42, 1.52).translate((0, 0, 20)), "Blue")
+    m.detail("Moulding", surround(144.43, 126.43, 9.2, .32, .85).translate((0, 0, 5)), "Blue")
     smooth_turns(m, "Tray")
     m.export([ESTIMATES, "Moulded ABS scrap tray. 138 x 120 mm usable pocket. The flush white inlay shares the ABS floor contact."],
              [ABS])

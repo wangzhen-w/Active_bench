@@ -1,15 +1,7 @@
 instruction: Set the empty adjustable measure to {ml} mL using the orange plunger. Let go and leave the base in place.
 max_steps: 1000
-evaluation_seeds: [
-  0, 1, 2, 3, 4, 5, 6, 7, 2141, 9, 2323, 11,
-  4981, 5475, 7304, 15, 16, 7692, 18, 19, 20, 8599, 1658, 6204,
-  25, 2986, 27, 29, 31, 7838, 7033, 35, 6452, 4166, 5284, 42,
-  43, 720, 45, 48, 49, 51, 53, 6355, 61, 66, 4178, 68,
-  7733, 4121, 1798, 90, 540, 121, 9662, 856, 1788, 126, 127, 2158,
-  130, 131, 4790, 1743
-]
 objects:
-  Riser: {asset: monitor_riser, position: [-0.144, -0.053, 0.76504]}
+  Riser: {asset: monitor_riser/standard, position: [-0.144, -0.053, 0.76504]}
   Measure: {asset: dosing_gauge, position: [-0.134, -0.053, 0.85508], yaw: -90}
 cue:
   kind: viewpoint

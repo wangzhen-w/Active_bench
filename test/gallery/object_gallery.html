@@ -1,0 +1,295 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Active Bench · 任务物体与贴图</title>
+<style>
+:root{color-scheme:light;--ink:#192434;--blue:#244c7e;--quiet:#566175;--line:#d8dee6;--pale:#e7edf6;
+ --sand:#ffbb75;--mono:Consolas,"Liberation Mono",monospace;
+ font:16px/1.55 Arial,"PingFang SC","Microsoft YaHei","Noto Sans CJK SC",sans-serif;color:var(--ink)}
+*{box-sizing:border-box;min-width:0}
+body,h1,h2,h3,figure,p,dl,dd{margin:0}
+body{background:#f5f4f1}
+a{color:var(--blue);text-decoration:none}
+a:hover{text-decoration:underline}
+:focus-visible{outline:3px solid #bf6a1c;outline-offset:3px}
+main,nav div{max-width:1408px;padding:0 32px;margin:auto}
+nav{background:#161f2d}
+nav div,header,.row,footer,figcaption{display:flex;gap:12px;align-items:center;justify-content:space-between}
+nav div{min-height:62px}
+nav a{color:white;font-size:15px}
+.brand{letter-spacing:.13em;font-size:14px;font-weight:bold}
+.brand b{color:var(--sand);margin-right:8px}
+header{margin:31px 0 10px;flex-wrap:wrap}
+h1,h2{letter-spacing:-.035em;line-height:1.3}
+h1{font-size:clamp(29px,3.6vw,42px)}
+h2{font-size:24px;overflow-wrap:anywhere}
+header strong{color:var(--blue);font-size:15px}
+p,footer,small,dt,figcaption{color:var(--quiet)}
+small,dt,figcaption,footer{font-size:14px}
+code{font:14px/1.45 var(--mono);overflow-wrap:anywhere}
+#filters,.maps,.layout,.metrics{display:grid;gap:18px}
+#filters{grid-template-columns:1.15fr 1fr 1fr;gap:16px;margin:22px 0 18px}
+label{display:grid;gap:5px;font-size:14px;color:var(--quiet)}
+select,button{font:inherit;color:var(--ink);border:1px solid #bec9d6;border-radius:7px;background:white;
+ padding:8px 12px;cursor:pointer;font-size:15px;min-height:40px;max-width:100%}
+select{width:100%;text-overflow:ellipsis}
+select:disabled{opacity:1;background:#e9ebee;color:var(--quiet);cursor:default}
+.layout{grid-template-columns:minmax(280px, .88fr) 2fr;align-items:start}
+aside,article{background:white;border:1px solid var(--line);border-radius:13px;padding:20px;overflow-wrap:anywhere}
+aside img{display:block;width:100%;aspect-ratio:4/3;border-radius:7px;background:var(--pale)}
+aside figcaption{margin:7px 0 17px}
+aside code{display:block;margin:4px 0 11px;color:var(--blue)}
+aside p{font-size:15px}
+aside details{margin-top:10px;font-size:15px}
+aside summary{cursor:pointer;color:var(--blue)}
+#vocabulary{display:grid;grid-template-columns:auto 1fr;gap:5px 12px;margin-top:8px}
+#vocabulary dd{font-size:14px;font-weight:400}
+#bodyInfo{margin-top:12px;border-top:1px solid var(--line);padding-top:12px}
+#mass{font-size:17px;margin:10px 0 13px;display:block}
+#source{display:grid;gap:6px}
+#source a{font-size:14px;overflow-wrap:anywhere}
+.row{flex-wrap:wrap}
+.row label{display:flex;align-items:center;gap:10px}
+.row select{width:220px;font-weight:600}
+#status{padding:4px 9px;background:var(--pale);color:#204672;border-radius:6px;font-size:14px}
+.maps{grid-template-columns:repeat(3,minmax(0,1fr));gap:15px;margin:16px 0 8px}
+.maps figcaption{margin:0 0 8px;gap:4px;flex-wrap:wrap}
+.maps b{font-size:16px;color:var(--ink)}
+.maps img,.swatch{display:block;aspect-ratio:1/1;width:100%;object-fit:contain;background:#e8ecf1;border-radius:7px}
+.maps img{cursor:zoom-in}
+.maps code{display:block;margin:7px 0 2px;font-size:13px}
+.maps small{display:block;font-size:13px}
+#constant{display:flex;align-items:center;gap:17px;margin:20px 0;flex-wrap:wrap}
+.swatch{width:145px;height:145px;border:1px solid var(--line)}
+#constant p{flex:1;min-width:min(220px,100%);font-size:15px}
+.metrics{grid-template-columns:repeat(5,minmax(0,1fr));padding:16px 0 14px;border-top:1px solid var(--line);margin-top:20px;gap:12px}
+dd{font-size:clamp(18px,2vw,26px);font-variant-numeric:tabular-nums;line-height:1.5;font-weight:600}
+#other{border-top:1px solid var(--line);margin-top:17px;padding-top:14px}
+#choices{display:flex;gap:7px;flex-wrap:wrap;margin:10px 0 4px}
+#choices button{font:14px var(--mono);padding:6px 11px;min-height:36px;display:flex;align-items:center;gap:7px;overflow-wrap:anywhere}
+#choices i{width:16px;height:16px;border:1px solid #949fab88;border-radius:50%;flex:none}
+button[aria-pressed="true"],button:hover{background:var(--blue);color:white;border-color:var(--blue)}
+footer{flex-wrap:wrap;margin-top:24px;padding:19px 0 38px;border-top:1px solid var(--line)}
+[hidden]{display:none!important}
+@media(max-width:1000px){
+ main,nav div{padding:0 17px}
+ .layout{grid-template-columns:minmax(250px,.8fr) 1.8fr;gap:14px}
+ .maps{gap:11px}
+ article,aside{padding:15px}
+ .metrics{grid-template-columns:repeat(3,1fr)}
+}
+@media(max-width:805px){
+ .layout{grid-template-columns:1fr}
+ aside{display:grid;grid-template-columns:.8fr 1fr;gap:14px}
+ aside figcaption{margin-bottom:0}
+ #filters{gap:9px}
+}
+@media(max-width:590px){
+ nav div,main{padding:0 12px}
+ .brand,nav a{font-size:13px}
+ header{margin-top:21px;gap:6px}
+ p{font-size:15px}
+ #filters{grid-template-columns:1fr 1fr}
+ #filters label:first-child{grid-column:span 2}
+ #filters select{padding:7px 6px;font-size:14px}
+ aside{display:block}
+ aside figcaption{margin-bottom:14px}
+ .maps{grid-template-columns:1fr}
+ .maps figure{display:grid;grid-template-columns:minmax(110px,44%) 1fr;gap:6px 11px;align-items:start}
+ .maps figure a{grid-row:1/4;grid-column:1}
+ .maps figure figcaption,.maps figure code{margin:0}
+ .row label{width:100%}
+ .row select{flex:1;min-width:0}
+ #choices button{font-size:13px;padding:6px}
+ dt{font-size:13px}
+}
+</style>
+</head>
+<body>
+<nav><div><a class="brand" href="../index.html"><b>←</b> ACTIVE BENCH</a><a id="taskView">查看完整任务 ↗</a></div></nav>
+<main>
+<header><h1>任务物体与贴图</h1><strong id="counts"></strong></header>
+<p>选择物体和表面，检查 <code>material.usda</code> 实际连接的图片。点击可查看原始 PNG 或下载 HDR。仿真从 USD 读取物理参数。策略不会收到这里的资产记录。</p>
+<div id="filters">
+<label>任务<select id="task"></select></label>
+<label>物体<select id="product"></select></label>
+<label>刚体部件<select id="body"></select></label>
+</div>
+<div class="layout">
+<aside>
+<figure><a id="cueLink"><img id="cue" alt=""></a><figcaption><span id="cueLabel"></span><span id="cueID"></span></figcaption></figure>
+<div>
+<h2 id="name"></h2><code id="path"></code>
+<p lang="en" id="description"></p>
+<p>英文指代　<span lang="en" id="phrases"></span></p>
+<details><summary>名称、颜色、材质与其他属性</summary>
+<dl id="vocabulary"></dl></details>
+<p lang="en" id="bodyInfo"></p>
+<strong id="mass"></strong><div id="source"></div>
+</div>
+</aside>
+<article>
+<div class="row"><label>表面<select id="surface"></select></label><span id="status"></span></div>
+<div class="maps" id="maps"></div><div id="constant"></div>
+<small id="appearance"></small>
+<dl class="metrics" id="metrics"></dl>
+<small id="contact"></small>
+<div id="other"><strong>当前刚体的全部表面</strong><div id="choices"></div>
+<small>色点按着色器的底色常量显示。名称旁的 ▧ 表示连接了贴图。</small></div>
+</article>
+</div>
+<footer><span>材质参数为工程估计。装配件可含互斥的刚体变体，质量按所选文件夹列出。</span>
+<a href="#pack_spare_battery/battery_charger/0/Window">充电座反光窗 ↗</a>
+<a href="#mark_surface_defect/inspection_tray/0/Wear">擦痕的法线与粗糙度 ↗</a></footer>
+</main>
+<script>
+const data=/*DATA*/;
+const $=id=>document.getElementById(id);
+const tasks=Object.keys(data.tasks);
+const products=Object.values(data.products);
+const nBodies=products.reduce((sum,p)=>sum+p.bodies.length,0);
+$('counts').textContent=products.length+' 种物体　/　'+nBodies+' 个刚体条目　/　'+data.textureCount+' 张贴图';
+function node(tag,txt){
+ const n=document.createElement(tag);n.textContent=txt;return n;
+}
+function fill(id,items,labels,selected){
+ const box=$(id);
+ box.replaceChildren(...items.map((key,i)=>new Option(labels[i],key)));
+ box.value=selected;
+ box.disabled=items.length<2;
+}
+function file(label,url){
+ const a=node('a',label);a.href=url;a.download=url.split('/').pop();return a;
+}
+function num(x,d=3){return Number(x.toFixed(d))}
+function rgb(linear){
+ const f=v=>Math.round(255*(v<=.0031308?12.92*v:1.055*Math.pow(v,1/2.4)-.055));
+ return 'rgb('+linear.map(f).join(',')+')';
+}
+function formula(m){
+ const s=num(m.scale[0]),b=num(m.bias[0]);
+ return (s===1?'原值':'原值 × '+s)+(b===0?'':(b<0?' − ':' + ')+Math.abs(b));
+}
+function texture(label,m){
+ const fig=node('figure','');
+ const caption=node('figcaption','');
+ caption.append(node('b',label),node('span',m.space));
+ const a=node('a','');a.href=m.file;a.target='_blank';a.rel='noopener';
+ const filename=m.file.split('/').pop();
+ const image=node('img','');image.src=m.file;image.alt=label+' · '+filename;
+ a.append(image);
+ fig.append(caption,a,node('code',filename),node('small',formula(m)));
+ return fig;
+}
+function metric(label,value){
+ const item=node('div','');
+ item.append(node('dt',label),node('dd',value));
+ return item;
+}
+function showSurface(body,selected){
+ const s=body.surfaces[selected];
+ const textured=!!s.maps.diffuseColor;
+ const emission=s.maps.emissiveColor;
+ $('status').textContent=emission?'自发光贴图':textured?'三张贴图':s.emission?'自发光':'常量着色';
+ $('maps').hidden=!textured;$('constant').hidden=textured;
+ $('maps').replaceChildren();$('constant').replaceChildren();
+ if(textured){
+  $('maps').append(texture('底色',s.maps.diffuseColor),texture('法线',s.maps.normal),texture('粗糙度',s.maps.roughness));
+  $('appearance').textContent='底色按 sRGB 解码。法线与粗糙度按原始数值读取，图下列出着色器换算。';
+ }else{
+  const swatch=node('div','');swatch.className='swatch';swatch.style.backgroundColor=rgb(s.color);
+  const text=node('p','线性 RGB　'+s.color.map(x=>num(x,4)).join(' / '));
+  text.append(node('br',''),'粗糙度　'+num(s.roughness),node('br',''),'该表面使用固定参数和几何法线。');
+  $('constant').append(swatch,text);
+  $('appearance').textContent='色块仅为底色预览，实际外观还取决于光照、几何和视角。';
+ }
+ if(s.clearcoat){
+  $('appearance').textContent+='　透明涂层权重 '+num(s.clearcoat)+'，涂层粗糙度 '+num(s.clearcoatRoughness)+'，折射率 '+num(s.ior)+'。';
+ }
+ if(emission){
+  $('appearance').append(node('br',''),file(emission.file.split('/').pop(),emission.file),
+    '　自发光 · '+emission.space+' · '+formula(emission));
+ }else if(s.emission){
+  $('appearance').textContent+='　自发光 RGB　'+s.emission.map(v=>num(v,4)).join(' / ');
+ }
+ const value=k=>s[k]===undefined?'—':num(s[k]);
+ $('metrics').replaceChildren(metric('金属度',value('metallic')),metric('密度 kg/m³',value('density_kg_m3')),
+  metric('静摩擦系数',value('static')),metric('动摩擦系数',value('dynamic')),metric('恢复系数',value('restitution')));
+ $('contact').textContent=s.static===undefined?'这个材质没有单独定义接触参数。横线代表未设值。':
+  '摩擦与恢复系数由物理材质指定。实际接触取决于两侧碰撞体的材质绑定。';
+ if(s.surface_only)$('contact').textContent='表面细节由主体承载，无独立质量或接触参数。';
+ if(s.stiffness_N_m!==undefined){
+  $('contact').textContent+='　接触刚度 '+num(s.stiffness_N_m)+' N/m，阻尼 '+num(s.damping_Ns_m)+' N·s/m。';
+ }
+ $('choices').replaceChildren();
+ for(const [name,material] of Object.entries(body.surfaces)){
+  const b=node('button',name+(Object.keys(material.maps).length?' ▧':''));
+  const dot=node('i','');dot.style.backgroundColor=rgb(material.color);b.prepend(dot);
+  b.setAttribute('aria-pressed',String(selected===name));b.onclick=()=>go(name);
+  $('choices').append(b);
+ }
+}
+function render(){
+ const [task,key,index,choice]=location.hash.slice(1).split('/');
+ const id=tasks.includes(task)?task:tasks[0];
+ const group=data.tasks[id],list=group.assets;
+ const asset=list.find(name=>encodeURIComponent(name)===key)||list[0];
+ const product=data.products[asset];
+ const paths=product.bodies.map(b=>b.path);
+ const base=Math.max(0,paths.indexOf(asset+'/Frame'));
+ const i=Number.isInteger(+index)&&+index>=0&&+index<paths.length?+index:base;
+ const body=product.bodies[i];
+ const surfaces=Object.keys(body.surfaces);
+ const first=surfaces.find(n=>body.surfaces[n].maps.diffuseColor)||surfaces[0];
+ const surface=surfaces.includes(choice)?choice:first;
+ $('task').value=id;
+ fill('product',list,list.map(k=>data.products[k].label),asset);
+ fill('body',paths.map((_,j)=>j),paths.map(path=>path.split('/').pop()),i);
+ fill('surface',surfaces,surfaces.map(n=>n+(Object.keys(body.surfaces[n].maps).length?' ▧':'')),surface);
+ $('taskView').href=(data.videos?'../index.html#':'../tasks/index.html#')+id;
+ if(data.videos)$('taskView').textContent='返回完整视频 ↗';
+ const seed=group.examples[asset];
+ const example=!data.videos&&seed!==undefined;
+ const frame=example?'model_'+seed:'cue_'+group.cue;
+ $('cue').src=data.videos?'../episodes/'+id+'/cue.png':'../tasks/'+id+'/'+frame+'.png';
+ $('cue').alt=example?product.label+' · 自由机位':group.title+' · 任务线索视角';
+ $('cueLink').href=example?$('cue').src:$('taskView').href;
+ $('cueLabel').textContent=example?'所选实例 · 自由机位':data.videos?'所属任务的录像帧':'所属任务的线索图';
+ $('cueID').textContent=example?'布局 '+seed:'No. '+String(tasks.indexOf(id)+1).padStart(2,'0');
+ $('name').textContent=product.label;
+ const folders=['assets','object',...body.path.split('/')];
+ $('path').replaceChildren(...folders.flatMap(name=>[name+'/',document.createElement('wbr')]));
+ $('description').textContent=product.description;
+ $('phrases').textContent=product.phrases.join(' / ');
+ const fields={name:'名称',color:'颜色',material:'材质',size:'尺寸',shape:'形状',function:'用途'};
+ $('vocabulary').replaceChildren(...Object.entries(fields).flatMap(([key,label])=>{
+  const terms=node('dd',product.caption[key].join(' · '));
+  terms.lang='en';
+  return [node('dt',label),terms];
+ }));
+ $('bodyInfo').hidden=body.path===asset;
+ $('bodyInfo').textContent=body.description;
+ const masses=Object.values(body.mass_g);
+ const range=[...new Set([Math.min(...masses),Math.max(...masses)])].map(x=>num(x)).join(' – ');
+ $('mass').textContent=(body.path===asset?'物体质量':'所选刚体质量')+'　'+range+' g';
+ $('source').replaceChildren(file('实例描述 · description.json',asset+'/description.json'),
+                             file('物体属性 · properties.yaml',asset+'/properties.yaml'));
+ if(body.path!==asset)$('source').append(file('刚体属性 · properties.yaml',body.path+'/properties.yaml'));
+ $('source').append(file('材质图层 · material.usda',body.path+'/material/material.usda'));
+ showSurface(body,surface);
+}
+function go(surface){
+ location.hash=[$('task').value,encodeURIComponent($('product').value),$('body').value,surface].join('/');
+}
+fill('task',tasks,tasks.map((id,i)=>String(i+1).padStart(2,'0')+'　'+data.tasks[id].title),tasks[0]);
+$('task').onchange=()=>{location.hash=$('task').value};
+$('product').onchange=()=>{location.hash=$('task').value+'/'+encodeURIComponent($('product').value)};
+$('body').onchange=()=>go('');
+$('surface').onchange=()=>go($('surface').value);
+window.addEventListener('hashchange',render);
+render();
+</script>
+</body>
+</html>

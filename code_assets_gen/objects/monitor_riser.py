@@ -1,17 +1,19 @@
-"""Free-standing monitor shelf shared by the three small bench instruments."""
+"""Free-standing monitor shelf shared by the balance and volume gauge."""
 
 from .craft import BEECH, ESTIMATES, STEEL, slot_screws, smooth_turns
 from .dispatch import SILICONE, feet, silicone
 from .model import Model, plate
+from .trim import surround
 
 
 def build():
-    m = Model("monitor_riser", "MonitorRiser")
+    m = Model("monitor_riser/standard", "MonitorRiser")
+    m.finish_seed = 614241388  # Keep the shared shelf grain independent of its library path.
     m.material("Beech", (.31, .151, .062), .43, 0, 710, (.56, .41), .09)
     m.material("Graphite", (.034, .042, .051), .37, .35, 7850, (.43, .32))
     m.material("Steel", (.39, .42, .47), .28, .86, 7850)
     silicone(m)
-    m.finish(["Beech"], tile_mm=170, pattern="wood")
+    m.finish(["Beech"], tile_mm=380, pattern="wood")
     m.finish(["Graphite"], tile_mm=40, pattern="powder")
 
     # A 16 mm board on two rectangular, welded steel frames. Keep the
@@ -20,6 +22,7 @@ def build():
     holes, screws = slot_screws([(x, y, 90) for y in (-184, 184) for x in (-82, 82)], 3.2)
     m.part("Shelf", deck - holes, "Beech")
     m.part("Screws", screws, "Steel")
+    m.detail("Edging", surround(245, 419, 11.5, .65, .4).translate((0, 0, 74.96)), "Beech")
     m.convex_collider("Shelf", deck, "Beech")
     feet(m, 94, 184, 9)
     for side, y in enumerate((-184, 184)):

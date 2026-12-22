@@ -8,6 +8,7 @@ from pxr import Gf, Sdf, UsdGeom, UsdShade
 from .craft import disk, lathe, slot_screws, smooth_turns, text_solid
 from .instrument_parts import Assembly, STOCK, link, prism
 from .model import box, plate, union
+from .trim import place, ring, screws, surround
 
 FOLDER = "clevis_fixture"
 AXIS_MM = 163
@@ -59,9 +60,9 @@ def frame():
         return shape.translate((0, 0, -AXIS_MM)).rotate((-SLOPE_DEG, 0, 0)).translate((0, 0, AXIS_MM))
 
     base = upright(plate(0, 0, 7, 200, 206, 10, 8, .9))
-    cuts, screws = slot_screws([(x, y, 12) for x in (-88, 88) for y in (-91, 91)], 3)
+    cuts, fasteners = slot_screws([(x, y, 12) for x in (-88, 88) for y in (-91, 91)], 3)
     m.part("Footplate", base-upright(cuts), "Iron")
-    m.part("Hardware", upright(screws), "Steel")
+    m.part("Hardware", upright(fasteners), "Steel")
     m.convex_collider("Footplate", base, "Iron")
     for i, (x, y) in enumerate(((-80, -79), (80, -79), (-80, 79), (80, 79))):
         pad = upright(disk(x, y, 1, 11, 2))
@@ -83,6 +84,20 @@ def frame():
     for i, sign in enumerate((-1, 1)):
         prism(m, f"Stop{i}", (sign*85, 0, AXIS_MM-37), (6, 24, 36), "Ultramarine", 1)
     m.part("Badge", upright(text_solid("12 mm", 6).translate((44, -88, 12))), "Alloy")
+    m.detail("DeckLip", upright(surround(193, 199, 5.5, 1., .18).translate((0, 0, 12))), "Steel")
+    m.detail("StampLine", upright(surround(47, 14, 3.2, .84, .14).translate((44, -88, 12))), "Alloy")
+    m.detail("Stamp", upright(text_solid("CJ 12     /     FIXTURE", 4.8).translate((-45, -88, 12))), "Alloy")
+    for i, sign in enumerate((-1, 1)):
+        side = "y" if sign == 1 else "-y"
+        xyz = (0, 30*sign, AXIS_MM)
+        m.detail(f"BushingSeat{i}", place(ring(13.2, 2.19, .35), xyz, side), "Steel")
+        m.detail(f"BushingRelief{i}", place(ring(10.45, .46, .13), xyz, side), "Ink")
+        screws(m, f"FaceBolts{i}", [(x, 30*sign, AXIS_MM+z)
+                                     for x in (-19, 19) for z in (-16, 16)], "Steel", "Ink", side=side)
+        joint = surround(31, 27, 4.5, 1.45, .66).translate((sign*58, 65*sin(SLOPE), 12))
+        m.detail(f"RiserSeat{i}", upright(joint), "Steel")
+    screws(m, "SaddleBolts", [(x, y, AXIS_MM-55) for x in (-57, 57) for y in (-21, 21)],
+           "Steel", "Ink", radius=3.4)
     smooth_turns(m, "Footplate", "Hardware", "Rail")
     m.export(NOTES + ["Metal guide bushings use 16 sectors around the open throats."], REFS)
 
@@ -107,6 +122,11 @@ def handle(m, x, y, start, tint, label):
         m.part(f"Pad{i}", upright(box(s*13.7, 0, 20, *size)), "Rubber")
         m.collider(f"Pad{i}", centre, size, "Rubber", angles=(-SLOPE_DEG, 0, 0))
     m.part("Label", upright(text_solid(label, 6).rotate((0, 0, 180)).translate((0, 0, 35))), "Ivory")
+    m.detail("GripTrim", upright(surround(26.54, 28.54, 3.27, .33, 1.1).translate((0, 0, 4))), "Alloy")
+    m.detail("BadgeLip", upright(surround(22.1, 23.7, 2.3, .71).translate((0, 0, 35))), "Rubber")
+    m.detail("ThumbRibs", upright(union(box(s*14.4, 0, z, .36, 17., .88)
+                                        for s in (-1, 1) for z in range(11, 32, 4))), "Rubber")
+    smooth_turns(m, "Grip", "Arm")
     m.frame("Handle", (x, y + 22*sin(SLOPE), 22*cos(SLOPE)))
 
 

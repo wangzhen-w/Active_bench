@@ -1,28 +1,23 @@
-instruction: Slide the orange counterweight until the red needle settles in the green band. Let go and leave the scale in place.
+instruction: Slide the orange counterweight until the red needle settles in the green band. Let go and leave the scale and brass weight in place.
 max_steps: 1250
-# Cross seven sealed brass charges with four starting positions.
-evaluation_seeds: [
-  0, 1, 2, 3, 4, 1297, 6, 7, 8, 9, 10, 11,
-  12, 13, 14, 15, 16, 17, 2259, 19, 20, 21, 4450, 26,
-  934, 28, 9553, 33, 34, 2480, 3870, 5961, 38, 6814, 2096, 3144,
-  956, 47, 2295, 3471, 7362, 8507, 61, 63, 68, 3282, 70, 4697,
-  77, 3336, 93, 6012, 1861, 9142, 4112, 132, 1328, 134, 5536, 136,
-  137, 5294, 4345, 140
-]
 
 objects:
-  Riser: {asset: monitor_riser, position: [-0.075, 0.078, 0.76504]}
+  Riser: {asset: monitor_riser/standard, position: [-0.075, 0.078, 0.76504]}
   Scale: {asset: beam_balance, position: [-0.075, 0.115, 0.85508], yaw: -90}
 
 cue:
   kind: hidden
-  description: Which way does the needle in the tilted window move as the poise crosses the calibrated gram scale?
+  description: What mass is stamped on the brass weight, and where does the red needle settle relative to the green band?
 
 success:
   contact_n: 0.03
   base_motion_mm: 8
   base_rotation_deg: 3
   level_deg: 0.68
+  weight_shift_mm: 2
+  weight_gap_mm: 0.15
+  weight_tilt_deg: 2
+  support_fraction: 0.5
   linear_mm_s: 2
   angular_rad_s: 0.018
   stable_s: 0.75

@@ -5,7 +5,7 @@ from pathlib import Path
 
 import yaml
 
-from .core.base_task import BaseTask
+from .core.base_task import BaseTask, asset_entry
 
 _ROOT = Path(__file__).parent
 
@@ -42,7 +42,7 @@ def list_tasks(suite: str = "all") -> list[str]:
     return list(CORE_TASKS)
 
 
-def load_task(name: str, *, check_assets=True) -> BaseTask:
+def task_class(name: str) -> type[BaseTask]:
     code = _ROOT / "definitions" / f"{name}.py"
     path = _ROOT / "config" / f"{name}.yaml"
     if not name.isidentifier() or not (code.is_file() or path.is_file()):
@@ -55,6 +55,12 @@ def load_task(name: str, *, check_assets=True) -> BaseTask:
     task_type = getattr(module, class_name, None)
     if not isinstance(task_type, type) or not issubclass(task_type, BaseTask):
         raise TypeError(f"{code} must define {class_name} as a subclass of BaseTask")
+    return task_type
+
+
+def load_task(name: str, *, check_assets=True) -> BaseTask:
+    task_type = task_class(name)
+    path = _ROOT / "config" / f"{name}.yaml"
     raw = yaml.safe_load(path.read_text(encoding="utf-8"))
     try:
         config = task_type.Config.model_validate(raw)
@@ -62,6 +68,8 @@ def load_task(name: str, *, check_assets=True) -> BaseTask:
         raise ValueError(f"{path}: {exc}") from exc
     if check_assets:
         for obj in config.objects.values():
-            if not obj.entry.is_file():
-                raise FileNotFoundError(f"{path}: missing object {obj.entry}")
+            for asset in obj.asset_ids:
+                entry = asset_entry(asset)
+                if not entry.is_file():
+                    raise FileNotFoundError(f"{path}: missing object {entry}")
     return task_type(config)

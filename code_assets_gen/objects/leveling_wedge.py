@@ -5,10 +5,12 @@ from itertools import product
 from manifold3d import CrossSection, Manifold
 from pxr import Sdf, Usd, UsdGeom, UsdShade
 
-from .craft import ABS, ALUMINIUM, BEECH, ESTIMATES, STEEL, annular_contacts, disk, lathe, slot_screws, smooth_turns
+from .craft import (ABS, ALUMINIUM, BEECH, ESTIMATES, STEEL, annular_contacts, disk, lathe,
+                    slot_screws, smooth_turns, text_solid)
 from .dispatch import SILICONE
 from .instrument_parts import MATERIALS
 from .model import Model, _physx, box, face, plate, union
+from .trim import data_plate, place, ring as rim, screws, sticker, surround
 
 LEVEL_X = -56
 FLOOR = 115.2
@@ -59,6 +61,7 @@ def ball_level(m):
     m.part("Lens", window, "Acrylic")
     m.convex_collider("Lens", window, "Acrylic")
     m.frame("LevelCentre", (LEVEL_X, 0, FLOOR + RADIUS))
+    m.detail("Bezel", rim(23.8, .95, .21, sides).translate((LEVEL_X, 0, 125.5)), "Alloy")
     smooth_turns(m, "LevelMount", "Lens", "LevelBowl")
 
 
@@ -83,12 +86,13 @@ def level_ball():
 
 
 def shelf():
-    m = Model("adjustable_shelf", "AdjustableShelf")
+    m = Model("monitor_riser/adjustable", "AdjustableShelf")
+    m.finish_seed = 3674839445  # Preserve the grain when grouping the two shelves.
     for mat in ("Charcoal", "Alloy", "Steel"):
         m.material(mat, *MATERIALS[mat])
     m.material("Rubber", (.68, .64, .55), .74, 0, 1120, (.92, .72))
     m.material("Beech", (.39, .22, .11), .48, 0, 710, (.56, .41), .08)
-    m.finish(["Beech"], tile_mm=178, pattern="wood")
+    m.finish(["Beech"], tile_mm=342, pattern="wood")
     m.finish(["Alloy"], tile_mm=44, pattern="brushed")
     m.finish(["Charcoal"], tile_mm=35, pattern="powder")
     feet = [("FrontLeft", -75, 167), ("FrontRight", -75, -167),
@@ -97,6 +101,7 @@ def shelf():
     holes, caps = slot_screws([(x, y, 114) for _, x, y in feet], radius=3.6)
     m.part("Shelf", deck - holes, "Beech")
     m.part("CapScrews", caps, "Steel")
+    m.detail("Edge", surround(186.38, 396.38, 12.19, .27, .83).translate((0, 0, 102)), "Beech")
     m.convex_collider("Shelf", deck, "Beech")
     ball_level(m)
     variants = {}
@@ -105,10 +110,13 @@ def shelf():
         flange = disk(x, y, 96, 16, 4)
         tube = post + flange - disk(x, y, 56, 11.5, 74)
         m.part(name+"Post", tube, "Charcoal")
+        m.detail(name+"Collar", rim(14.36, .41, 1.).translate((x, y, 23)), "Alloy")
         m.convex_collider(name+"Post", post, "Charcoal")
         m.convex_collider(name+"Flange", flange, "Charcoal")
         shaft = disk(x, y, 23.5, 11, 33) - disk(x, y, 26, 9, 31)
         m.part("Stem", shaft, "Alloy", name)
+        thread = union(rim(11.24, .31, .63, 40).translate((x, y, z)) for z in range(8, 20, 2))
+        m.detail("Thread", thread, "Steel", name)
         m.convex_collider("Stem", disk(x, y, 23.5, 11, 33), "Alloy", name)
         shoe = disk(x, y, 5.5, 12, 3)
         m.part("Socket", shoe, "Charcoal", name)
@@ -132,12 +140,13 @@ def shelf():
 
 
 def display():
-    m = Model("portable_display", "PortableDisplay")
+    m = Model("desktop_monitor/portable", "PortableDisplay")
     for name in ("Rubber", "Alloy", "Ink", "Charcoal", "Green"):
         m.material(name, *MATERIALS[name])
     m.material("Glass", (.016, .022, .033), .22, .12, 2470, (.48, .34))
     m.finish(["Alloy"], tile_mm=40, pattern="brushed")
     m.finish(["Charcoal"], tile_mm=45, pattern="powder")
+    m.finish(["Glass"], tile_mm=304, pattern="screen")
     pads = []
     for i, (x, y) in enumerate(product((-42, 42), (-55, 55))):
         pad = plate(x, y, 1, 13, 18, 2, 3)
@@ -163,6 +172,15 @@ def display():
     m.part("LCD", screen, "Glass")
     m.convex_collider("Display", case, "Charcoal")
     m.part("Status", face(-16.06, -133, 23, .12, 3, 1.6, .72), "Green")
+    m.detail("DisplaySeat", place(surround(306, 176, 3.5, .96), (-16, 0, 116), "-x"), "Ink")
+    m.detail("Name", place(text_solid("S E R I E S    14", 3.4), (-16, 0, 23.8), "-x"), "Alloy")
+    m.detail("EnclosureSeam", place(surround(318.4, 190.4, 7.2, .24, .79), (-12, 0, 113), "x"), "Ink")
+    m.detail("MountRing", place(surround(77, 68, 8, 1.36, .32), (-2, 0, 112), "x"), "Ink")
+    screws(m, "Fixings", [(-2, y, z) for y in (-31, 31) for z in (88, 136)],
+           "Alloy", "Ink", side="x", radius=2.55)
+    sticker(m, "Manufacturer", (-2, -92, 115), 67, 22, data_plate("PV 14", "WIDE LCD", dark=True), side="x")
+    m.detail("ColumnTrim", surround(16, 45, 5, .93, .63).translate((23, 0, 8)), "Ink")
+    smooth_turns(m, "Foot", "Pillar", "Housing", "Hub")
     m.export([
         "A sleeping 14 inch secondary display with a brushed pedestal and four silicone pads.",
         "The monitor rests freely on the shelf. The locked hub is one solid with the pedestal.",
@@ -184,6 +202,10 @@ def wedge():
     grooves = union(box(x, 0, 1 + (101-x)/5, 1.2, 24, .86) for x in range(15, 99, 4))
     flute = union(box(x, 0, 24, 1.3, 22, 1.7) for x in range(-7, 8, 4))
     m.part("Tread", (ramp - grooves) + (grip - flute), "Terra")
+    m.coating("Mould", (.49, .074, .018), .57)
+    m.detail("MouldMark", place(text_solid("1 / 5", 3.4, .12), (-12, 0, 13), "-x"), "Mould")
+    m.detail("HandleRibs", union(box(-12, 0, z, .4, 15, .99) for z in (5, 8, 18, 21)), "Terra")
+    smooth_turns(m, "Tread")
     m.convex_collider("Grip", grip, "Terra")
     m.convex_collider("Taper", ramp, "Terra")
     m.frame("Toe", (101, 0, 1))

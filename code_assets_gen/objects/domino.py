@@ -6,6 +6,7 @@ from manifold3d import CrossSection, Manifold
 
 from .craft import BEECH, ESTIMATES, slot_screws, smooth_turns
 from .model import Model, box, plate, union
+from .trim import place, screws, surround
 
 REFERENCES = [
     "https://alexcramer.com/pages/domino-buying-guide",
@@ -33,7 +34,9 @@ def _materials(m):
     m.material("Mulberry", (.119, .023, .051), .27, 0, 1190, (.43, .31), .18)
     m.material("Ebony", (.004, .005, .008), .36, 0, 1190)
     m.material("Brass", (.82, .495, .16), .27, 1, 8530)
-    m.finish(["Ivory", "Mulberry", "Ebony"], tile_mm=31., seed=917)
+    # Match the stock and the texture origin across the flush pip inserts.
+    m.finish(["Ivory", "Mulberry", "Ebony"], tile_mm=67., pattern="acrylic", seed=917)
+    m.finish(["Brass"], tile_mm=61., pattern="brushed", seed=429)
 
 
 def _disc(x, y, z, r, h):
@@ -145,6 +148,15 @@ def _window(m, name, y, start, end, sill):
         leg = plate(x+overhang/2, y+34*sign, 32.5, length-overhang, 5, 45, 1.4)
         m.part(name+edge, leg, "Beech")
         m.convex_collider(name+edge, leg, "Beech")
+        # Riveted brass shoes join the sleeve to the board outside the opening.
+        style = "y" if sign > 0 else "-y"
+        bottom = (x+overhang/2, y+36.5*sign, 15.6)
+        m.detail(name+edge+"Ferrule", place(plate(0, 0, .18, length-overhang-4, 7., .36, 1.2),
+                                          bottom, style), "Brass")
+        screws(m, name+edge+"Rivets", [(bottom[0]+dx, y+36.86*sign, bottom[2]) for dx in (-9, 9)],
+               "Brass", "Mulberry", side=style, radius=1.24)
+        m.detail(name+edge+"Cuff", surround(length-overhang+.16, 5.16, 1.48, .21, 1.68)
+                 .translate((bottom[0], y+34*sign, 51.95)), "Brass")
     # A low stop retains the tile while letting room light into the sleeve.
     back = plate(end-2, y, (sill+31)/2, 4, 63, 31-sill, .7)
     m.part(name+"BackPanel", back, "Beech")
@@ -157,6 +169,7 @@ def _window(m, name, y, start, end, sill):
     lip = box(start+1.8, y, roof+2.5, 1.6, 80, 8) ^ lid
     m.part(name+"Cap", lid-lip-holes, "Beech")
     m.part(name+"Trim", lip+heads, "Brass")
+    m.detail(name+"Bullnose", place(surround(68., 3.38, 1.47, .44), (start, y, 57.5), "-x"), "Brass")
     m.convex_collider(name+"Cap", lid, "Beech")
 
 
@@ -205,6 +218,7 @@ def build_rack():
     m = Model("domino_rack", "DominoRack")
     _woodwork(m)
     m.material("Brass", (.82, .495, .16), .27, 1, 8530)
+    m.finish(["Brass"], tile_mm=61., pattern="brushed", seed=429)
     plinth = plate(0, 0, 5.5, 70, 236, 9, 8, 1.2)
     rim = _ring(62, 228, 5.5, 9.6, .8, 1.)
     m.part("Plinth", plinth-rim, "Beech")
@@ -228,6 +242,11 @@ def build_rack():
         rail = CrossSection([profile]).extrude(218).rotate((90, 0, 0)).translate((0, 109, 0))
         m.part(name, rail, "Beech")
         m.convex_collider(name, rail, "Beech")
+    m.detail("LipInlay", place(surround(211, 4.81, 2.36, .69), (-29, 0, 13.46), "-x"), "Brass")
+    screws(m, "Pins", [(-29, y, 13.46) for y in (-99, 99)], "Brass", "Rubber", side="-x", radius=1.46)
+    for sy, side in ((-1, "-y"), (1, "y")):
+        screws(m, "EndPins"+("R" if sy < 0 else "L"), [(x, sy*109, z) for x, z in ((12, 20), (18, 49))],
+               "Brass", "Rubber", side=side)
     smooth_turns(m, "Plinth", "Piping")
     m.export([
         "Original 236 mm three-tile rack. Stained beech rail, brass piping and two rigid silicone pads.",

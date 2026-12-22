@@ -1,6 +1,7 @@
 """Author small rigid products in mm and export self-contained, metre-based USD assets."""
 
 from contextlib import nullcontext
+import json
 from pathlib import Path
 from zlib import crc32
 
@@ -11,7 +12,9 @@ from scipy.spatial.transform import Rotation
 import trimesh
 import yaml
 
+from env.object_language import descriptions
 from env.paths import ASSETS
+from code_assets_gen.normals import smooth_normals
 from .surface import colour_map, surface_maps
 
 
@@ -28,6 +31,10 @@ def save_product(stage, directory, notes, sources, properties):
     layer.Save()
     record = {"description": description, **properties}
     (directory / "properties.yaml").write_text(yaml.safe_dump(record, sort_keys=False), encoding="utf-8")
+    # Only complete products have public names. Individual links retain their USD documentation.
+    if key in descriptions():
+        text = json.dumps(descriptions()[key], ensure_ascii=False, indent=2)
+        (directory / "description.json").write_text(text + "\n", encoding="utf-8")
 
 
 def box(x, y, z, w, d, h):
@@ -99,8 +106,12 @@ class Model:
         self.parts = {}
         self.tile_mm = {}
         self.textures = {}
+        self.wood = set()
 
-    def material(self, name, rgb, roughness, metallic, density, friction=None, bounce=.04, spring=None):
+    def coating(self, name, rgb, roughness, metallic=0.):
+        """Optical properties of a surface layer, with no separate bulk or contact."""
+        if self.looks.GetPrimAtPath("/Looks/" + name):
+            raise ValueError(f"Duplicate material for {self.path}/{name}")
         material = UsdShade.Material.Define(self.looks, "/Looks/" + name)
         surface = UsdShade.Shader.Define(self.looks, material.GetPath().AppendChild("Surface"))
         surface.CreateIdAttr("UsdPreviewSurface")
@@ -108,6 +119,12 @@ class Model:
         surface.CreateInput("roughness", Sdf.ValueTypeNames.Float).Set(roughness)
         surface.CreateInput("metallic", Sdf.ValueTypeNames.Float).Set(metallic)
         material.CreateSurfaceOutput().ConnectToSource(surface.CreateOutput("surface", Sdf.ValueTypeNames.Token))
+        self.materials[name] = {"surface_only": True}
+        return surface
+
+    def material(self, name, rgb, roughness, metallic, density, friction=None, bounce=.04, spring=None):
+        surface = self.coating(name, rgb, roughness, metallic)
+        material = UsdShade.Material(surface.GetPrim().GetParent())
         info = {"density_kg_m3": density}
         if friction:
             phys = UsdPhysics.MaterialAPI.Apply(material.GetPrim())
@@ -122,12 +139,14 @@ class Model:
             info.update(stiffness_N_m=spring[0], damping_Ns_m=spring[1])
         self.materials[name] = info
 
-    def finish(self, names, *, tile_mm, pattern="moulded", seed=None):
+    def finish(self, names, *, tile_mm, pattern="moulded", seed=None, print_layer=False):
         """Apply one grain at a physical scale, with a separate colour image for each finish."""
         tint, normal, roughness = surface_maps(pattern, self.finish_seed if seed is None else seed)
         suffix = ("_" + pattern if self.textures else "") + self.texture_tag
+        if print_layer:
+            suffix = "_print" + self.texture_tag
         normal_path, rough_path = "normal"+suffix+".png", "roughness"+suffix+".png"
-        if normal_path in self.textures:
+        if normal_path in self.textures and not print_layer:
             raise ValueError(f"{self.path} already defines {normal_path}")
         self.textures[normal_path] = normal
         self.textures[rough_path] = roughness
@@ -135,6 +154,8 @@ class Model:
             if name in self.tile_mm:
                 raise ValueError(f"Duplicate finish for {self.path}/{name}")
             self.tile_mm[name] = tile_mm
+            if pattern == "wood":
+                self.wood.add(name)
             path = "/Looks/" + name
             surface = UsdShade.Shader.Get(self.looks, path + "/Surface")
             uv = UsdShade.Shader.Define(self.looks, path + "/UV")
@@ -156,8 +177,9 @@ class Model:
                 tex.CreateIdAttr("UsdUVTexture")
                 tex.CreateInput("file", types.Asset).Set(Sdf.AssetPath("./" + filename))
                 tex.CreateInput("sourceColorSpace", types.Token).Set(space)
-                tex.CreateInput("wrapS", types.Token).Set("repeat")
-                tex.CreateInput("wrapT", types.Token).Set("repeat")
+                wrap = "clamp" if print_layer else "repeat"
+                tex.CreateInput("wrapS", types.Token).Set(wrap)
+                tex.CreateInput("wrapT", types.Token).Set(wrap)
                 tex.CreateInput("scale", types.Float4).Set(Gf.Vec4f(scale, scale, scale, 1))
                 tex.CreateInput("bias", types.Float4).Set(Gf.Vec4f(bias, bias, bias, 0))
                 tex.CreateInput("st", types.Float2).ConnectToSource(coords)
@@ -245,21 +267,45 @@ class Model:
         capsule.AddTranslateOp().Set(Gf.Vec3d(*(np.array(center) * .001)))
         self._bind(capsule.GetPrim(), material, True, contact_offset_mm=contact_offset_mm)
 
-    def part(self, name, body, material, group=""):
-        path = self._path(group, "Visuals", name)
+    def _surface(self, path, body, material, uv=None):
+        if not self.looks.GetPrimAtPath("/Looks/" + material):
+            raise ValueError(f"Missing material for {path}/{material}")
         surface, points, faces = self._mesh(path, body)
         self._bind(surface.GetPrim(), material, False)
         solid = trimesh.Trimesh(points.astype(float) * .001, faces, process=False)
-        solid.density = self.materials[material]["density_kg_m3"]
-        if not solid.is_volume or not np.isclose(solid.volume*1e9, body.volume(), rtol=.001):
-            raise ValueError(f"Invalid mass geometry for {name}")
-        if material in self.tile_mm:
+        if uv is not None:
+            uv = uv(points)[faces]
+        elif material in self.tile_mm:
             axis = np.argmax(np.abs(solid.face_normals), axis=1)
             axes = np.array([[1, 2], [0, 2], [0, 1]])[axis]
+            if material in self.wood:
+                # Grain runs along U. Cut each rail along its longest visible dimension.
+                span = np.ptp(points, axis=0)
+                swap = span[axes[:, 0]] < span[axes[:, 1]]
+                axes[swap] = axes[swap, ::-1]
             uv = np.take_along_axis(points[faces], axes[:, None, :], axis=2) / self.tile_mm[material]
+        if uv is not None:
             st = UsdGeom.PrimvarsAPI(surface).CreatePrimvar("st", Sdf.ValueTypeNames.TexCoord2fArray,
                                                           UsdGeom.Tokens.faceVarying)
             st.Set(Vt.Vec2fArray.FromNumpy(uv.reshape(-1, 2).astype("float32")))
+        return surface, solid
+
+    def detail(self, name, body, material, group="", *, uv=None, angle=28):
+        """Relief on an existing component. Bulk and contacts stay on the underlying stock."""
+        path = self._path(group, "Finish", name)
+        surface, solid = self._surface(path, body, material, uv)
+        if angle:
+            normals = smooth_normals(solid, path, angle)
+            if normals is not None:
+                surface.CreateNormalsAttr(Vt.Vec3fArray.FromNumpy(normals))
+                surface.SetNormalsInterpolation(UsdGeom.Tokens.faceVarying)
+
+    def part(self, name, body, material, group="", *, uv=None):
+        path = self._path(group, "Visuals", name)
+        _, solid = self._surface(path, body, material, uv)
+        solid.density = self.materials[material]["density_kg_m3"]
+        if not solid.is_volume or not np.isclose(solid.volume*1e9, body.volume(), rtol=.001):
+            raise ValueError(f"Invalid mass geometry for {name}")
         self.parts[path] = (solid, material, group)
 
     def collider(self, name, center, size, material, group="", angles=None, *, contact_offset_mm=.04):
@@ -344,6 +390,9 @@ class Model:
             slots.SetVariantSelection(next(iter(variants)))
         props["parts"] = {path.split("/", 2)[-1]: {"material": mat, "volume_mm3": round(float(s.volume)*1e9, 4),
                           "mass_g": round(float(s.mass)*1000, 6)} for path, (s, mat, _) in self.parts.items()}
+        if any(p.GetName() == "Finish" for p in self.geometry.Traverse()):
+            notes = [*notes, "Finish contains visible relief and printed films. Mass and contacts "
+                     "are approximated by the underlying bulk components and their collision shapes."]
         save_product(stage, self.path, notes, sources, props)
         print(self.path.name, props["bodies"])
 

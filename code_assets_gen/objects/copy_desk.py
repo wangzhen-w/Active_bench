@@ -8,6 +8,7 @@ from .craft import ABS, ALUMINIUM, ESTIMATES, STEEL, disk, lathe, smooth_turns, 
 from .dispatch import SILICONE
 from .instrument_parts import Assembly, MATERIALS, NOTES, STOCK, link
 from .model import Model, box, plate, union
+from .trim import place, ring, screws, surround
 
 
 def luminous(m, name, colour, gain):
@@ -16,13 +17,47 @@ def luminous(m, name, colour, gain):
     shader.CreateInput("emissiveColor", Sdf.ValueTypeNames.Color3f).Set(Gf.Vec3f(*colour)*gain)
 
 
+def _handset(m):
+    """Chamfered case, side keys and lens coatings. The two display windows stay clear."""
+    m.coating("AnodisedEdge", (.18, .187, .194), .23, .78)
+    m.coating("LensCoat", (.003, .018, .043), .078, .46)
+    m.detail("ScreenSeal", surround(150.78, 68.78, 8.36, .53, .083).translate((-63, -25, 240.5)), "Ink")
+    m.detail("Antenna", union(box(x, y, 236.25, 1.73, .17, 5.78)
+                              for x in (-126, 0) for y in (-61, 11)), "Ivory")
+    for i, (x, y, w) in enumerate(((-43, -61, 19), (-33, 11, 13), (-53, 11, 13))):
+        side = "-y" if y < 0 else "y"
+        m.detail(f"ButtonSlot{i}", place(plate(0, 0, .13, w+1, 3.8, .26, 1.84),
+                                         (x, y, 236.25), side), "Ink")
+        key = plate(0, 0, .57, w, 3.2, .62, 1.57, .18)
+        m.detail(f"Button{i}", place(key, (x, y, 236.25), side), "AnodisedEdge")
+    m.detail("ChargingPort", place(plate(0, 0, .05, 9, 3.1, .1, 1.52), (-140, -25, 236.25), "-x"), "Ink")
+    m.detail("SpeakerPorts", union(place(disk(0, 0, .06, .74, .12, 16),
+                                         (-140, -25+s*y, 236.25), "-x")
+                                   for s in (-1, 1) for y in range(10, 26, 3)), "Ink")
+    m.detail("SelfieGlass", disk(5, -29, 240.615, 1.15, .07), "LensCoat")
+    m.detail("SecondLens", ring(1.38, .16, .06).translate((5, -29, 240.58)), "AnodisedEdge")
+    # Raised features on the camera island stay behind the optical centre at 227.9 mm.
+    for i, pos in enumerate(((0, 0, 228), (-15, -15, 228))):
+        m.detail(f"Chamfer{i}", place(ring(6.69, .42, .063), pos, "-z"), "Alloy")
+        m.detail(f"Lens{i}", place(disk(0, 0, .028, 3.84, .056), pos, "-z"), "LensCoat")
+        m.detail(f"Iris{i}", place(ring(4.8, .61, .035), pos, "-z"), "Ink")
+    m.detail("FlashRim", place(ring(3.13, .34, .18), (-15, 0, 229.6), "-z"), "Charcoal")
+    m.detail("ThumbWheel", union(disk(9.99, 0, 0, .52, 9, 9).rotate((0, 0, a)).rotate((90, 0, 0))
+                                 .translate((-91, 212, 221)) for a in range(0, 360, 15)), "Ink")
+    m.detail("PostSeat", ring(15.1, 5., .87).translate((-91, 190, 19)), "Charcoal")
+    m.detail("Guide", union(box(-91, y, 228.1, 10., .69, .2) for y in range(41, 168, 9)), "Ink")
+    screws(m, "AnchorBolts", [(x, y, 19) for x in (-139, -43) for y in (157, 223)],
+           "AnodisedEdge", "Ink", radius=3.1)
+    screws(m, "ClipBolts", [(-91, y, 242) for y in (-66.5, 16.5)], "Alloy", "Ink", radius=2.1)
+
+
 def phone():
     m = Model("overhead_phone", "OverheadPhone")
     for mat in ("Steel", "Alloy", "Charcoal", "Ink", "Rubber", "Ivory"):
         m.material(mat, *MATERIALS[mat])
     m.material("Cell", (.026, .07, .08), .36, .21, 1620)
     m.material("Glass", (.009, .013, .021), .38, .1, 2410)
-    m.finish(["Alloy"], tile_mm=36, pattern="brushed")
+    m.finish(["Alloy", "Steel"], tile_mm=76, pattern="brushed")
     m.finish(["Charcoal"], tile_mm=38, pattern="powder")
     luminous(m, "Display", (.77, .89, 1.), .53)
     luminous(m, "Ready", (.13, 1., .47), .65)
@@ -95,15 +130,16 @@ def phone():
     def word(text, h, x, y=-25):
         return text_solid(text, h, .05).rotate((0, 0, -90)).translate((x, y, 240.5))
 
-    ring = disk(-119, -25, 240.525, 9.5, .05) - disk(-119, -25, 240.525, 8.4, .09)
-    m.part("Status", union([ring, disk(-119, -25, 240.525, 6.9, .05),
+    shutter = disk(-119, -25, 240.525, 9.5, .05) - disk(-119, -25, 240.525, 8.4, .09)
+    m.part("Status", union([shutter, disk(-119, -25, 240.525, 6.9, .05),
                             word("4 : 3", 2.7, -7, -3), word("1x", 2.8, -7),
                             word("JPG", 2.7, -7, -46), plate(-134, -25, 240.525, 1, 20, .05, .4)]),
            "Display")
     m.part("PhotoMode", word("PHOTO", 2.5, -105), "Mode")
     m.part("Online", disk(5, -36, 240.53, 1.1, .06), "Ready")
     m.part("Notch", plate(5, -25, 240.54, 3.7, 13, .08, 1.8), "Ink")
-    smooth_turns(m, "Collar", "Post", "ThumbNut", "Ring0", "Ring1", "Rim")
+    _handset(m)
+    smooth_turns(m, "Collar", "Post", "ThumbNut", "Ring0", "Ring1", "Rim", "Ballast", "Clip0", "Clip1")
     # Place the optical centre just outside the rear lens cover.
     lens = UsdGeom.Camera.Define(m.geometry, "/OverheadPhone/Lens")
     lens.AddTranslateOp().Set(Gf.Vec3d(0, 0, .2279))
@@ -116,7 +152,7 @@ def phone():
         "154 x 72 x 8.5 mm phone on a desktop copy stand. The clamp and collar are locked.",
         "The rear camera covers 178 x 237 mm at the sheet. Its live image is seen on the phone display.",
         "The phone core represents battery and circuitry at 1620 kg/m³. Cover glass estimated at 2410 kg/m³.",
-        "Rubber linings share the clamp's collision envelope. Buttons and internal wiring omitted.", ESTIMATES,
+        "Rubber linings share the clamp's collision envelope. Buttons are fixed. Internal wiring omitted.", ESTIMATES,
     ], [STEEL, ALUMINIUM, ABS, SILICONE])
 
 
@@ -133,6 +169,8 @@ def lamp():
     base.convex_collider("Pad", foot, "Rubber")
     base.convex_collider("Base", disk(0, 0, 11.5, 82, 17), "Charcoal")
     base.convex_collider("Seat", disk(0, 0, 25, 30, 10), "Charcoal")
+    base.detail("Beading", ring(77.8, 1.08, .24, 96).translate((0, 0, 20)), "Steel")
+    base.detail("Socket", ring(34., 1.5, .22, 80).translate((0, 0, 20)), "Rubber")
     smooth_turns(base, "Pad", "Cap")
     base.export(["Desk lamp with a solid steel ballast and high-friction foot."]+NOTES, STOCK)
 
@@ -173,6 +211,11 @@ def lamp():
     m.convex_collider("Lever", lever, "Charcoal")
     m.convex_collider("Grip", grip, "Ivory")
     m.frame("Handle", (-99, 0, 37))
+    m.detail("Button", place(ring(10.3, 1.52, .42), (15.5, 0, 444), "x"), "Alloy")
+    m.detail("OpticRim", ring(33.8, 1.7, .26, 80).translate((0, 337, 424.74)), "Brass")
+    m.detail("UprightRings", union(ring(9.29, .41, 3.4).translate((0, 0, z)) for z in (36, 420)), "Charcoal")
+    m.detail("Ribs", union(plate(-99, 0, z, 23.51, 20.51, .92, 5.25)
+                           - plate(-99, 0, z, 22.95, 19.95, 2., 5) for z in (25, 29, 41, 45)), "Ivory")
     smooth_turns(m, "Drum", "Tube", "Elbow", "Knuckle", "Shade", "Diffuser")
     m.export(["337 mm swivel arm with a 60 mm opal LED emitter 455 mm above the desk.",
               "The tilt joint is locked. Emitter luminance is an indoor rendering estimate."]+NOTES, STOCK)
@@ -194,6 +237,10 @@ def remote():
     m.part("Shell", shell - disk(-9, 0, 12, 14, 10) - cell, "Ink")
     m.part("Pad", pad, "Rubber")
     m.part("Indicator", disk(17, 0, 13.12, 1.35, .24), "Green")
+    m.detail("Trim", ring(15.2, .87, .19).translate((-9, 0, 13)), "Steel")
+    m.detail("Enclosure", surround(62.33, 40.33, 18.16, .23, .53).translate((0, 0, 5.7)), "Rubber")
+    m.detail("Keyline", ring(2.4, .48, .21).translate((17, 0, 13)), "Steel")
+    smooth_turns(m, "Shell", "Pad", "Indicator")
     m.convex_collider("Shell", shell, "Ink")
     m.convex_collider("Pad", pad, "Rubber")
     m.export(["A battery-powered camera shutter. The guided button travels inside the case hull."],

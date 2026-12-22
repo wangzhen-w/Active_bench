@@ -1,27 +1,21 @@
-instruction: Rearrange the utensils in the cutlery basket so the spray arm can turn freely. Slide the rack back in.
-max_steps: 2000
-evaluation_seeds: [
-    0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11,
-    12, 13, 14, 15, 16, 17, 18, 19, 21, 22, 25, 26,
-    27, 28, 29, 31, 32, 34, 36, 38, 39, 41, 42, 43,
-    47, 52, 169, 58, 60, 61, 64, 67, 70, 71, 75, 76,
-    868, 84, 85, 88, 112, 113, 115, 118, 131, 143, 146, 175,
-    186, 192, 376, 377,
-]
+instruction: Move only the spatula blocking the spray arm to the empty end slot, then slide the rack back in.
+max_steps: 1500
 table: robot_island
 objects:
   Washer: {asset: compact_dishwasher, position: [0, 0, 0]}
-  Spatula: {asset: baking_spatula, position: [0.145, 0, 0.70506]}
-  Jar: {asset: jar_spatula, position: [0.145, 0, 0.70506]}
-  Scraper: {asset: silicone_scraper, position: [0.145, 0, 0.70506]}
-  BowlA: {asset: rice_bowl, position: [0.309, -0.091, 0.70106]}
-  BowlB: {asset: rice_bowl, position: [0.309, 0.091, 0.70106]}
+  Short: {asset: silicone_spatula/short, position: [0.145, 0, 0.86606]}
+  Medium: {asset: silicone_spatula/medium, position: [0.145, 0, 0.86606]}
+  Long: {asset: silicone_spatula/long, position: [0.145, 0, 0.86606]}
+  BowlA: {asset: bowl/glazed, position: [0.309, -0.091, 0.86206]}
+  BowlB: {asset: bowl/glazed, position: [0.309, 0.091, 0.86206]}
 cue:
   kind: hidden
-  description: Which handle is both tall enough and close enough to the hub to stop the spray arm?
+  description: Which matching handle belongs to the blade hanging into the spray arm's path under the upper rack?
 success:
   clearance_mm: 3
   closed_mm: 3
+  lift_mm: 65
+  other_motion_mm: 10
   contact_n: 0.02
   support_n: 0.15
   linear_mm_s: 2.5

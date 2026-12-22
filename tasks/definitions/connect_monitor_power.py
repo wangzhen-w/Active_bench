@@ -3,6 +3,7 @@
 import numpy as np
 from pydantic import Field, PositiveFloat, field_validator
 
+from env.object_language import describe
 from env.seed import sample_choice, sample_xy
 from tasks.core.base_task import BaseTask, Config, Outcome, StableRelease, body_pose, local_frame
 from tasks.core.base_task import report_contacts, select_variant
@@ -57,6 +58,10 @@ def alignment(mouth, tip, limits):
 
 class ConnectMonitorPower(BaseTask):
     Config = PowerConfig
+
+    def instruction_for(self, seed):
+        monitor = self.config.objects["Monitor"].resolve("Monitor", seed)
+        return self.config.instruction.format(monitor=describe(monitor.asset, "Monitor", seed))
 
     def setup(self, stage, *, seed):
         super().setup(stage, seed=seed)

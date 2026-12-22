@@ -1,11 +1,13 @@
 """Five beech building blocks and a laminated elevation of a two-storey house."""
 
 from itertools import product
+from math import atan2, degrees
 
 from manifold3d import CrossSection, Manifold
 
-from .craft import BEECH, ESTIMATES, STEEL, inlay, slot_screws, smooth_turns
+from .craft import BEECH, ESTIMATES, STEEL, disk, inlay, slot_screws, smooth_turns
 from .model import Model, box, plate, rounded, union
+from .trim import place, ring, surround
 
 WOOD = 700  # kg/m³, solid beech, including the thin stain and painted details
 FRICTION = (.52, .37)
@@ -60,6 +62,10 @@ def _decorate(m, solid, mat, depth, artwork):
     trim, wood = solid.split(stencil(artwork[0]))
     m.part("Block", wood, mat)
     inlay(m, "Border", trim, "Ivory", "Detail", stencil(artwork[1]), "Ink")
+    # A thin second pass of warm ink picks out the edge of the screen print.
+    line = (artwork[0].offset(.49) - artwork[0]).extrude(.055)
+    m.detail("Keyline", union(place(line, (sx*depth/2, 0, 0), side)
+                               for side, sx in (("-x", -1), ("x", 1))), "Umber")
 
 
 def _bearing(m, name, z, size, material="Stain"):
@@ -72,14 +78,17 @@ def _block(folder, name, colour):
     m.material("Stain", colour, .42, 0., WOOD, FRICTION)
     m.material("Ivory", IVORY, .41, 0., WOOD)
     m.material("Ink", INK, .44, 0., WOOD)
-    m.finish(["Stain"], tile_mm=72, pattern="wood")
+    m.coating("Umber", (.142, .051, .022), .54)
+    m.finish(["Stain", "Ivory", "Ink", "Umber"], tile_mm=84, pattern="wood")
     return m
 
 
 def wall(name):
-    m = _block(f"house_{name.lower()}_wall", name + "Wall", WALL_COLOURS[name])
+    m = _block(f"house_wall/{name.lower()}", name + "Wall", WALL_COLOURS[name])
     solid = plate(0, 0, 18.5, 36, 36, 37, 3, 1.2)
     _decorate(m, solid, "Stain", 36, _wall_art(name))
+    m.detail("PrintedCourses", union(surround(36.08, 36.08, 3.04, .23, w).translate((0, 0, z))
+                                     for z, w in ((2.41, .56), (33.7, .45), (34.68, .23))), "Umber")
     # Leave the rounded sides for the fingers. The cut planes at 0.9 and
     # 36.1 mm meet the inset bearing boxes without overlapping them.
     m.convex_collider("Block", solid ^ box(0, 0, 18.5, 40, 40, 35.2), "Stain")
@@ -111,6 +120,20 @@ def roof():
     for part, solid, mat in (("Chimney", chimney, "Brick"), ("Cap", cap, "Pot")):
         m.part(part, solid, mat)
         m.convex_collider(part, solid, mat)
+    # Lay the fine shingle pattern out along the two slopes, clipping it at
+    # the glued chimney foot. Keep both gables and the bearing face flat.
+    pitch = degrees(atan2(35., 54.))
+    rows = []
+    for sy in (-1, 1):
+        for j in range(7):
+            course = 3.6 + 8*j
+            seams = [box(0, sy*course, .033, 41, .46, .066)]
+            for x in range(-16 + 5*(j % 2), 20, 10):
+                seams.append(box(x, sy*(course+3.99), .032, .32, 8, .064))
+            rows.append(place(union(seams), (0, 0, 35), (-sy*pitch, 0, 0)))
+    m.detail("Shingles", union(rows) - chimney, "Umber")
+    m.detail("ChimneyBands", union(surround(14.1, 12.1, 2.05, .32, .43).translate((0, 28, z))
+                                   for z in (23.3, 28.7, 34.1)), "Umber")
     smooth_turns(m, "Block", "Border", "Detail", "Chimney", "Cap")
     m.export([ESTIMATES, "Single glued beech roof assembly. Its raised chimney points to local +Y. "
               "The circular decoration is a flush print on each gable end."], [BEECH])
@@ -175,7 +198,10 @@ def board():
     m.material("Paint", (.87, .83, .73), .46, 0., WOOD)
     m.material("Rubber", (.019, .016, .015), .74, 0., 1120, (.92, .72))
     m.material("Steel", (.49, .50, .52), .34, .94, 7850)
-    m.finish(["WalnutStain", "Beech"], tile_mm=156, pattern="wood")
+    m.coating("Brass", (.69, .402, .135), .36, .88)
+    m.coating("Veneer", (.402, .217, .086), .51)
+    m.finish(["WalnutStain", "Beech", "Veneer"], tile_mm=188, pattern="wood")
+    m.finish(["Steel", "Brass"], tile_mm=50, pattern="brushed")
     feet = []
     for i, (x, y) in enumerate(product((-86, 86), (-79, 79))):
         pad = plate(x, y, 1, 20, 18, 2, 4, .3)
@@ -190,6 +216,9 @@ def board():
         m.frame(side, (-50, y, 10))
         m.frame("Upper" + side, (-50, y, 47))
     inlay(m, "Deck", deck, "WalnutStain", "Footprints", union(markings), "Paint")
+    m.detail("Laminations", union(surround(204.13, 188.13, 9.065, .62, .82).translate((0, 0, z))
+                                 for z in (3.78, 6.54)), "Veneer")
+    m.detail("Stringing", surround(195.6, 179.6, 6.2, .75, .07).translate((0, 0, 10)), "Beech")
     m.convex_collider("Deck", deck ^ box(0, 0, 4.5, 210, 200, 9), "WalnutStain")
     _bearing(m, "Floor", 9.5, (196, 180, 1), "WalnutStain")
     m.frame("Gable", (-50, 0, 84))
@@ -198,10 +227,17 @@ def board():
     for i, y in enumerate((-57, 57)):
         leg = plate(50, y, 37.5, 36, 16, 55, 3, .5)
         m.part(f"Leg{i}", leg, "Beech")
+        m.detail(f"Dowel{i}", union(place(disk(0, 0, .05, 3.06, .1), (32, y, z), "-x")
+                                    for z in (19, 56)), "WalnutStain")
+        m.detail(f"Collar{i}", union(place(ring(2.53, .41, .06), (32-.1, y, z), "-x")
+                                     for z in (19, 56)), "Brass")
         m.convex_collider(f"Leg{i}", leg, "Beech")
     top = plate(50, 0, 69.65, 62, 144, 9.3, 7, 1)
     holes, heads = slot_screws(product((39, 61), (-57, 57), (74.3,)))
     m.part("CardStand", top - holes, "Beech")
+    m.detail("StandEdge", surround(62.11, 144.11, 7.055, .42, 1.36).translate((50, 0, 66.9)), "WalnutStain")
+    m.detail("CardBorder", surround(52.22, 98.22, 5.61, 2.3, .30).translate((50, 0, 74.3)), "WalnutStain")
+    m.detail("Liner", surround(51.28, 97.28, 5.14, .52, .09).translate((50, 0, 74.60)), "Brass")
     m.part("Screws", heads, "Steel")
     m.convex_collider("CardStand", top, "Beech")
     _card(m)

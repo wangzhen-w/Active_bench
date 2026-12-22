@@ -1,7 +1,5 @@
 instruction: Hold down the button for the channel shown on the service display for at least half a second, then release it. Do not press any other channel or move the console.
 max_steps: 850
-# Cross each displayed channel with both console orientations.
-evaluation_seeds: [0, 1, 3, 5, 8, 11]
 
 objects:
   Riser: {asset: monitor_riser, position: [-0.147, 0.010, 0.76504]}

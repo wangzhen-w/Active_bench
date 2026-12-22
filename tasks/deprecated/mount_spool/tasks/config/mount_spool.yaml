@@ -1,7 +1,5 @@
 instruction: Mount the ribbon reel whose side arrow runs the same way around the hub as the curved arrow on the stand. Keep the white hub up and release the reel on the spindle. Leave the stand and spare reel in place.
 max_steps: 1350
-# Two winding orders crossed with both feed directions.
-evaluation_seeds: [0, 1, 2, 8]
 objects:
   ReelA: {asset: ribbon_reel, position: [-0.163, 0.108, 0.76504], yaw: -137}
   ReelB: {asset: ribbon_reel, position: [-0.163, 0.238, 0.76504], yaw: -137}

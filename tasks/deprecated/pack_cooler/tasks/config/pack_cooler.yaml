@@ -1,7 +1,5 @@
 instruction: Stand the blue ice pack on the bottom of the picnic cooler with its white cap facing up. Keep it below the rim so the lid will fit. Release it without moving the cooler, lunch box, drinks or red snack packet.
 max_steps: 1250
-# Both snack positions for each independent lunch arrangement and ice pack starting side.
-evaluation_seeds: [0, 2, 1, 8, 3, 5, 6, 4]
 objects:
   Cooler:  {asset: picnic_cooler, position: [0.025, 0, 0.76504], yaw: 45}
   IcePack: {asset: picnic_ice,    position: [-0.203, 0, 0.76504]}

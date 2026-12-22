@@ -1,22 +1,28 @@
 """Align two displays in depth, elevation and yaw on a floor-mounted monitor stand."""
 
+from math import prod
+
 import numpy as np
 from pydantic import PositiveFloat
 
 from env.seed import sample_choice
-from tasks.core.base_task import body_pose, local_frame
+from tasks.core.base_task import body_pose, LayoutKey, local_frame
 from tasks.core.instrument_task import InstrumentConfig, InstrumentTask, Limits
 from tasks.core.transfer_task import corner_motion_mm
 
+# Both screens have physical detents. The reference depth and height vary
+# independently of the moving screen's initial yaw and travel.
+DETENTS = {
+    "depth": (-22, -16, 16, 22),
+    "height": (-18, -11, 11, 18),
+    "yaw": (-8, -4, 4, 8),
+    "right_depth": (-7, 7),
+    "right_height": (-5, 5),
+}
+
 
 def layout(seed):
-    # The stationary screen is adjustable too. Neither its depth nor height
-    # can be inferred from the initial swivel or travel of the moving screen.
-    return (sample_choice(seed, "monitor.depth", (-22, -16, 16, 22)),
-            sample_choice(seed, "monitor.height", (-18, -11, 11, 18)),
-            sample_choice(seed, "monitor.yaw", (-8, -4, 4, 8)),
-            sample_choice(seed, "monitor.right_depth", (-7, 7)),
-            sample_choice(seed, "monitor.right_height", (-5, 5)))
+    return tuple(sample_choice(seed, f"monitor.{axis}", values) for axis, values in DETENTS.items())
 
 
 class DisplayLimits(Limits):
@@ -33,7 +39,12 @@ class DisplayConfig(InstrumentConfig):
 
 class AlignDualMonitors(InstrumentTask):
     Config = DisplayConfig
+    layout_count = prod(len(values) for values in DETENTS.values())
     links = ("Frame", "LeftLift", "LeftArm", "Left", "RightLift", "RightArm", "Right")
+
+    @staticmethod
+    def layout_key(seed):
+        return LayoutKey(setting=layout(seed))
 
     def setup(self, stage, *, seed):
         from pxr import Gf, UsdGeom, UsdPhysics

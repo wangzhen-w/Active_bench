@@ -1,6 +1,5 @@
 instruction: Put the used filter in the USED slot. Fit the clean filter into the air cleaner with its arrow pointing in the airflow direction shown on the housing. Let go and leave both stands in place.
 max_steps: 2000
-evaluation_seeds: [0, 2, 3, 4]
 objects:
   Cleaner: {asset: air_cleaner, position: [-0.165, -0.060, 0.76504], yaw: -90}
   Caddy: {asset: filter_caddy, position: [-0.145, 0.090, 0.76504]}

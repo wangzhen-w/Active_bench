@@ -4,6 +4,7 @@ Product coordinates in mm, facing -X. The underside connectors share a sloping
 mounting rail. +X in the plug frame points from the strain relief to the tip.
 """
 
+from dataclasses import dataclass
 from math import cos, radians, sin
 
 from manifold3d import Manifold
@@ -11,9 +12,10 @@ import numpy as np
 from pxr import Gf, UsdGeom, UsdPhysics
 from scipy.spatial.transform import Rotation
 
-from .craft import ABS, ALUMINIUM, BEECH, ESTIMATES, disk, text_solid
+from .craft import ABS, ALUMINIUM, BEECH, ESTIMATES, disk, smooth_turns, text_solid
 from .instrument_parts import Assembly
 from .model import Model, box, face, plate, shaft, union
+from .trim import data_plate, place, ring, screws, sticker, surround
 
 SOURCES = [ABS, ALUMINIUM, BEECH]
 NOTES = [
@@ -21,16 +23,38 @@ NOTES = [
     "The rail has a proprietary low voltage two-contact inlet and two unused signal ports.",
     "The sprung contacts use compliant contact surfaces. No electrical behaviour is modelled.",
     "Data port cavities are blind at the inner connector. Fine surface details share a collision envelope.",
+    "Tinted finishes share the same substrate density. Each bay arrangement has its own inertia.",
 ]
 RAIL = (-78., 0., 175.)
 TILT = -50.
-BAYS = (54., 97., 140.)
 BAY_WIDTH = 42.98
 LEAD = "monitor_lead"
+GRAPHITE = (.039, .050, .068)
 
 
-def _paint(m):
-    m.material("Shell", (.039, .050, .068), .39, .05, 1050, (.52, .38))
+@dataclass(frozen=True)
+class Display:
+    badge: str
+    shell: tuple[float, float, float]
+    wood: tuple[float, float, float]
+    metal: tuple[float, float, float]
+    corner_mm: float
+    base_corner_mm: float
+    bay_shift_mm: float
+    lettering: str = "Pearl"
+
+
+# The same three connector modules fit every chassis. The trim and the
+# location of the whole I/O cluster are independent of the power bay order.
+DISPLAYS = {
+    "graphite": Display("N O R T H", GRAPHITE, (.36, .165, .061), (.51, .55, .61), 7, 16, 0),
+    "ivory": Display("O R B I T", (.86, .80, .66), (.56, .345, .158), (.63, .51, .36), 14, 51, -6, "Ink"),
+    "teal": Display("T I D E", (.023, .15, .15), (.18, .067, .026), (.25, .31, .35), 4, 6, 6),
+}
+
+
+def _paint(m, shell=GRAPHITE):
+    m.material("Shell", shell, .39, .05, 1050, (.52, .38))
     m.material("Ink", (.009, .013, .021), .45, .03, 1090, (.47, .36))
     m.material("Pearl", (.71, .74, .77), .37, .05, 1060, (.48, .37))
     m.material("Feet", (.016, .019, .023), .71, 0, 1100, (.97, .79), .02)
@@ -41,7 +65,7 @@ def _bay(y, width):
     return face(12., y, 0, 24., width, 42., 1.2, .38)
 
 
-def _connector(m):
+def _connector(m, lettering):
     """All three faces are the same size. Swap the whole bay including its collision shapes."""
     turn = (0., TILT, 0.)
     group = "Inlet"
@@ -54,7 +78,7 @@ def _connector(m):
         t = radians(TILT)
         m.collider(name, (x*cos(t)+z*sin(t), y, z*cos(t)-x*sin(t)), size, mat, group, turn)
 
-    m.material("Gold", (.95, .46, .014), .38, .04, 1310, (.34, .22))
+    m.material("Gold", (.99, .61, .012), .38, .04, 1310, (.34, .22))
     m.material("Clip", (.56, .58, .61), .25, .92, 7900, (.19, .13), .0, (1750., .8))
     m.material("Brass", (.76, .46, .14), .28, .91, 8400)
     shell = _bay(0, BAY_WIDTH)
@@ -89,48 +113,93 @@ def _connector(m):
         m.collider(f"Leaf{i}", (7*cos(c), sign*9.56, -7*sin(c)), (6., .57, 4.), "Clip", group,
                    tuple(orient.as_euler("xyz", degrees=True)))
     # Lettering lies in the plane of the underside, aligned with the long axis of the screen.
-    add("Label", text_solid("DC IN", 4.0).rotate((90, 0, -90)).translate((0, 0, 14.)), "Pearl")
+    add("Label", text_solid("DC IN", 5.2).rotate((90, 0, -90)).translate((0, 0, 14.)), lettering)
     for group, ysize, zsize, label in (("Video", 17., 5.2, "HD"), ("Aux", 11., 4., "AUX")):
         hole = face(3., 0, 0, 9., ysize, zsize, 1.1)
         add("Case", shell - hole, "Shell")
         add("Rim", face(-.23, 0, 0, .46, ysize+2., zsize+2., 1.6) - hole, "Alloy")
         add("Signal", face(4., 0, 0, 7., ysize-2.1, 1.2, .32), "Ink")
-        add("Label", text_solid(label, 4.0).rotate((90, 0, -90)).translate((0, 0, 14.)), "Pearl")
+        add("Label", text_solid(label, 5.2).rotate((90, 0, -90)).translate((0, 0, 14.)), lettering)
         hit("Connector", (11.8, 0, 0), (24.4, 42.97, 42.), "Shell")
+    # The retaining clips travel with each of the three interchangeable modules.
+    for group in ("Inlet", "Video", "Aux"):
+        trim = surround(41.9, 40.9, 1.1, .52, .085)
+        m.detail("Reveal", place(trim, (0, 0, 0), "-x").rotate(turn), "Ink", group)
+        contacts = union(place(ring(1.55, .78, .17), (0, y, -15), "-x") for y in (-15, 15))
+        m.detail("BayPins", contacts.rotate(turn), "Alloy", group)
 
 
-def _screen(m, hinge):
+def _enclosure(m, style, lean, foot):
+    """Perimeter seam, VESA fixing points and speaker grilles on the back of the tilted panel."""
+    rot = Rotation.from_euler("xyz", lean, degrees=True)
+    side = (rot * Rotation.from_euler("xyz", (90, 0, 90), degrees=True)).as_euler("xyz", degrees=True)
+
+    def point(y, z):
+        return rot.apply((20, y, z)) + foot
+
+    def back(name, shape, mat, y=0, z=110.5):
+        m.detail(name, place(shape, point(y, z), side), mat)
+
+    radius = style.corner_mm
+    edge = surround(392.4, 221.4, radius+.2, .32, .85)
+    m.detail("EdgeSeam", place(edge, (6, 0, 110.5), "x").rotate(lean).translate(foot), "Ink")
+    back("CaseReturn", surround(385, 214, max(radius-3, 2), .61), "Ink")
+    back("MountSeal", surround(125, 124, 10, 1.25, .24), "Ink", z=103.)
+    back("MountPad", plate(0, 0, .26, 122, 121, .52, 9, .18), "Shell", z=103.)
+    screws(m, "ThreadedInserts", (point(y, z)+rot.apply((.52, 0, 0))
+                                    for y in (-50, 50) for z in (53, 153)),
+           "Alloy", "Ink", side=side, radius=3.6)
+    screws(m, "CaseScrews", (point(y, z) for y in (-178, 178) for z in (25, 189)),
+           "Alloy", "Ink", side=side, radius=2.51)
+    for i, sign in enumerate((-1, 1)):
+        slots = union(plate(0, y, .08, 78, 1.7, .16, .8) for y in range(-9, 10, 3))
+        back(f"Speaker{i}", slots, "Ink", y=sign*123, z=53)
+    back("Wordmark", text_solid(style.badge, 10, .24), style.lettering, z=177)
+    model = style.badge.replace(" ", "")
+    sticker(m, "PanelTag", point(-123, 92), 74, 25, data_plate(model, "LCD MONITOR", dark=True), side=side)
+    back("Controller", disk(0, 0, .25, 8.1, .5), "Ink", y=169, z=89)
+    back("Button", disk(0, 0, .69, 6.4, .38), "Shell", y=169, z=89)
+    back("Menu", union(plate(0, z, .29, 9, 3, .58, 1.4) for z in range(-12, 13, 8)), "Ink", y=169, z=119)
+    frame = place(surround(375.4, 212.65, 3.6, 1.65, .14), (0, 0, 113), "-x")
+    m.detail("LCDSeal", frame.rotate(lean).translate(foot), "Ink")
+
+
+def _screen(m, hinge, style, bays):
     # The flat panel leans back a little. The full-width rail below has a steeper bevel.
     lean = (0., 11., 0.)
     foot = (-96., 0., 191.)
     m.material("LCD", (.013, .024, .039), .23, .37, 1960, (.32, .24))
+    m.finish(["LCD"], tile_mm=366., pattern="screen")
     m.material("Backlight", (.21, .24, .26), .36, .13, 550)
     m.material("Standby", (.98, .18, .005), .23, .22, 1230)
 
     # The sockets interchange in a common envelope. Cut one pocket per
     # mounting position so the same screen parts fit all three port layouts.
-    rails = ((-194., BAYS[0]-21.5), (BAYS[-1]+21.5, 194.))
+    rails = ((-194., bays[0]-21.5), (bays[-1]+21.5, 194.))
     sections = [((left+right)/2, right-left) for left, right in rails]
 
     def bay(y, width):
         return _bay(y, width).rotate((0., TILT, 0.)).translate(RAIL)
 
-    pockets = union([bay(c, d) for c, d in sections] + [bay(y, BAY_WIDTH) for y in BAYS])
+    pockets = union([bay(c, d) for c, d in sections] + [bay(y, BAY_WIDTH) for y in bays])
 
     def panel(name, solid, mat, cut=None):
         placed = solid.rotate(lean).translate(foot)
         m.part(name, placed if cut is None else placed - cut, mat)
 
-    outer = face(10., 0, 110.5, 20., 392., 221., 7., .95)
+    radius = style.corner_mm
+    outer = face(10., 0, 110.5, 20., 392., 221., radius, .95)
     recess = face(1., 0, 113., 5., 372., 209.25, 2.)
-    inside = face(10.9, 0, 110.5, 14.8, 387., 216., 5.5)
+    inside = face(10.9, 0, 110.5, 14.8, 387., 216., radius-1.5)
     vents = union(face(19, y, 200., 6., 2.25, 18., 1.) for y in range(-147, 148, 6))
     panel("Panel", outer - recess - inside - vents, "Shell", pockets + hinge)
     panel("Glass", face(2.1, 0, 113., 2.8, 372., 209.25, 2., .3), "LCD")
-    panel("LightGuide", face(7., 0, 112., 7., 381., 212., 2.), "Backlight", pockets)
+    # Trim the diffuser to the case cavity, including its tighter top corners.
+    guide = face(7., 0, 112., 7., 381., 212., 2.) ^ inside
+    panel("LightGuide", guide, "Backlight", pockets)
     panel("Grille", box(17.7, 0, 200, 1.2, 300, 19), "Ink")
     panel("Light", shaft(-.19, -168., 4.4, 1.22, .38), "Standby")
-    panel("Badge", text_solid("N O R T H", 3.7).rotate((90, 0, -90)).translate((0, 0, 4.2)), "Alloy")
+    panel("Badge", text_solid(style.badge, 3.7).rotate((90, 0, -90)).translate((0, 0, 4.2)), style.lettering)
     t = radians(lean[1])
     m.collider("Panel", (foot[0] + 10*cos(t) + 110.5*sin(t), 0, foot[2] - 10*sin(t) + 110.5*cos(t)),
                (20, 391., 220.), "Shell", angles=lean)
@@ -139,15 +208,16 @@ def _screen(m, hinge):
         m.part(f"Rail{i}", bay(c, d), "Shell")
         m.collider(f"Rail{i}", (RAIL[0]+12*cos(radians(TILT)), c, RAIL[2]-12*sin(radians(TILT))),
                    (24., d, 42.), "Shell", angles=(0, TILT, 0))
-    _connector(m)
+    _connector(m, style.lettering)
+    _enclosure(m, style, lean, foot)
     m.frame("Insertion", (0., 0., 0.))
     UsdGeom.Xformable(m.geometry.GetDefaultPrim().GetChild("Insertion")).AddRotateYOp().Set(TILT)
 
 
-def _stand(m):
-    m.material("Wood", (.36, .165, .061), .46, 0, 680, (.53, .4))
+def _stand(m, style):
+    m.material("Wood", style.wood, .46, 0, 680, (.53, .4))
     m.finish(["Wood"], tile_mm=250., pattern="wood")
-    m.material("Alloy", (.51, .55, .61), .32, .9, 2700, (.44, .32))
+    m.material("Alloy", style.metal, .32, .9, 2700, (.44, .32))
     m.finish(["Alloy"], tile_mm=126., pattern="brushed")
     for i, y in enumerate((-181., 181.)):
         m.part(f"Leg{i}", plate(52, y, 30., 155, 16, 54, 4., .9), "Wood")
@@ -158,8 +228,9 @@ def _stand(m):
     m.part("Shelf", plate(52., 0, 65., 168., 432., 16., 9., 1.6), "Wood")
     m.collider("Shelf", (52., 0, 65.), (167., 431., 16.), "Wood")
     m.material("WeightedBase", (.34, .38, .43), .35, .82, 7800, (.43, .31))
-    m.part("Base", plate(43., 0, 75.5, 120., 202., 5., 16., .9), "WeightedBase")
-    m.collider("Base", (43., 0, 75.5), (119., 201., 5.), "WeightedBase")
+    base = plate(43., 0, 75.5, 120., 202., 5., style.base_corner_mm, .9)
+    m.part("Base", base, "WeightedBase")
+    m.convex_collider("Base", base, "WeightedBase")
     column = plate(24, 0, 180., 31, 57, 204., 8.) - plate(24, 0, 180., 27, 53, 206., 6.)
     throat = face(24, 0, 130., 35., 34., 50., 14.)
     m.part("Column", column-throat, "Alloy")
@@ -171,18 +242,28 @@ def _stand(m):
     hinge = face(-26., 0, 257., 69., 54., 33., 7., 1.)
     m.part("Hinge", hinge, "Shell")
     m.collider("Hinge", (-26., 0, 257.), (69., 54., 33.), "Shell")
+    for sign, side in ((-1, "-y"), (1, "y")):
+        axle = place(ring(10.5, 2., .55), (-22, sign*27., 257.), side)
+        m.detail("Pivot"+str(sign+1), axle, "Alloy")
+    screws(m, "ShelfRecess", [(x, y, 73.) for x in (-10., 111.) for y in (-181., 181.)],
+           "Alloy", "Ink", radius=3.14)
+    m.detail("ColumnSeat", surround(35, 61, 10, 1.8, .5).translate((24, 0, 78)), "Ink")
+    m.detail("EdgeTape", surround(168.3, 432.3, 9.15, .22, .72).translate((52, 0, 60)), "Wood")
+    smooth_turns(m, "Column", "Grommet", "Shelf", "Hinge", "Base", "Leg0", "Leg1")
     return hinge
 
 
-def display():
-    m = Model("desktop_monitor", "Monitor")
-    _paint(m)
-    hinge = _stand(m)
-    _screen(m, hinge)
+def display(name, style):
+    m = Model(f"desktop_monitor/{name}", "Monitor")
+    _paint(m, style.shell)
+    bays = tuple(y + style.bay_shift_mm for y in (54., 97., 140.))
+    hinge = _stand(m, style)
+    _screen(m, hinge, style, bays)
+    smooth_turns(m, "Panel", "Glass", "Case", "Rim", "Collar")
     options = {}
-    for i in range(len(BAYS)):
+    for i in range(len(bays)):
         order = ("Inlet", "Video", "Aux")
-        options[f"Socket{i}"] = {key: (RAIL[0], BAYS[(i+j) % len(BAYS)], RAIL[2])
+        options[f"Socket{i}"] = {key: (RAIL[0], bays[(i+j) % len(bays)], RAIL[2])
                                  for j, key in enumerate(order)}
     m.export(NOTES, SOURCES, options, variant_set="ports")
 
@@ -192,6 +273,7 @@ def keyboard():
     _paint(m)
     m.material("Modifier", (.25, .31, .37), .42, .08, 1080, (.48, .37))
     m.material("Accent", (.01, .36, .35), .39, .04, 1070)
+    m.finish(["Pearl", "Modifier", "Accent"], tile_mm=34, pattern="powder")
     for i, x in enumerate((-38, 38)):
         for j, y in enumerate((-119, 119)):
             m.part(f"Pad{i}{j}", plate(x, y, 1., 9., 21., 2., 2., .25), "Feet")
@@ -225,6 +307,10 @@ def keyboard():
     for name, pieces in parts.items():
         m.part(name+"Keys", union(pieces), name)
     m.part("Print", union(legends), "Ink")
+    m.detail("LowerTray", surround(103.4, 282.4, 8.2, .35, .74).translate((0, 0, 5.8)), "Ink")
+    m.detail("Keywell", surround(93.5, 274.7, 4.5, .64, .23).translate((0, 0, 10)), "Modifier")
+    m.detail("IndexBars", union(box(-5.6, y, 15.7, .62, 4., .2) for y in (40.5, -13.5)), "Pearl")
+    smooth_turns(m, "Body", "PearlKeys", "ModifierKeys", "AccentKeys")
     m.export([ESTIMATES, "Compact keyboard. Keycaps are rigid and use one contact strip per row."], [ABS])
 
 
@@ -283,6 +369,9 @@ def _plug():
     m.collider("Sleeve", (-25., 0, 12.5), (14., 8.3, 8.3), "Feet")
     m.frame("Tip", (34., 0, 12.5))
     m.frame("Grip", (-2., 0, 12.5))
+    m.detail("GripSeam", surround(31.2, 26.34, 2.4, .26, .38).translate((-2., 0, 6)), "Shell")
+    m.detail("Overmould", place(ring(6.7, .82, .49), (-18., 0, 12.5), "-x"), "Feet")
+    smooth_turns(m, "Handle", "Band", "Connector", "Terminals", "StrainRelief")
     m.export(CABLE_NOTES, [ABS])
 
 
@@ -295,6 +384,7 @@ def _accessories():
     # the wire rolls. A cooked convex mesh can lose the tiny end facets.
     ball = Manifold.sphere(RADIUS, 40)
     segment.part("Insulation", tube - ball + ball.translate((-PITCH, 0, 0)), "Jacket")
+    smooth_turns(segment, "Insulation")
     segment.capsule_collider("Cable", (-PITCH/2, 0, 0), RADIUS, PITCH, "Jacket")
     segment.export(CABLE_NOTES, [ABS])
 
@@ -306,6 +396,9 @@ def _accessories():
     m.collider("Gland", (3., 0, 11.), (6., 8., 8.), "Feet")
     m.part("Ribs", union(plate(x, 0, 28.45, 2., 35., .9, .87, .17) for x in range(57, 80, 4)), "Ink")
     m.part("Rating", text_solid("DC", 4.).rotate((0, 0, -90)).translate((35., 0, 28.)), "Pearl")
+    m.detail("CaseSeam", surround(78.4, 49.4, 6.2, .35, .78).translate((45, 0, 13)), "Ink")
+    sticker(m, "PowerLabel", (18.5, 0, 28), 33, 11, data_plate("PS 2", "DC ADAPTER", dark=True), roll=-90)
+    smooth_turns(m, "Housing", "Gland", "Ribs")
     for i, x in enumerate((17., 73.)):
         for j, y in enumerate((-17., 17.)):
             m.part(f"Pad{i}{j}", disk(x, y, 1., 5., 2.), "Feet")
@@ -352,7 +445,8 @@ def lead():
 
 
 def build():
-    display()
+    for name, style in DISPLAYS.items():
+        display(name, style)
     keyboard()
     lead()
 

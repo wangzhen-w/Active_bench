@@ -1,8 +1,9 @@
 """A desktop stereo on four legs, a loose remote and a low-profile reaching tool."""
 
-from .craft import ABS, ALUMINIUM, BEECH, ESTIMATES, STEEL, disk, smooth_turns
+from .craft import ABS, ALUMINIUM, BEECH, ESTIMATES, STEEL, disk, smooth_turns, text_solid
 from .dispatch import CONTACT, SILICONE, feet, silicone
 from .model import Model, box, face, plate, shaft, union
+from .trim import data_plate, place, ring as rim, screws, sticker, surround
 
 
 def stereo():
@@ -14,9 +15,9 @@ def stereo():
     m.material("Black", (.013, .014, .017), .38, .04, 1040, (.52, .39))
     m.material("Ivory", (.8, .75, .58), .29, .1, 1040)
     silicone(m)
-    m.finish(["Beech"], tile_mm=117, pattern="wood")
+    m.finish(["Beech"], tile_mm=340, pattern="wood")
     m.finish(["Champagne"], tile_mm=53, pattern="brushed")
-    m.finish(["Grille"], tile_mm=23, pattern="ribbon")
+    m.finish(["Grille"], tile_mm=44, pattern="acoustic")
 
     # All four contact patches are independent. The gap under the apron stays open.
     feet(m, 59, 186, 12)
@@ -41,6 +42,8 @@ def stereo():
         m.part(f"Driver{i}", shaft(-81, y, 94, 46, 10), "Black")
         m.part(f"Yoke{i}", shaft(-69, y, 94, 27, 14), "Steel")
         m.convex_collider(f"Speaker{i}", shaft(-88, y, 94, 48, 2), "Champagne")
+        m.detail(f"Bead{i}", place(rim(49.6, 1.57, .79, 96), (-87, y, 94), "-x"), "Black")
+        m.detail(f"ClothEdge{i}", place(rim(45.2, 1.54, .59, 96), (-88, y, 94), "-x"), "Black")
 
     dial = shaft(-95, 0, 95, 18, 12)
     index = box(-100.6, 0, 108, .8, 1.5, 7)
@@ -48,6 +51,17 @@ def stereo():
     m.part("Collar", collar, "Black")
     m.part("Volume", dial - index, "Champagne")
     m.part("Index", index, "Black")
+    notches = union(box(0, 24, .08, .79, 4 if i%3 == 0 else 2.1, .16)
+                    .rotate((0, 0, i*10)) for i in range(-12, 13))
+    m.detail("Scale", place(notches, (-87, 0, 95), "-x"), "Ivory")
+    grooves = union(disk(17.91, 0, 0, .32, 8., 10).rotate((0, 0, a)) for a in range(0, 360, 6))
+    m.detail("Knurls", place(grooves, (-95, 0, 95), "-x"), "Champagne")
+    m.detail("SpunLip", place(rim(16.7, .65, .16, 72), (-101, 0, 95), "-x"), "Steel")
+    m.detail("Wordmark", place(text_solid("S O N O R A", 6.3), (-87, 0, 135), "-x"), "Champagne")
+    m.detail("EdgeJoint", place(surround(416.31, 119.31, 15.16, .23, 1.13), (-78, 0, 93.5), "x"), "Black")
+    m.detail("RearLid", place(surround(373, 88, 11, 1.27, .36), (87, 0, 93.5), "x"), "Black")
+    screws(m, "CoverBolts", [(87, y, z) for y in (-176, 176) for z in (59, 128)], "Steel", "Black", side="x")
+    sticker(m, "ID", (87, 0, 94), 87, 28, data_plate("S 40", "STEREO SYSTEM", dark=True), side="x")
     m.convex_collider("Collar", collar, "Black")
     m.convex_collider("Volume", dial, "Champagne")
     window = face(-87.7, 0, 60, 1.4, 35, 8, 3)
@@ -113,6 +127,16 @@ def remote():
         key = plate(x, y, 18, 8, 11, 2, 3, .45)
         m.part(f"Key{i}", key, "Red" if i == 6 else "Charcoal")
         m.convex_collider(f"Key{i}", key, "Charcoal")
+    symbols = ("+", "−", "»", "«", "Ⅱ", "M")
+    captions = [place(text_solid(glyph, 3.4, .075), (x, y, 19), roll=-90)
+                for (x, y), glyph in zip(rows, symbols)]
+    power = (rim(2.33, .48, .075) - box(2., 0, 0, 2, 1.42, 1.)) + box(1.65, 0, .038, 2.23, .48, .076)
+    m.detail("Keys", union(captions + [power.translate((33, 8, 19))]), "Ivory")
+    arrows = union(place(text_solid("›", 3.21, .064), (0, -9.55, 19), roll=-90)
+                   .rotate((0, 0, a)) for a in (0, 90, 180, 270))
+    m.detail("Nav", arrows.translate((9, 0, 0)), "Ivory")
+    m.detail("Confirm", place(text_solid("OK", 2.87, .071), (9, 0, 19), roll=-90), "Graphite")
+    m.detail("Transmitter", place(plate(0, 0, .14, 15, 4.3, .28, 2.), (47, 0, 9.5), "x"), "Graphite")
     smooth_turns(m, "Housing", "Bumper", "Keypad", "Select", "DirectionalPad", *(f"Key{i}" for i in range(7)))
     m.export([
         "Independent 94 x 39 x 19 mm remote, including raised keys. Flat underside at the body origin.",
@@ -150,6 +174,9 @@ def hook():
     m.convex_collider("Toe", crook ^ box(312, 26, 7.2, 10, 62, 13.6), "Orange", contact_offset_mm=.16)
     m.collider("Sole", (312, 26, .2), (5.6, 57.6, .4), "Orange", contact_offset_mm=.16)
     m.frame("PullFace", (308, 29, 7))
+    screws(m, "GripBolts", [(x, 0, 34) for x in (-28, 28)], "Steel", "Overmould", radius=2.65)
+    m.detail("RailPair", union(box(176, y, 12.08, 253, .53, .16) for y in (-2.9, 2.9)), "Steel")
+    m.detail("ToeBand", surround(8.3, 60.3, 2.15, .22, .69).translate((312, 26, 9)), "Overmould")
     smooth_turns(m, "Handle", "Toe")
     m.export([
         "360 mm L-shaped reaching tool. The flat return projects toward +Y and draws objects toward -X.",

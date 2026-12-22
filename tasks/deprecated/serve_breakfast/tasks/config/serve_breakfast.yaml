@@ -1,8 +1,6 @@
 instruction: Serve the yogurt and juice shown on the breakfast order board in the matching rings on the tray. Leave the other food in place.
 max_steps: 1625
 table: annular_table
-# Two choices per product, independently of the stock order at each counter.
-evaluation_seeds: [0, 1, 2, 4, 6, 7, 8, 9, 13, 16, 18, 24, 27, 28, 33, 37]
 objects:
   Menu: {asset: breakfast_ticket, position: [0.235, 0, 0.76504]}
   Tray: {asset: breakfast_tray, position: [0.025, 0, 0.76504]}

@@ -28,11 +28,11 @@ Keep the [public policy interface](docs/evaluation.md) limited to instructions, 
 
 Keep temporary task policies, experiments, and machine-specific tuning separate from reusable code and benchmark defaults. Callers must opt in to temporary settings.
 
-Define each task's `play_once(self, p)` and scoring logic together in its named class under `tasks/definitions/`. Keep the privileged [demonstration runner](docs/demonstrations.md), pilot, camera paths and recording tools in `test/demos/` separate from evaluated policies. The runner supplies the pilot. Keep test code and test configuration under `test/`. Runtime code must never depend on tests. Do not add task-specific behavior to the runtime just to make a test pass.
+Define each task's `play_once(self, p)` and scoring logic together in its named class under `tasks/definitions/`. Keep the privileged [demonstration runner](docs/demonstrations.md), pilot, camera paths and recording tools in `test/demos/` separate from evaluated policies. The runner supplies the pilot. Keep test code and test configuration under [test/](test/guide.md), including the [development layouts and sampling order](test/layouts/). Runtime code must never depend on tests. Do not add task-specific behavior to the runtime just to make a test pass.
 
 ## Validation
 
-Run the applicable offline tests with `bash scripts/usd_python.sh -m unittest discover -s test`. Check complete scene assembly with `bash scripts/usd_python.sh -m test.check_scene_catalog` when layouts, rigs or light constraints change. Exercise affected robot or contact behavior in the simulator. Use the [scene guide](docs/scenes.md) for native RGB captures and identify any illustrative states or free camera viewpoints.
+Run the applicable offline tests with `bash scripts/usd_python.sh -m unittest discover -s test`. Check complete scene assembly with `bash scripts/usd_python.sh -m test.checks.check_scene_catalog` when layouts, rigs or light constraints change. Exercise affected robot or contact behavior in the simulator. Use the [scene guide](docs/scenes.md) for native RGB captures and identify any illustrative states or free camera viewpoints.
 
 Choose tolerances that reflect the physical scale of the task and allow for numerical noise. Check the actual outcome even when individual measurements pass. For example, a grasp test should verify that the gripper holds the object under load.
 

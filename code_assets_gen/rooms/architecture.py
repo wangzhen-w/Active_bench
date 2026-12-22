@@ -41,6 +41,11 @@ def glazing(g, x, opening):
         g.box(w.frame, x, w.y+side*(w.width-rim)/2, mid, 92, rim, height-2*rim, 2)
         # A narrow inside return covers the joint between the jamb and the plaster.
         g.box(w.frame, x-58, w.y+side*(w.width-17)/2, mid+4, 24, 17, height-40, 1.5)
+        # Continuous perimeter seal and recessed glazing bead. Keep the glass clear.
+        g.box("charcoal_rubber", x-46, w.y+side*(w.width/2-39), mid,
+              4, 6, height-76, .8, contact=False)
+        g.box("charcoal_rubber", x-46, w.y, mid+side*(height/2-39),
+              4, w.width-76, 6, .8, contact=False)
     g.box(w.frame, x-58, w.y, w.top-8, 24, w.width, 16, 1.5)
     dy = (w.width-2*rim+post)/w.columns
     dz = (height-2*rim+post)/w.rows
@@ -56,6 +61,9 @@ def glazing(g, x, opening):
                 g.box("black_rubber", x, y, z+side*(dz-post-7)/2, 28, dy-post, 7)
                 g.box("black_rubber", x, y+side*(dy-post-7)/2, z, 28, 7, dz-post-14)
             g.box("thin_window_glass", x, y, z, 6, dy-post-14, dz-post-14)
+            for side in (-1, 1):
+                g.box(w.frame, x-24, y, z+side*(dz-post-5)/2, 19, dy-post, 5, 1, contact=False)
+                g.box(w.frame, x-24, y+side*(dy-post-5)/2, z, 19, 5, dz-post-10, 1, contact=False)
     if w.bottom < 1450 and w.columns > 1:
         y = w.y + (1-w.columns/2)*dy
         z = max(995, w.bottom+240)

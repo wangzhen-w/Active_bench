@@ -5,7 +5,7 @@ from math import pi, radians, tan
 from pydantic import Field
 
 from env.seed import sample_choice, sample_uniform
-from tasks.core.base_task import local_frame, select_variant
+from tasks.core.base_task import LayoutKey, local_frame, select_variant
 from tasks.core.instrument_task import InstrumentConfig, InstrumentTask, Limits, set_slide_start
 
 MM_PER_ML = 1000 / (pi * 17**2)
@@ -44,6 +44,11 @@ def capacity_ml(thumb_x_mm, end_x_mm):
 class SetDosingVolume(InstrumentTask):
     Config = MeasureConfig
     links = ("Frame", "Plunger")
+
+    @staticmethod
+    def layout_key(seed):
+        datum, start = layout(seed)
+        return LayoutKey(setting=start, variant=(datum, target_ml(seed)), offsets_mm=(placement(seed),))
 
     def instruction_for(self, seed):
         return self.config.instruction.format(ml=target_ml(seed))

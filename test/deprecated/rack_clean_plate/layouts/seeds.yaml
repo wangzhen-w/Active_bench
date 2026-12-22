@@ -1,0 +1,5 @@
+# Each position of the single stand is paired with all three vacancies.
+rack_clean_plate: [
+  0, 1, 2, 3, 7, 9, 10, 14,
+  26,
+]

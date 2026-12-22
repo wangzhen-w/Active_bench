@@ -3,6 +3,7 @@
 from .craft import (ABS, ALUMINIUM, ESTIMATES, disk, footpads, inlay, ink, metal,
                     print_variants, rubber, slot_screws, smooth_turns, text_solid)
 from .model import Model, box, face, plate, union
+from .trim import data_plate, place, sticker, surround
 
 PACK = ("https://electronics.sony.com/imaging/imaging-accessories/"
         "interchangeable-lens-camera-accessories/p/npfz100")
@@ -37,6 +38,7 @@ def pack():
     m.material("CellStack", (.32, .34, .36), .36, .7, 2240)
     m.material("GoldPlate", (.91, .61, .195), .28, .92, 8800)
     m.finish(["Charcoal", "Sole"], tile_mm=27.)
+    m.finish(["GoldPlate"], tile_mm=24., pattern="brushed")
     # Recessed seam and moulded ribs. The charge pads are flush on the underside.
     blank = plate(0, 0, 11.5, 52, 38, 23, 3.1, .65)
     cells = plate(0, 0, 11.5, 47.4, 34, 18.6, 2.4, .5)
@@ -60,6 +62,12 @@ def pack():
     m.part("Camera", icon - ring, "Ivory")
     m.part("Voltage", lettering("7.2 V", 5.8, -6, 0, 23), "Ivory")
     m.part("Capacity", lettering("16.4 Wh", 3.1, -13, 0, 23), "Ivory")
+    # All packs are produced from this one mould and use the very same artwork.
+    sticker(m, "CellType", (-26, 0, 13.9), 29., 9.6, data_plate("PL–16", "LI-ION • RECHARGEABLE",
+            dark=True, accent="#d49536"), side="-x")
+    m.detail("LabelEdge", surround(36.2, 33, 2., .56).translate((-5.25, 0, 23)), "Sole")
+    m.detail("Type", lettering("Li-ion", 2.45, -19, 0, 23), "Ivory")
+    m.detail("Register", union(box(-19, y, 23.05, .35, 6, .1) for y in (-10, 10)), "Ivory")
     smooth_turns(m, "Top", "Bottom", "Terminals")
     m.export([ESTIMATES,
               "Original 52 x 38 x 23 mm design. Envelope and mass target follow the NP-FZ100 class.",
@@ -95,6 +103,19 @@ def display(m):
     print_variants(m, "Charge", faceplate, marks, "Window", "Segments")
     m.frame("Readout", (43, 0, 75))
     m.part("Legend", lettering("CHARGE", 3.6, 67, 0, 73), "Ivory")
+    m.detail("GlassGasket", surround(44.6, 187.6, 7.4, 2.1, .83).translate((43, 0, 73)), "Socket")
+    m.detail("Reveal", surround(44.1, 187.1, 7.15, .68, .21).translate((43, 0, 73.83)), "Aluminium")
+    m.detail("DisplaySeam", surround(56.12, 206.12, 8.06, .57, .78).translate((43, 0, 65)), "Carbon")
+    # Keep the ventilation pattern and all chassis marks independent of charge.
+    slots = union(place(plate(0, 0, .07, 2.55, 13, .14, 1.24), (15, y+4.79*i, 55.45), "-x")
+                  for y in BAYS.values() for i in range(-4, 5))
+    m.detail("Vents", slots, "Carbon")
+    m.detail("VentReturn", slots.translate((56.14, 0, -19)), "Carbon")
+    m.detail("Intake", union(place(plate(0, 0, .10, 26, 1.88, .20, .9), (43, sy*103, z), side)
+                             for sy, side in ((-1, "-y"), (1, "y")) for z in range(34, 53, 4)), "Carbon")
+    sticker(m, "Nameplate", (71, 0, 54), 34.4, 11.4, data_plate("TRI–7", "CHARGING STATION",
+            dark=True, accent="#cb9b34"), side="x")
+    m.detail("PowerLegend", place(text_solid("IN", 3.6), (73, -13, 13), "x"), "Carbon")
 
 
 def charger():
@@ -107,6 +128,7 @@ def charger():
     m.material("Socket", (.018, .021, .024), .49, .0, 1040, (.5, .36))
     m.material("GoldPlate", (.91, .61, .195), .28, .92, 8800)
     m.finish(["Porcelain", "Charcoal", "Socket"], tile_mm=49.)
+    m.finish(["Aluminium", "Steel", "GoldPlate"], tile_mm=78, pattern="brushed")
     footpads(m, 58, 91, (19, 17, 2))
     base = plate(0, 0, 12, 146, 214, 20, 11, 1)
     recess = plate(0, 0, 12, 141, 209, 15, 8.5)
@@ -131,12 +153,17 @@ def charger():
         x = -29
         lip = plate(x, y, 24.25, 62, 48, 4.5, 5, .45) - plate(x, y, 24.25, 55, 41, 6, 3.5)
         m.part(key+"Lip", lip, "Socket")
+        m.detail(key+"SeatTrim", surround(59.8, 45.8, 4., .76).translate((x, y, 26.5)), "Charcoal")
+        m.detail(key+"Guide", union(box(-8.87, y+dy, 26.55, 8.5, .42, .1)
+                                    for dy in (-22.27, 22.27)), "Ivory")
         for sign, suffix in ((-1, "A"), (1, "B")):
             m.collider(key+"End"+suffix, (x+sign*29.25, y, 24.25), (3.5, 41, 4.5), "Socket")
             m.collider(key+"Wall"+suffix, (x, y+sign*22.25, 24.25), (58, 3.5, 4.5), "Socket")
         m.frame(key+"Seat", (x, y, 22))
         m.part(key+"Number", lettering(str(i+1), 6, -66, y, 22), "Carbon")
     display(m)
+    m.detail("BayDividers", union(box(-27, y, 22.05, 70, .42, .1) for y in (-32, 32)), "Charcoal")
+    m.detail("HoodCollar", surround(59., 209., 9.49, 1.8, 1.19).translate((43, 0, 22)), "Socket")
     smooth_turns(m, "Deck", "Skirt", "Hood", "WindowEdge", "Fasteners", *[k+"Lip" for k in BAYS])
     m.export([ESTIMATES,
               "Three open 55 x 41 mm bays. Pads and spring contacts are flush at seating height.",
@@ -144,6 +171,7 @@ def charger():
               "No charging circuit, current, emission or change of status during a transfer.",
               "Deck bevel, screw recesses and power inlet are included in the outer contact envelope."],
              [ABS, ALUMINIUM])
+
 
 def travel_case():
     m = Model("battery_case", "TravelCase")
@@ -159,6 +187,19 @@ def travel_case():
     cavity = plate(0, 0, 14, 90, 72, 14, 6)
     seal = plate(0, 0, 15.8, 98, 80, 1.15, 10) - plate(0, 0, 15.8, 94, 76, 2, 8)
     inlay(m, "Shell", body - cavity, "Russet", "Gasket", seal, "Charcoal")
+    m.coating("ClaspSteel", (.54, .55, .56), .34, .92)
+    m.finish(["ClaspSteel"], tile_mm=31., pattern="brushed")
+    m.detail("SealingRidge", surround(93.5, 75.5, 7.75, 1.02, .38).translate((0, 0, 19)), "Rubber")
+    # Small hinge leaves and locking catches remain outside the finger cut-outs.
+    for i, y in enumerate((-20, 20)):
+        m.detail(f"Hinge{i}", place(plate(0, 0, .52, 14, 11, 1.04, 1.39, .3), (48, y, 12), "x"),
+                 "Charcoal")
+        m.detail(f"Pivot{i}", disk(0, 0, 0, 1.44, 15.61, 22).rotate((90, 0, 0)).translate((48.93, y, 17.2)),
+                 "ClaspSteel")
+        m.detail(f"Catch{i}", place(plate(0, 0, .72, 16, 11.44, 1.44, 1.42, .38), (-48, y, 11.7), "-x"),
+                 "Charcoal")
+        m.detail(f"Spring{i}", place(surround(12, 7.9, 1.5, 1.28, .47), (-49.44, y, 11.7), "-x"),
+                 "ClaspSteel")
     m.convex_collider("Base", body ^ box(0, 0, 4, 100, 82, 6), "Russet")
     for sign, key in ((1, "A"), (-1, "B")):
         m.convex_collider("Edge"+key, body ^ box(sign*46.5, 0, 13, 3, 72, 12), "Russet")

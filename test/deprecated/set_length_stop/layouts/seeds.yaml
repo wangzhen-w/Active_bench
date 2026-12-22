@@ -1,0 +1,4 @@
+# Every calibrated zero occurs with both starting positions.
+set_length_stop: [
+  0, 3, 4, 5, 8, 9,
+]

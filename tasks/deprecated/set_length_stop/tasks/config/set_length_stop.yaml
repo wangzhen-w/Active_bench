@@ -1,7 +1,5 @@
 instruction: Set the red cursor on the orange stop to 100 mm. Pick up the square aluminum tube and lay it between the white lines with one end flush against the stop. Let go and leave the gauge in place.
 max_steps: 1500
-# Every calibrated zero occurs with both starting positions.
-evaluation_seeds: [0, 3, 4, 5, 8, 9]
 
 objects:
   Gauge: {asset: length_gauge, position: [-0.170, 0.045, 0.76504], yaw: -90}

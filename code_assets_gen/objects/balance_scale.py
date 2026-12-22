@@ -1,4 +1,4 @@
-"""Single beam comparator, sealed charge and captive brass poise. Dimensions in mm."""
+"""Single-beam comparator with a sample cup, a loose weight and a captive poise. Dimensions in mm."""
 
 from itertools import product
 from math import cos, radians, sin
@@ -6,15 +6,19 @@ from math import cos, radians, sin
 from manifold3d import CrossSection
 from pxr import Gf, Sdf, UsdLux, UsdPhysics
 
-from .craft import front_print, inlay, smooth_turns
+from . import calibration_weight
+from .craft import front_print, inlay, lathe, smooth_turns
 from .instrument_parts import Assembly, NOTES, STOCK, bolts, disk, footplate, front, label, link, prism
-from .model import box, plate, union
+from .model import _physx, box, plate, union
+from .trim import data_plate, place, ring, screws, sticker, surround
 
 FOLDER = "beam_balance"
 PIVOT = 113
 REFERENCE = ["https://us.ohaus.com/en-us/dial-o-gramandcent-o-gram300series"]
-LOADS = (18, 31, 44, 57, 70, 83, 96)
-PAN_X = -125
+SAMPLES_G = (10, 19, 30, 46)
+# Keep the centres on the same lever arm, on opposite sides of the pan.
+PAN_X, CUP_Y, SEAT_Y = -125, 16, -17
+SEAT = (PAN_X, SEAT_Y, 11.4)
 ZERO_MM = 37
 # The tray and sample move with the beam. The scale plate under the guide
 # also moves with it, leaving the entire row of numbers below the poise.
@@ -25,7 +29,7 @@ INDEX_Y, INDEX_Z = -26, 89
 
 
 def window(body):
-    return body.rotate((-TILT, 0, 0)).translate((TIP_X-165, INDEX_Y, INDEX_Z))
+    return body.rotate((-TILT, 0, 0)).translate((0, INDEX_Y, INDEX_Z))
 
 
 def indicator(m):
@@ -33,31 +37,46 @@ def indicator(m):
         m.part(name, shape, material)
         m.convex_collider(name, shape, material)
 
-    # The upright is cut flush with the lower edge of the tilted housing.
+    # Leave the back of the near cheek open for the swinging pointer.
     support = plate(206, -47, 54, 29, 16, 80, 3, .35)
-    mount("IndexSupport", support ^ window(box(161, 0, -83, 52, 100, 120)), "Indigo")
-    mount("Sill", window(plate(152, -14.5, -21, 62, 35, 4, 1.6, .35)), "Charcoal")
-    # Leave the back of the near side open for the swinging needle arm.
-    mount("Hood", window(plate(152, -20, 21, 62, 24, 4, 1.6, .35)), "Charcoal")
-    mount("Back", window(box(159, -2.5, 21, 42, 11, 4)), "Charcoal")
-    for name, x in (("Near", 124), ("Far", 181.5)):
+    mount("IndexSupport", support ^ window(box(206, 0, -83, 52, 100, 120)), "Indigo")
+    mount("Sill", window(plate(206, -14.5, -21, 80, 35, 4, 2, .45)), "Charcoal")
+    mount("Hood", window(plate(206, -20, 21, 80, 24, 4, 2, .45)), "Charcoal")
+    mount("Back", window(box(213, -2.5, 21, 60, 11, 4)), "Charcoal")
+    for name, x in (("Near", 169), ("Far", 244.5)):
         mount(name + "Cheek", window(plate(x, -14.5, 0, 3, 35, 38, .7)), "Charcoal")
-    mount("Index", window(box(159, 1.5, 0, 42, 3, 38)), "Ivory")
-    m.part("Neutral", window(box(159, -.05, 0, 42, .1, 4.1)), "Green")
-    # A mark every degree of beam angle. The tip travels on an arc and
-    # its vertical excursion projects onto the tilted indicator face.
+    mount("Index", window(box(213, 1.5, 0, 60, 3, 38)), "Ivory")
+
+    # The red point swings about a pivot 17 mm above the tip. Project the
+    # actual arc onto the inclined dial, one small division per half degree.
+    def offset(angle):
+        a = radians(angle)
+        return (TIP_X*sin(a) + 17*(1-cos(a))) * cos(radians(TILT))
+
     ticks = []
-    for i in (-3, -2, -1, 1, 2, 3):
-        z = TIP_X * sin(radians(i)) * cos(radians(TILT))
-        ticks.append(box(170.5, -.05, z, 6.5, .1, .65))
-        if abs(i) == 3:
-            ticks.append(front_print(str(i), 3.6, (143, 0, z)))
+    for division in range(-7, 8):
+        length, width = (8, .85) if division % 2 == 0 else (4.5, .55)
+        if division == 0:
+            length, width = 10, 1.05
+        ticks.append(box(216+length/2, -.05, offset(division/2), length, .1, width))
     m.part("Ticks", window(union(ticks)), "Ink")
-    m.part("Zero", window(front(label("0", 4.6), 175, -.1, 0)), "Ink")
+    m.part("Neutral", window(box(201, -.05, 0, 30, .1, 4.1)), "Green")
+    m.part("Zero", window(front_print("0", 7.4, (232.5, 0, 0))), "Green")
+    signs = [front_print(text, 6.1, (232.5, 0, offset(angle))) for text, angle in [("+3", 3), ("−3", -3)]]
+    m.part("Limits", window(union(signs)), "Ink")
+    # A narrow reveal surrounds the markings without covering the open slot.
+    rim = plate(0, 0, 0, 57, 35, .5, 2.5, .12) - plate(0, 0, 0, 55, 33, 1, 1.8)
+    m.part("Bezel", window(front(rim, 213, -.25, 0)), "Brass")
+    trim = union(box(207.5, -32.08, z, 77, .16, .85) for z in (-21, 21))
+    m.detail("IndexChannel", window(trim), "Steel")
+    washers = union(front(ring(1.15, .45, .09), x, -.01, z)
+                    for x, z in product((189, 237), (-13.9, 13.9)))
+    m.detail("Escutcheon", window(washers), "Indigo")
 
 
 def frame():
-    m = link(FOLDER, "Frame", ("Charcoal", "Indigo", "Steel", "Brass", "Rubber", "Ivory", "Ink", "Green"))
+    m = link(FOLDER, "Frame", ("Charcoal", "Indigo", "Steel", "Brass", "Rubber", "Ivory", "Ink", "Green"),
+             brushed=True)
     footplate(m, 388, 140, 14, "Charcoal", x=37)
     bolts(m, "DeckScrews", [(x, y, 14) for x, y in product((-145, 219), (-61, 61))])
     prism(m, "YokeFoot", (0, 0, 17), (54, 56, 6), "Indigo", 5, .7)
@@ -73,13 +92,21 @@ def frame():
         m.convex_collider(f"Journal{i}", bushing, "Brass")
 
     indicator(m)
+    m.detail("EdgeBand", surround(388.45, 140.45, 8.2, .32, 1.4).translate((37, 0, 6.4)), "Steel")
+    m.detail("Inset", surround(380, 132, 5., .68).translate((37, 0, 14)), "Ink")
+    sticker(m, "Maker", (-77, -50, 14), 76, 23, data_plate("B 100", "BEAM BALANCE", dark=True,
+                                                               accent="#af8551"))
+    m.detail("PlateLip", surround(78, 25, 1.4, .8, .25).translate((-77, -50, 14)), "Brass")
+    screws(m, "BearingRetainers", [(0, -18, 101), (0, -18, 29)], "Steel", "Ink", side="-y", radius=2.65)
+    m.detail("OilRing", place(ring(7.45, 1.1, .29), (0, -20.5, PIVOT), "-y"), "Steel")
+    m.detail("UprightFlutes", union(plate(x, -18, 65, 1.7, 1., 75, .42, .25) for x in (-7, 7)), "Indigo")
     smooth_turns(m, "Journal0", "Journal1", "Upright0", "Upright1", "Deck")
     m.export(NOTES + ["Free-standing base. Twin oil-impregnated bearings are idealised by one revolute joint."],
              REFERENCE + STOCK)
 
 
 def pan(m):
-    """A shallow spun tray, rolled rim and sealed removable standard in a central seat."""
+    """A spun tray with a tared sample cup and a non-slip landing for a check weight."""
     def mount(name, shape, material):
         solid = shape.translate((PAN_X, 0, 0))
         m.part(name, solid, material)
@@ -101,16 +128,26 @@ def pan(m):
         side = sector.rotate((0, 0, 15*i)).translate((PAN_X, 0, 0))
         m.convex_collider(f"PanRim{i}", side, "Alloy")
 
-    # The exterior stays identical for every mass. A 2 mm floor carries the
-    # sealed brass plug and the lid clears the tallest (96 g) insert.
-    outer = disk(0, 0, 20.2, 20, 20, 80)
-    shell = outer - disk(0, 0, 21.7, 17.8, 19, 80)
+    # The mass of the cup is tared out. A sealed sample and the loose
+    # standard exert independent moments. Only the latter is marked in grams.
+    outer = disk(0, CUP_Y, 17.7, 16, 15, 80)
+    shell = outer - disk(0, CUP_Y, 19.2, 14.5, 14, 80)
     m.part("Cup", shell.translate((PAN_X, 0, 0)), "Ivory")
     m.convex_collider("Cup", outer.translate((PAN_X, 0, 0)), "Ivory")
-    mount("Gasket", disk(0, 0, 30.7, 20, 1), "Ink")
-    mount("Cap", disk(0, 0, 32.95, 21, 3.5, 80), "Indigo")
-    m.part("CapPrint", label("NET", 7).translate((PAN_X, 0, 34.7)), "Ivory")
-    smooth_turns(m, "Pedestal", "PanFoot", "Pan", "Cup", "Cap")
+    mount("Gasket", disk(0, CUP_Y, 25.7, 16, 1), "Ink")
+    mount("Cap", disk(0, CUP_Y, 27.7, 17, 3, 80), "Indigo")
+    m.part("CapPrint", label("NET", 6).translate((PAN_X, CUP_Y, 29.2)), "Ivory")
+    m.part("Seat", disk(PAN_X, SEAT_Y, 10.8, 14.5, 1.2, 60), "Rubber")
+    m.convex_collider("Seat", disk(PAN_X, SEAT_Y, 10.8, 14.5, 1.2, 30), "Rubber", cook_scale=64.)
+    m.frame("WeightSeat", SEAT)
+    rim = lathe([(59, 21.2), (60.45, 21.2), (60.04, 21.56), (59.5, 21.56)], 120)
+    m.detail("RolledLip", rim.translate((PAN_X, 0, 0)), "Steel")
+    m.detail("SpinningLines", union(ring(r, .24, .06, 120) for r in (34.5, 35.25, 37))
+             .translate((PAN_X, 0, 10.2)), "Alloy")
+    m.detail("CapRim", ring(16., .74, .2, 80).translate((PAN_X, CUP_Y, 29.2)), "Brass")
+    knurls = union(disk(16.95, 0, 27.7, .32, 2.35, 8).rotate((0, 0, a)) for a in range(0, 360, 9))
+    m.detail("CapKnurl", knurls.translate((PAN_X, CUP_Y, 0)), "Indigo")
+    smooth_turns(m, "Pedestal", "PanFoot", "Pan", "Cup", "Cap", "Seat")
 
 
 def graduations(m, poise_g):
@@ -131,6 +168,11 @@ def graduations(m, poise_g):
     panel = strip(substrate)
     inlay(m, "Rule", panel, "Ivory", "Graduations", strip(union(marks)), "Ink")
     m.convex_collider("Rule", panel, "Ivory")
+    edge = front(surround(149.1, 18.8, 1.45, .35, .08), 88.8, 0, -10)
+    m.detail("RuleLip", strip(edge), "Brass")
+    ends = union(front(ring(1.42, .69, .21), x, 0, -10) for x in (17.2, 160.4))
+    m.detail("RuleRivets", strip(ends), "Steel")
+    m.detail("RuleStamp", strip(front_print("B 100", 2.4, (26.4, 0, -13))), "Indigo")
     # Two brackets run from the underside of the tube to the rear of the
     # scale. Both sit beyond the moving sleeve, even at the mechanical stops.
     for i, x in enumerate((17.2, 162.5)):
@@ -140,7 +182,7 @@ def graduations(m, poise_g):
 
 
 def beam(poise_g):
-    m = link(FOLDER, "Beam", ("Alloy", "Steel", "Ivory", "Indigo", "Red", "Ink", "Brass"), brushed=True)
+    m = link(FOLDER, "Beam", ("Alloy", "Steel", "Ivory", "Indigo", "Red", "Ink", "Brass", "Rubber"), brushed=True)
     outer = box(20, 0, -17, 326, 14, 12)
     tube = outer - box(20, 0, -17, 323, 11, 9)
     m.part("Tube", tube, "Alloy")
@@ -174,26 +216,26 @@ def beam(poise_g):
     m.convex_collider("Trim", weight, "Brass")
     smooth_turns(m, "Axle", "Hub", "Trim")
     m.export(NOTES + [
-        "326 mm tube, open spun tray and a sealed standard fixed at a 125 mm radius.",
+        "326 mm tube and open spun tray with two weighing positions at a 125 mm radius.",
         "The gram scale is computed from the mass of the complete brass poise and grip.",
         "A machined brass trim tares the empty tray and sample container at the zero graduation.",
-        "The inner brass standard is fixed on the cup floor. The tray rim uses 24 collision sectors.",
+        "The sealed brass sample is fixed inside the cup. The tray rim uses 24 collision sectors.",
     ], REFERENCE + STOCK)
 
 
-def charge(grams):
-    m = link(FOLDER, f"Charge{grams}", ("Brass",))
+def sample(grams):
+    m = link(FOLDER, f"Sample{grams}", ("Brass",))
     m.finish(["Brass"], tile_mm=35, pattern="brushed")
     # Match the volume of the actual tessellated solid, including chord error.
-    height = grams / (disk(0, 0, 0, 16, 1).volume() * .00853)
-    weight = disk(0, 0, height/2, 16, height)
+    height = grams / (disk(0, 0, 0, 13, 1).volume() * .00853)
+    weight = disk(0, 0, height/2, 13, height)
     m.part("Plug", weight, "Brass")
     m.convex_collider("Plug", weight, "Brass")
     m.export(NOTES + [f"Sealed {grams} g brass sample. The flat underside is bonded to the cup floor."], STOCK)
 
 
 def poise():
-    m = link(FOLDER, "Poise", ("Brass", "Amber", "Red", "Rubber"))
+    m = link(FOLDER, "Poise", ("Brass", "Amber", "Red", "Rubber"), brushed=True)
     carriage = plate(0, 0, 0, 24, 32, 24, 3, .7) - box(0, 0, 0, 28, 14.6, 12.6)
     m.part("Sleeve", carriage, "Brass")
     for i, side in enumerate((-1, 1)):
@@ -208,6 +250,9 @@ def poise():
         pads.append(pad)
         m.collider(f"GripPad{i}", (0, side*13.6, 26), (13, 1.2, 20), "Rubber")
     m.part("GripPads", union(pads), "Rubber")
+    m.detail("Knurls", union(box(0, 14.2*s, z, 10, .48, .82)
+                              for s in (-1, 1) for z in range(19, 34, 3)), "Rubber")
+    screws(m, "Adjuster", [(0, 0, 40)], "Brass", "Rubber", radius=3.46)
     # Bring the tip down and forward to the same optical plane as the
     # engraved ticks. The brass sleeve cannot hide any of the numbers.
     base = box(0, -17, -4, 7, 2, 9)
@@ -223,19 +268,20 @@ def poise():
 def build():
     frame()
     beam(poise())
-    for grams in LOADS:
-        charge(grams)
+    for grams in SAMPLES_G:
+        sample(grams)
+    calibration_weight.build()
     assy = Assembly(FOLDER, "Scale")
     base = assy.body("Frame")
-    # A 50 x 4 mm indicator light under the hood lights the dial obliquely.
+    # A 66 x 4 mm indicator light under the hood lights the dial obliquely.
     # It is fixed to the frame, independent of pointer position, load or camera.
     led = UsdLux.RectLight.Define(assy.stage, base.GetPath().AppendChild("IndexLight"))
     a = radians(TILT)
     y = INDEX_Y - 24*cos(a) + 16.5*sin(a)
     z = INDEX_Z + 24*sin(a) + 16.5*cos(a)
-    led.AddTranslateOp().Set((.197, y/1000, z/1000))
+    led.AddTranslateOp().Set((.206, y/1000, z/1000))
     led.AddRotateXOp().Set(41. - TILT)
-    led.CreateWidthAttr(.05)
+    led.CreateWidthAttr(.066)
     led.CreateHeightAttr(.004)
     led.CreateNormalizeAttr(False)
     led.CreateIntensityAttr(11000.)
@@ -243,31 +289,44 @@ def build():
     led.CreateColorTemperatureAttr(4900.)
     led.GetPrim().CreateAttribute("visibleInPrimaryRay", Sdf.ValueTypeNames.Bool).Set(True)
     arm = assy.body("Beam", (0, 0, PIVOT))
+    # Keep the assembly awake through the slow part of the return swing.
+    # Set the sleep threshold below the specific kinetic energy at 2 mm/s.
+    _physx(arm, "RigidBody", sleepThreshold=1e-6)
     slider = assy.body("Poise", (32, 0, PIVOT-17))
-    choices = assy.root.GetVariantSets().AddVariantSet("charge")
-    for grams in LOADS:
+    choices = assy.root.GetVariantSets().AddVariantSet("sample")
+    for grams in SAMPLES_G:
         choices.AddVariant(str(grams))
         choices.SetVariantSelection(str(grams))
         with choices.GetVariantEditContext():
-            load = assy.body("Load", (PAN_X, 0, PIVOT+12.2), f"Charge{grams}")
-    choices.SetVariantSelection(str(LOADS[0]))
-    # The load and beam form one rigid assembly, the cup hull encloses the plug.
+            load = assy.body("Sample", (PAN_X, CUP_Y, PIVOT+12.2), f"Sample{grams}")
+    choices.SetVariantSelection(str(SAMPLES_G[0]))
+    # Only the hidden sample is sealed. The marked weight rests freely on
+    # the pad and loads the beam through gravity and contact alone.
     bonded = UsdPhysics.FixedJoint.Define(assy.stage, "/Scale/Bond")
     bonded.CreateBody0Rel().SetTargets([arm.GetPath()])
     bonded.CreateBody1Rel().SetTargets([load.GetPath()])
-    bonded.CreateLocalPos0Attr(Gf.Vec3f(.001*PAN_X, 0, .0122))
+    bonded.CreateLocalPos0Attr(Gf.Vec3f(.001*PAN_X, .001*CUP_Y, .0122))
     bonded.CreateCollisionEnabledAttr(False)
+    weights = assy.root.GetVariantSets().AddVariantSet("weight")
+    for grams in calibration_weight.MASSES_G:
+        instance = f"{grams}g"
+        weights.AddVariant(instance)
+        weights.SetVariantSelection(instance)
+        with weights.GetVariantEditContext():
+            assy.body("Weight", (PAN_X, SEAT_Y, PIVOT+SEAT[2]+.04), f"../calibration_weight/{instance}")
+    weights.SetVariantSelection("20g")
     assy.bearing("Pivot", base, arm, "Y", (0, 0, PIVOT), (-3.5, 3.5), angular=True,
                  stiffness=.32, damping=.066)
     assy.bearing("Guide", arm, slider, "X", (32, 0, -17), (-1, 116), damping=2400, max_force=1.35)
     assy.save([
         "Fixed indicator light on the underside of the hood. The housing mass includes the strip.",
         "The 35 degree readout faces a standing operator. At balance, the pointer tip projects into the green band.",
-        "Single-beam balance. Spun tray, sealed standard, calibrated 0-100 g rule and captive poise.",
+        "Single-beam balance with a loose brass weight, sealed sample, 0-100 g rule and captive poise.",
         "Magnetic-damping principle and moving pointer inspired by mechanical balances, not a product replica.",
         "Pivot flexure 0.32 N m/rad and damping 0.066 N m s/rad, hard stops at ±3.5 degrees.",
+        "Beam sleep threshold 1e-6 J/kg allows the loaded pointer to settle after release.",
         "Slide resistance is a 2400 N s/m damper capped at 1.35 N. Joints represent bearing contact and stops.",
-        "Charge options in grams are part of the USD. Link masses and inertias are in each link directory.",
+        "The sample and check weight vary independently. The weight bears on a bonded rubber pad by contact.",
     ], REFERENCE)
 
 

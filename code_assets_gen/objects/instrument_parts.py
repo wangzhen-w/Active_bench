@@ -55,7 +55,7 @@ def link(folder, name, materials, *, brushed=False):
     # Keep the machining grain on exposed metal only. Enamel and injected
     # polymer retain their own texture even on a brushed instrument.
     paint = [s for s in materials if s in ("Slate", "Indigo", "Oxblood", "Stone", "Ultramarine", "Iron")]
-    machined = [s for s in materials if s in ("Alloy", "Cobalt", "Charcoal")]
+    machined = [s for s in materials if s in ("Alloy", "Cobalt", "Charcoal", "Steel", "Brass")]
     polymer = [s for s in materials if s in ("Amber", "Ivory")]
     if paint:
         m.finish(paint, tile_mm=45, pattern="powder")

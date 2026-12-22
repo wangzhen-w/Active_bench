@@ -1,0 +1,14 @@
+# Only share maintained tools and their fixtures. Local drafts and outputs stay here.
+/*
+!/.gitignore
+!/guide.md
+!/__init__.py
+!/pytest.ini
+!/headless.sh
+!/layouts/
+!/unit/
+!/checks/
+!/physics/
+!/gallery/
+!/demos/
+!/deprecated/

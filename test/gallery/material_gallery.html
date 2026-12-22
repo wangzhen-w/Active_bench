@@ -1,0 +1,194 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Active Bench · 材质与接触参数</title>
+<style>
+:root{color-scheme:light;--ink:#192434;--blue:#244c7e;--faint:#e5edf7;--sand:#ffbb75;
+ --quiet:#576477;--line:#d4dae3;--paper:#f5f4f1;
+ font:16px/1.55 Arial,"PingFang SC","Microsoft YaHei","Noto Sans CJK SC",sans-serif;color:var(--ink)}
+*{box-sizing:border-box}
+body,h1,h2,p,figure,dl,dd{margin:0}
+body{background:var(--paper)}
+html{scroll-padding-top:16px}
+main,nav div{max-width:1408px;padding:0 32px;margin:auto}
+nav{background:#161f2d;color:#fff}
+nav div,.row,.filter,figure header,.metrics,.pair,.choices{display:flex;gap:16px;align-items:center}
+nav div,.row{justify-content:space-between}
+nav div{min-height:62px}
+.brand{letter-spacing:.13em;font-size:14px;font-weight:bold}
+.brand b{color:var(--sand);margin-right:8px}
+nav a{color:white;font-size:15px}
+a{color:var(--blue);text-decoration:none}
+a:hover{text-decoration:underline}
+button,input,select{font:inherit;font-size:15px;color:inherit;background:white;min-height:40px;
+ border:1px solid #bcc7d6;border-radius:7px;padding:6px 12px;cursor:pointer;min-width:0;max-width:100%}
+button:hover,button.chosen{background:var(--blue);border-color:var(--blue);color:#fff}
+:focus-visible{outline:3px solid #c37518;outline-offset:3px}
+input{cursor:text}
+h1,h2{letter-spacing:-.04em;line-height:1.28}
+h1{font-size:clamp(29px,3.6vw,42px);margin-top:31px}
+h2{font-size:clamp(24px,2.5vw,32px)}
+.intro{margin:10px 0 22px;color:var(--quiet);max-width:70em}
+#pairing{display:grid;grid-template-columns:1fr 1fr;gap:22px}
+figure,article{overflow:hidden;border:1px solid var(--line);border-radius:13px;background:white;min-width:0}
+figure header{padding:14px 18px;gap:12px;flex-wrap:wrap}
+figure header select{font-size:17px;font-weight:bold;min-width:127px}
+figure header b{display:inline-grid;place-items:center;font:bold 15px Arial;color:white;
+ width:29px;height:29px;border-radius:50%;background:var(--blue)}
+#right header b{background:#9a521b}
+code{font:14px/1.45 Consolas,"Liberation Mono",monospace;color:var(--quiet);overflow-wrap:anywhere}
+header code{margin-left:auto}
+figure img,article img{display:block;width:100%;height:auto;aspect-ratio:4/3;background:#ddd}
+.metrics{justify-content:space-between;padding:16px 24px 10px;gap:6px;font-variant-numeric:tabular-nums}
+.metrics dd{font-size:clamp(19px,2vw,27px);line-height:1.3;font-weight:600}
+dt,.maps,.note{color:var(--quiet);font-size:14px}
+.maps{padding:0 24px 16px;overflow-wrap:anywhere}
+.pair{margin:20px 0 10px;background:#e1e9f4;border:1px solid #c5d4e7;border-radius:12px;
+ padding:18px 22px;justify-content:space-between;flex-wrap:wrap}
+.pair h2{font-size:21px}
+.pair .metrics{padding:0;display:grid;grid-template-columns:repeat(3,1fr);gap:36px}
+.pair dd{color:#193f70}
+.pair p{font-size:14px;margin-top:6px;color:#405277}
+#library{border-top:1px solid var(--line);margin-top:38px;padding-top:25px}
+#library .row,.filter{flex-wrap:wrap}
+#count{color:var(--blue);font-weight:600}
+.filter{margin:20px 0;gap:10px}
+.filter input{flex:1;min-width:min(260px,100%)}
+#grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:18px}
+article{display:flex;flex-direction:column;border-radius:10px}
+article h3{font-size:18px;margin:11px 14px 0}
+article code{display:block;font-size:13px;margin:2px 14px}
+article .note{margin:5px 14px 10px}
+.choices{gap:10px;margin:auto 14px 14px}
+.choices button{flex:1;min-height:36px}
+footer{border-top:1px solid var(--line);padding:24px 0 46px;margin-top:32px;display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
+[hidden]{display:none!important}
+@media(max-width:1070px){#grid{grid-template-columns:repeat(3,minmax(0,1fr))}figure header code{width:100%}figure .metrics{padding:12px 14px;flex-wrap:wrap}.maps{padding:0 14px 13px}dt{font-size:13px}}
+@media(max-width:816px){main,nav div{padding:0 16px}#pairing{grid-template-columns:1fr}
+#grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}figure header code{width:auto}
+.pair .metrics{gap:14px;width:100%}.pair{padding:15px;gap:12px}}
+@media(max-width:540px){.brand,nav a{font-size:13px}figure header{padding:10px 12px;gap:9px}figure header code{width:100%;font-size:13px}
+#grid{grid-template-columns:1fr}.filter select{width:100%}.metrics>div{min-width:40%}.pair .metrics>div{min-width:0}
+.pair dt{font-size:12px}.maps{font-size:13px}}
+</style>
+</head>
+<body>
+<nav><div><span class="brand"><b>◩</b>ACTIVE BENCH</span><a href="../index.html">← 返回任务与场景</a></div></nav>
+<main>
+<div class="row"><h1>材质与接触参数</h1></div>
+<p class="intro">左侧球面展示高光和反射，右侧平板展示纹理与透光。白色标尺每格 5 mm。两块玻璃平板沿用房间窗玻璃的投影设置，让灯光照到下方的黑白条纹。所有样片使用装配车间的默认灯光、曝光和同一自由机位。点击图片查看原始 RGB。</p>
+<section aria-label="样片对照" id="pairing">
+<figure id="left"><header><b>A</b><select aria-label="材质 A"></select><code></code></header>
+<a><img width="640" height="480" alt=""></a><figcaption><dl class="metrics"></dl><p class="maps"></p></figcaption></figure>
+<figure id="right"><header><b>B</b><select aria-label="材质 B"></select><code></code></header>
+<a><img width="640" height="480" alt=""></a><figcaption><dl class="metrics"></dl><p class="maps"></p></figcaption></figure>
+</section>
+<div class="pair"><div><h2>这两种表面接触时</h2><p>按双方均使用 PhysX 默认平均模式计算。数值来自 USD。</p></div><dl class="metrics" id="combined" aria-live="polite"></dl></div>
+<p class="note">摩擦和恢复系数按干燥室内接触估计。密度表示实体或等效体积密度。视觉粗糙度控制反射，不直接决定滑动摩擦。带有专用组合模式或柔顺接触的物体需要单独分析。<a href="#library">浏览全部样片 ↓</a></p>
+<section id="library">
+<div class="row"><h2>共享材质库</h2><span id="count" aria-live="polite"></span></div>
+<div class="filter"><input id="find" type="search" aria-label="查找材质" placeholder="输入中文名或材质目录名">
+<select id="group" aria-label="材质类型"><option value="">全部类型</option></select>
+<select id="sort" aria-label="材质排序"><option value="">按类别排列</option><option value="static">静摩擦从高到低</option><option value="dynamic">动摩擦从高到低</option><option value="restitution">恢复系数从高到低</option><option value="density">密度从高到低</option></select>
+<button id="clear">重置筛选</button></div>
+<div id="grid"></div>
+</section>
+<footer><a href="#pairing">↑ 返回对照</a><a href="samples.json">查看相机、光源与材质记录 ↗</a></footer>
+</main>
+<script>
+const {groups,samples}=/*DATA*/;
+const get=id=>document.getElementById(id);
+const panels=[get('left'),get('right')];
+const controls=panels.map(p=>p.querySelector('select'));
+const names={},cards=[];
+const labels={static:'静摩擦系数',dynamic:'动摩擦系数',restitution:'恢复系数',density:'密度 kg/m³'};
+function node(tag,parent,text,css){
+ const el=document.createElement(tag);
+ if(text)el.textContent=text;
+ if(css)el.className=css;
+ parent.append(el);
+ return el;
+}
+function metrics(dl,value){
+ dl.replaceChildren();
+ for(const key of Object.keys(labels)){
+  if(!(key in value))continue;
+  const cell=node('div',dl);
+  node('dt',cell,labels[key]);
+  node('dd',cell,key==='density'?String(value[key]):value[key].toFixed(dl.id?3:2));
+ }
+}
+const special={
+ planter_box:'花箱专用 UV 图集',
+ potted_plant:'花盆、土壤与植株共用的 UV 图集',
+ shrub_foliage:'枝叶专用 UV 图集 · 空白来自叶片的透明遮罩',
+ thin_window_glass:'薄片玻璃 · 曲面仅作反射参考'
+};
+function update(){
+ const ids=controls.map(c=>c.value);
+ panels.forEach((panel,i)=>{
+   const id=ids[i],data=samples[id],file=id+'.png';
+   panel.querySelector('code').textContent=id;
+   panel.querySelector('img').src=file;
+   panel.querySelector('img').alt=names[id]+'的球面和平板';
+   panel.querySelector('a').href=file;
+   metrics(panel.querySelector('dl'),data);
+   const source=data.maps.length?'USD 直连贴图 · '+data.maps.join(' / '):'着色器参数 · 无外部贴图';
+   panel.querySelector('.maps').textContent=special[id]?special[id]+'。'+source:source;
+ });
+ const pair={};
+ for(const key of ['static','dynamic','restitution']){
+  pair[key]=Math.round((samples[ids[0]][key]+samples[ids[1]][key])*500)/1000;
+ }
+ metrics(get('combined'),pair);
+ for(const card of cards){
+  card.buttons.forEach((button,i)=>{
+   const selected=card.id===ids[i];
+   button.classList.toggle('chosen',selected);
+   button.setAttribute('aria-pressed',String(selected));
+  });
+ }
+}
+for(const [group,entries] of Object.entries(groups)){
+ get('group').add(new Option(group,group));
+ const menus=controls.map(control=>node('optgroup',control));
+ menus.forEach(g=>g.label=group);
+ for(const [id,title] of Object.entries(entries)){
+  names[id]=title;
+  menus.forEach(g=>g.append(new Option(title,id)));
+  const item=node('article',get('grid'));
+  const a=node('a',item);a.href=id+'.png';
+  const image=node('img',a);image.alt=title;image.loading='lazy';image.width=640;image.height=480;image.src=a.href;
+  node('h3',item,title);node('code',item,id);
+  if(special[id])node('p',item,special[id],'note');
+  const values=samples[id];
+  node('p',item,'静摩擦 '+values.static.toFixed(2)+'　动摩擦 '+values.dynamic.toFixed(2),'note');
+  const buttons=node('div',item,null,'choices');
+  const choices=['A','B'].map((label,i)=>{
+   const button=node('button',buttons,'设为 '+label);
+   button.setAttribute('aria-label','将'+title+'设为 '+label);
+   button.onclick=()=>{controls[i].value=id;update();get('pairing').scrollIntoView();controls[i].focus({preventScroll:true})};
+   return button;
+  });
+  cards.push({id,group,item,buttons:choices});
+ }
+}
+function filter(){
+ const q=get('find').value.trim().toLowerCase(),g=get('group').value,key=get('sort').value;
+ const rows=cards.filter(({id,group})=>(!g||g===group)&&(id+' '+names[id]).toLowerCase().includes(q));
+ if(key)rows.sort((a,b)=>samples[b.id][key]-samples[a.id][key]);
+ get('grid').replaceChildren(...rows.map(row=>row.item));
+ get('count').textContent=rows.length+' / '+cards.length+' 种';
+ if(!rows.length)node('p',get('grid'),'没有符合条件的材质。','note');
+}
+controls[0].value='white_oak';controls[1].value='satin_steel';
+controls.forEach(c=>c.onchange=update);
+get('find').oninput=filter;
+get('sort').onchange=get('group').onchange=filter;
+get('clear').onclick=()=>{for(const key of ['find','group','sort'])get(key).value='';filter()};
+update();filter();
+</script>
+</body>
+</html>

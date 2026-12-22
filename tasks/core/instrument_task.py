@@ -36,8 +36,8 @@ class InstrumentConfig(TaskConfig):
         if set(objects) != expected:
             support = " and a monitor riser" if cls.on_riser else ""
             raise ValueError(f"Expected a single {cls.device} assembly{support}")
-        if cls.on_riser and objects["Riser"].asset != "monitor_riser":
-            raise ValueError("Riser must use the monitor_riser asset")
+        if cls.on_riser and objects["Riser"].asset != "monitor_riser/standard":
+            raise ValueError("Riser must use the standard monitor riser")
         return objects
 
 

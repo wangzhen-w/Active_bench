@@ -34,7 +34,7 @@ FINISHES = {
     "black_rubber": RUBBER, "charcoal_rubber": RUBBER, "gray_rubber": RUBBER,
     "graphite_plastic": PLASTIC, "warm_white_plastic": PLASTIC,
     "beige_enamel": ENAMEL, "cream_enamel": ENAMEL,
-    "deep_sage_paint": PAINT, "ivory_paint": PAINT, "pale_sage_paint": PAINT, "sage_paint": PAINT,
+    "deep_sage_paint": PAINT, "pale_sage_paint": PAINT, "sage_paint": PAINT,
 }
 
 

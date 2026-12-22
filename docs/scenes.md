@@ -8,17 +8,17 @@
 
 | 房间 | 可辨别的结构与用途 | 层高 | 可选工作面 |
 | --- | --- | ---: | --- |
-| [装配车间](../code_assets_gen/rooms/workshop.py) `maker_workshop` | 卷帘门、卷管器、穿孔工具板、分类料盒和货架 | 3.45 m | 白橡木、白蜡木、深色层压板 |
-| [茶水间](../code_assets_gen/rooms/pantry.py) `pantry_studio` | 窗下水槽、挂巾、砧板、冰箱和带咖啡机的餐边柜 | 2.85 m | 胡桃木、白橡木、浅色层压板 |
-| [检验室](../code_assets_gen/rooms/lab.py) `inspection_lab` | 百叶窗、测量机、显示器、光学工作台和校准记录板 | 3.16 m | 浅色或深色层压板 |
+| [装配车间](../code_assets_gen/rooms/workshop.py) `maker_workshop` | 卷边风管、明装线管、卷帘门、穿孔工具板、带紧固件的料盒和冲孔货架 | 3.45 m | 白橡木、白蜡木、深色层压板 |
+| [茶水间](../code_assets_gen/rooms/pantry.py) `pantry_studio` | 窗下水槽、沥水架、旧木柜、毛巾、冰箱便笺、咖啡角和植物图版 | 2.85 m | 胡桃木、白橡木、浅色层压板 |
+| [检验室](../code_assets_gen/rooms/lab.py) `inspection_lab` | 百叶窗、回风口、带线缆拖链的测量机、操作台、光学工作台和校准记录板 | 3.16 m | 浅色或深色层压板 |
 
-房间各处按实物尺度设置纹理。例如条形木地板每 2 m 排 15 块木条，织物的经纬纹理每 160 mm 重复一次。细小印刷、表盘刻度和屏幕图形只影响外观。检验室屏幕显示测量机上固定样块的示意图，与当前任务及答案无关。
+房间各处按实物尺度设置纹理。条形木地板每 2 m 排 15 块木条，车间地坪每 2.6 m 切一道缝。木工台板上的拼缝、刮痕和反射变化来自同一组纹理坐标。玻璃镶在窗框与密封条中。桌架调平脚、接线盒和电缆都在工作面以下。细小印刷、表盘刻度和屏幕图形只影响外观。检验室屏幕显示测量机上固定样块的示意图，与当前任务及答案无关。
 
 [工作台](../assets/table)有矩形、圆形、半圆和半环形。[半环桌](../code_assets_gen/tables.py)以相机臂底座为圆心，覆盖前方 180°，内外半径分别为 400 和 840 mm。三台机械臂装在独立的 272 × 740 mm 中心台上。`robot_island` 只保留这块有落地支脚的安装台。调双屏、整理洗碗机、挂画和拔风扇插头采用这种工位。显示架、洗碗机、画墙、沙发和长柜各自由地面支撑。环面和中心台使用各自的静态碰撞体，保留中间的空隙。切换材质时，[装配代码](../env/scene/composition.py)同时更换可见表面与碰撞体的接触材质。相机臂由 [250 mm 高的立柱](../code_assets_gen/pedestal.py)支撑，立柱外形有底板、槽和紧固件，碰撞用 120 × 120 mm 的保守包络。两台操作臂直接安装在桌上。
 
 ## 灯光怎样参与任务
 
-[房间照明](../code_assets_gen/lighting.py)由室外 HDR、两盏固定顶灯、随家具安装的局部灯和一组可更换的吊轨灯组成。工作台两侧的顶灯为阴影补光，装配车间每盏的 USD intensity 为 17680（5150 K），茶水间为 9300（4150 K），检验室为 8700（5750 K）。吊轨在 z = 2.60 m，灯壳、边框和透光面有独立几何。发光面位于透光面前方 2 mm。矩形吊轨灯水平安装，发光面在 z = 2.48 m，长边沿 Y 轴。
+[房间照明](../code_assets_gen/lighting.py)由窗外日光、两盏固定顶灯、随家具安装的局部灯和一组可更换的吊轨灯组成。工作台两侧的顶灯为阴影补光，装配车间每盏的 USD intensity 为 8510（4670 K），茶水间为 4260（3960 K），检验室为 4820（5610 K）。吊轨在 z = 2.60 m，矩形光源在 z = 2.48 m，长边沿 Y 轴。条灯有独立灯管、插座和折边反射罩。渲染时，灯管或扩散板给出可见轮廓，灯壳下的面光源负责照明。
 
 [局部灯](../code_assets_gen/rooms/geometry.py)的铝槽或喷涂外壳固定在工具板支架、层板和测量机横梁上。可见的矩形发光面位于扩散板下方 1 mm，朝 −Z 照射。它们随房间固定。下表给出每盏灯的尺寸与设置，色温和强度是渲染设计值。
 
@@ -30,25 +30,27 @@
 
 | 吊轨灯 | 发光面与中心 x 坐标 | USD intensity | 色温 |
 | --- | --- | --- | --- |
-| `bench_key` | 主灯 160 × 820 mm，+340 mm。辅灯 320 × 1120 mm，−300 mm | 25200、6800 | 5250 K、5550 K |
-| `inspection_bars` | 三条 115 × 1080 mm，依次在 +340、−320、0 mm | 27300、10400、6200 | 5650 K |
-| `softbox` | 850 × 1150 mm，居中 | 5050 | 4350 K |
-| `card_spot` | 圆灯直径 330 mm，+332.5 mm。辅灯 280 × 900 mm，−300 mm | 42000、9000 | 5100 K、5350 K |
+| `bench_key` | 主灯 160 × 820 mm，+340 mm。辅灯 320 × 1120 mm，−300 mm | 25200、2350 | 5010 K、5310 K |
+| `inspection_bars` | 三条 115 × 1080 mm，依次在 +340、−320、0 mm | 27300、5310、3320 | 5510 K |
+| `softbox` | 850 × 1150 mm，居中 | 2320 | 4450 K |
+| `card_spot` | 圆灯直径 330 mm，+536 mm。辅灯 280 × 900 mm，−300 mm | 42000、825 | 5100 K、5350 K |
 | `rear_fill` | 400 × 1100 mm，−230 mm | 10000 | 4850 K |
 
-[圆灯](../assets/lighting/ceiling_lamp/card_spot.usda)的双侧支架通过转轴夹紧灯壳，背部有散热片。发光面中心为 (0.3325, −0.009, 2.445) m，光轴从竖直向下朝 −X 偏转 15.75°。在默认头部视角下，圆灯的倒影覆盖水平图卡中间的图案。相机向 +X 平移约 105 mm 后，倒影移出图案区。灯位和角度在整个回合内固定。
+[圆灯](../assets/lighting/ceiling_lamp/card_spot.usda)的双侧支架通过转轴夹紧灯壳，背部有散热片。发光面中心为 (0.536, −0.009, 2.445) m，光轴从竖直向下朝 −X 偏转 20.35°。在默认头部视角下，圆灯的倒影覆盖水平图卡中间的图案。相机臂移向图卡上方时，倒影移出图案区。侧面辅灯保留低强度补光，以免读图时出现第二块强反光。灯位和角度在整个回合内固定。
 
 [桌面检验灯](../code_assets_gen/objects/inspection.py)放在三块样片后面。底座、立柱、锁紧的灯头及发光面组成一个刚体。发光面为 24 × 166 mm，离桌面 286 mm，光轴向 −X 下倾 30°，USD intensity 为 17000，色温为 5200 K。初始视角能看到亮着的灯头，倒影落在样片近边。移动相机时，白色窄带依次经过三个样片中心。吊轨灯 `rear_fill` 只从机器人一侧补光，避开这三条镜面光路。桌灯在任务装配时由 `/World/Lamp/Strip` 加载，房间的 `rect_lights` 只记录装配任务前已有的灯。
 
 [画展射灯](../code_assets_gen/objects/gallery.py)也使用 `rear_fill`。灯头里的球形光源 `/World/Gallery/Head/Emitter` 半径为 2 mm，色温为 3900 K，USD intensity 为 2.8 × 10⁸。光线通过长 140 mm、内径 21 mm 的黑色遮光筒，在画面上形成椭圆光斑。握住黄色手柄左右转动灯头时，光源和遮光筒一起转动。三幅画的中心离桌面 534 mm，沿半径 420 mm 的圆弧排列，射灯仰角固定。判分时用当前灯轴与帆船画平面的交点检查是否照准画心。
 
-每个房间的[室外光](../assets/lighting/environment_light)有三张独立的日间全景。每次只加载一张，窗外景色和入射光来自同一个穹顶光源。下表链接到 Poly Haven 的原始照片，括号内为 USD intensity 和绕 +Z 的旋转角度。全景的亮度范围不同，强度按窗户开口所见的景物和天空分别调整。朝向固定，画面不会随相机移动产生近景视差。
+每个房间的[室外光](../assets/lighting/environment_light)有三张独立的日间全景。每次只加载一张，穹顶光提供窗外景色和环境光。下表链接到 Poly Haven 的原始照片，括号内为 USD intensity 和绕 +Z 的旋转角度。全景的亮度范围不同，强度按窗户开口所见的景物和天空分别调整。朝向固定，画面不会随相机移动产生近景视差。
 
 | 房间 | 阴天 `overcast` | 多云 `cloudy` | 晴天 `sunny` |
 | --- | --- | --- | --- |
-| 装配车间 | [工业院落](https://polyhaven.com/a/overcast_industrial_courtyard)（1250，134°） | [工厂货场](https://polyhaven.com/a/factory_yard)（1530，292°） | [砖场](https://polyhaven.com/a/brick_factory_02)（4370，246°） |
+| 装配车间 | [工业院落](https://polyhaven.com/a/overcast_industrial_courtyard)（1960，134°） | [工厂货场](https://polyhaven.com/a/factory_yard)（1840，292°） | [砖场](https://polyhaven.com/a/brick_factory_02)（5040，246°） |
 | 茶水间 | [住宅花园](https://polyhaven.com/a/residential_garden)（2850，71°） | [绿篱庭院](https://polyhaven.com/a/quadrangle_cloudy)（6150，282°） | [树荫小院](https://polyhaven.com/a/studio_garden)（4520，254°） |
 | 检验室 | [城市庭院](https://polyhaven.com/a/urban_courtyard_02)（1480，124°） | [滨水办公区](https://polyhaven.com/a/canary_wharf)（1480，47°） | [现代建筑群](https://polyhaven.com/a/modern_buildings_2)（3450，18°） |
+
+两处窗洞内侧各放一盏与开口同向的矩形光源，模拟窗外散射光。平行光从窗户方向投射，阴天、多云、晴天的角直径分别为 7.5°、5°、0.85°，相应色温为 5900、5400、5010 K。阴天和多云的平行光只贡献漫反射与软阴影，避免玻璃中多出一轮白色光盘。晴天保留窄角高光。日光组独立于全景图的旋转。`scene` 中的 `rect_lights`、`distant_lights` 记录各个光源的几何和强度。
 
 全景照片按 [Poly Haven 的 CC0 许可](https://polyhaven.com/license)随项目提供。[来源清单](../assets/lighting/environment_light/hdri/sources.yaml)记录作者、原始页面、下载地址和 SHA-256 校验值。运行和重建都使用本地的 2K、4K 文件。夜景 `night` 与影棚 `brown_photostudio` 仅在自定义配置将它们加入 `sky.include` 时可选。
 
@@ -74,11 +76,11 @@
 | `random` 24 | 检验室 | 矩形，深色层压板 | 水磨石、象牙白漆 | 多云 | 主辅灯 |
 | `random` 49 | 茶水间 | 矩形，胡桃木 | 条形木地板、暖色灰泥 | 阴天 | 普通任务用柔光箱，条灯反光任务用三条灯 |
 
-[正式评测](../scripts/episode_plan.py)默认使用装配车间、白橡木饰面和任务指定的桌型。显式指定 `--scene-mode random` 后，才对每个任务布局分别复用以上三个场景种子。这样可防止背景预测物体答案。直接调用环境时，`env.reset(seed=0, options={"scene_seed": 24})` 表示布局 0、场景 24，需用 `scene_mode="random"` 构造环境。省略 `scene_seed` 时随机模式沿用布局种子，适合单次调试。切换桌面可能改变接触响应，见[材质实测](materials.md)。若只想比较光照，应固定表面、桌型、房间和布局。
+[正式评测](../scripts/episode_plan.py)默认使用装配车间、白橡木饰面和任务指定的桌型。`--scene-mode random` 默认每轮按布局种子独立采样一个背景。需要对照表中三个背景时，追加 `--scene-seeds 1 24 49`，让每个布局都在三个房间里出现。直接调用环境时，`env.reset(seed=0, options={"scene_seed": 24})` 表示布局 0、场景 24，需用 `scene_mode="random"` 构造环境。省略 `scene_seed` 时随机模式沿用布局种子，适合单次调试。切换桌面可能改变接触响应，见[材质实测](materials.md)。若只想比较光照，应固定表面、桌型、房间和布局。
 
 ### 如何单独比较窗外光照
 
-[日光对照组](../test/render_scene_views.py)在每一行固定任务布局、房间、工作灯、室内材料与桌型，三个场景种子只改变穹顶光的 HDR 及其朝向和强度。阴天、多云和晴天表示三张不同的日间全景。光照数值未经照度计标定。全景和反向全景采用固定的展示机位，`cam_head.png` 来自正常重置后相机臂的观测。
+[日光对照组](../test/gallery/render_scene_views.py)在每一行固定任务布局、房间、工作灯、室内材料与桌型，三个场景种子只改变日光组。每个天气预设包含穹顶 HDR、朝向、窗光以及平行光的设置。光照数值未经照度计标定。全景和反向全景采用固定的展示机位，`cam_head.png` 来自正常重置后相机臂的观测。
 
 | 房间 | 任务和布局 | 阴天 | 多云 | 晴天 |
 | --- | --- | --- | --- | --- |
@@ -89,7 +91,7 @@
 以下命令会输出九套各含三个机位的 PNG 和对应的 `views.json`。这些种子专用于日光对照，与上面的模型评测配对种子分开。
 
 ```bash
-GPU=6 bash test/headless.sh -m test.render_scene_views test/results/daylight --daylight
+GPU=6 bash test/headless.sh -m test.gallery.render_scene_views test/results/daylight --daylight
 ```
 
 ## 渲染与图册
@@ -102,29 +104,32 @@ GPU=6 bash test/headless.sh -m test.render_scene_views test/results/daylight --d
 
 ```bash
 out=test/results/review
-GPU=6 bash test/headless.sh -m test.render_task_views "$out/tasks"
-GPU=6 bash test/headless.sh -m test.render_scene_views "$out/scenes" --video
-GPU=6 bash test/headless.sh -m test.render_material_samples "$out/materials"
-bash scripts/usd_python.sh -m test.object_gallery "$out/objects"
-.venv/bin/python -B -m test.build_studio "$out" --webm --zip
-bash scripts/usd_python.sh -m test.check_studio "$out"
+GPU=6 bash test/headless.sh -m test.gallery.render_task_views "$out/tasks"
+GPU=6 bash test/headless.sh -m test.gallery.render_scene_views "$out/scenes" --video
+GPU=6 bash test/headless.sh -m test.gallery.render_material_samples "$out/materials"
+bash scripts/usd_python.sh -m test.gallery.object_gallery "$out/objects"
+.venv/bin/python -B -m test.gallery.build_studio "$out" --webm --zip
+bash scripts/usd_python.sh -m test.gallery.check_studio "$out"
 ```
 
-- `tasks` 中每题的 `cam_head.png` 和两张腕部图取自真实 `reset`。`cue_*.png` 在记录完初始观测后借用相同镜头自由取景。开抽屉、开盖、拨动游码等状态由展示夹具设置，具体操作在[视角配置](../test/task_views.yaml)和[拍摄脚本](../test/render_task_views.py)中。它们说明线索位置，不证明某条机械臂轨迹可行。
-- `scenes` 中有 9 组房间照片。上述四组和场景 7、13、22 使用矩形桌。场景 5 和 11 分别展示独立安装台上的挂画和沙发后拔插头工位。全景和反向图采用自由机位。另有 4 项反光任务各 4 组[相机臂运动序列](../test/render_scene_views.py)。每段由同一任务的固定关节目标通过 `TaskEnv.step` 驱动，两只操作臂保持初始目标。第 0、36、100 帧分别记录初始、近似平移和近看，合计 101 帧。相机臂只执行观察动作，不完成物体操作。
-- 可选的第三个渲染命令生成[材质样片](../test/render_material_samples.py)和 `materials/samples.json`。该命令复用默认装配车间和相机参数，只在展示场景中加上检视台。打包时若有完整样片，首页会提供材质对照入口。详见[材质说明](materials.md)。
-- 可选的[物体目录导出命令](../test/object_gallery.py)读取任务实际引用的物体和着色器，复制原始贴图、材质图层与属性记录。打包后可按任务进入 `objects/index.html`，查看各物体、刚体部件和表面。更新任务资产后应重新导出。最后一步还会逐一核对这些文件和安装目录中的原件。
+- `tasks` 中每题的 `cam_head.png` 和两张腕部图取自真实 `reset`。`cue_*.png` 在记录完初始观测后借用相同镜头自由取景。开抽屉、开盖、拨动游码等状态由展示夹具设置，具体操作在[视角配置](../test/gallery/task_views.yaml)和[拍摄脚本](../test/gallery/render_task_views.py)中。它们说明线索位置，不证明某条机械臂轨迹可行。
+- `scenes` 中有 9 组房间照片。上述四组和场景 7、13、22 使用矩形桌。场景 5 和 11 分别展示独立安装台上的挂画和沙发后拔插头工位。全景和反向图采用自由机位。另有 4 项反光任务各 4 组[相机臂运动序列](../test/gallery/render_scene_views.py)。每段由同一任务的固定关节目标通过 `TaskEnv.step` 驱动，两只操作臂保持初始目标。第 0、36、100 帧分别记录初始、近似平移和近看，合计 101 帧。相机臂只执行观察动作，不完成物体操作。
+- 可选的第三个渲染命令生成[材质样片](../test/gallery/render_material_samples.py)和 `materials/samples.json`。该命令复用默认装配车间和相机参数，只在展示场景中加上检视台。打包时若有完整样片，首页会提供材质对照入口。详见[材质说明](materials.md)。
+- 可选的[物体目录导出命令](../test/gallery/object_gallery.py)读取任务实际引用的物体和着色器，复制原始贴图、材质图层与属性记录。打包后可按任务进入 `objects/index.html`，查看各物体、刚体部件和表面。切换天平砝码或接电显示器时，左侧显示对应型号的自由机位图，点击可查看原图。四款砝码采用相同的密封载荷和游码初位，三款显示器都用中间电源口和相同的线头偏移，方便比较外观。其他物体显示所属任务的线索图。更新任务资产后应重新导出。最后一步会对照装配后的 USD 检查实例引用，并逐一核对导出文件和安装目录中的原件。
 - 每组任务和场景的 `views.json` 包含任务与场景记录、相机内参和 USD 镜头坐标变换。运动序列还包含逐帧关节目标与实测值。任务与场景的相机 PNG 为原始 RGB，视频有编码损失。测量像素时以 PNG 为准。
-- 断开后可以指定任务名重拍，例如在第一个渲染命令末尾追加 `insert_usb hang_picture`。第二个命令末尾可追加 `--studies room_random_13 set_audio_mix_clean`。重拍后重新打包。浏览器打开 `index.html`，打印首页生成场景页，打印 `tasks/index.html` 的全部详情生成任务图册。将 PDF 分别保存为 `Scenes.pdf` 与 `Active_Bench_24.pdf` 放在输出根目录，再执行打包命令即可随离线包附上。任务图册文件名中的数字取自[视角配置](../test/task_views.yaml)的任务总数。
+- 断开后可以指定任务名重拍，例如在第一个渲染命令末尾追加 `insert_usb hang_picture`。第二个命令末尾可追加 `--studies room_random_13 set_audio_mix_clean`。重拍后重新打包。浏览器打开 `index.html`，打印首页生成场景页，打印 `tasks/index.html` 的全部详情生成任务图册。将 PDF 分别保存为 `Scenes.pdf` 与 `Active_Bench_23.pdf` 放在输出根目录，再执行打包命令即可随离线包附上。任务图册文件名中的数字取自[视角配置](../test/gallery/task_views.yaml)的任务总数。
 
 ## 重建和检查
 
-需要本地机器人与相机、共享材质、原有圆桌源文件及 HDR。请先关闭正在使用相关资产的场景。以下前八条命令会重建资产，日常运行可直接使用已导出的 USD。`scripts/usd_python.sh` 载入项目环境内的 OpenUSD 与 PhysX 模式定义，不启动 Kit。
+需要本地机器人、相机、共享材质、圆桌源文件、[材质扫描原图](../code_assets_gen/finishes/scans.yaml)、日光全景和双屏的 [HDR](../assets/object/dual_monitors/material/lago_disola_4k.hdr)。这些源文件与导出的资产一起保存在 `assets/` 下。运行时直接使用已导出的 USD。关闭正在使用这些资产的场景后，可按下列顺序离线重建。`scripts/usd_python.sh` 载入项目环境内的 OpenUSD 与 PhysX 模式定义，不启动 Kit。
 
 ```bash
+bash scripts/usd_python.sh -m code_assets_gen.finishes.build
 bash scripts/usd_python.sh -m code_assets_gen.laminate
 bash scripts/usd_python.sh -m code_assets_gen.surface_details
 bash scripts/usd_python.sh -m code_assets_gen.scene_materials
+bash scripts/usd_python.sh -m code_assets_gen.robot_finishes
+bash scripts/usd_python.sh -m code_assets_gen.camera_finishes
 bash scripts/usd_python.sh -m code_assets_gen.tables
 bash scripts/usd_python.sh -m code_assets_gen.lighting
 bash scripts/usd_python.sh -m code_assets_gen.pedestal
@@ -132,8 +137,8 @@ bash scripts/usd_python.sh -m code_assets_gen.rooms.build
 bash scripts/usd_python.sh -m code_assets_gen.objects.build
 
 bash scripts/usd_python.sh -m unittest discover -s test -p 'test_*.py'
-bash scripts/usd_python.sh -m test.check_scene_catalog
-GPU=6 bash test/headless.sh -m test.check_random_episodes
+bash scripts/usd_python.sh -m test.checks.check_scene_catalog
+GPU=6 bash test/headless.sh -m test.checks.check_random_episodes
 ```
 
-[离线场景检查](../test/check_scene_catalog.py)对照 24 个任务的 1,536 个布局在四种背景下写入的 USD 内容和任务指令，共 6,144 次场景装配。检查同一任务在同一环境下的几何、变体及关节初态记录是否有重复。检查任务指定的桌型和灯具是否保留，以及切换场景时任务配置与几何是否一致。装配检查不执行抓取，也不保证每种桌面摩擦下都能重用同一轨迹。
+[离线场景检查](../test/checks/check_scene_catalog.py)对照 23 个任务的 1,472 个开发样例在四种背景下写入的 USD 内容和任务指令，共 5,888 次场景装配。检查同一任务在同一环境下的几何、变体及关节初态记录是否有重复。检查任务指定的桌型和灯具是否保留，以及切换场景时任务配置与几何是否一致。装配检查不执行抓取，也不保证每种桌面摩擦下都能重用同一轨迹。

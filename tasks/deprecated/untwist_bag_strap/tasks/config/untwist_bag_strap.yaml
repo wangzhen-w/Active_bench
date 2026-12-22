@@ -1,0 +1,25 @@
+instruction: >-
+  Untwist the loose shoulder strap and fasten the metal tab on the stud.
+  Leave the backpack in place.
+max_steps: 1200
+objects:
+  Bag: {asset: commuter_pack, position: [-0.119, 0.1146, 0.76504], yaw: -18}
+cue:
+  kind: viewpoint
+  description: Do the two half turns cancel, or does the flat strap need a full turn?
+success:
+  lift_mm: 18
+  contact_n: 0.01
+  support_n: 0.04
+  pack_motion_mm: 12
+  tab_motion_mm: 0.65
+  entry_mm: 3.7
+  slot_mm: 2.8
+  depth_mm: 2.9
+  angle_deg: 9
+  local_twist_deg: 19
+  total_twist_deg: 100
+  net_twist_deg: 40
+  linear_mm_s: 3
+  angular_rad_s: 0.12
+  stable_s: 0.68

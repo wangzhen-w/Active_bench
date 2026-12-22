@@ -1,7 +1,5 @@
 instruction: Put the clean plate from the single stand upright in the empty slot of the dish rack. Leave the chopping board and the other plates in place.
 max_steps: 900
-# Each position of the single stand is paired with all three vacancies.
-evaluation_seeds: [0, 1, 2, 3, 7, 9, 10, 14, 26]
 
 objects:
   Rack: {asset: dish_drainer, position: [-0.020, 0.325, 0.76504]}

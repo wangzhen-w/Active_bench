@@ -2,6 +2,22 @@
 
 The runtime loads robots through `robot.usda`. For camera housings and mounting brackets, edit the `.usda` files and load the corresponding `.usdc` files at runtime.
 
+## Visual realism
+
+Aim for the appearance of a real, working space photographed by the robot. Judge the whole frame at the benchmark's native resolution. Even when fine print is soft, the scale, construction, materials and lighting should still be convincing. Apply the same standard to rooms, furniture, background equipment, robots, cameras and task objects.
+
+- **Construction.** Use real examples to set proportions, edge radii, thicknesses and clearances. Model features that change the silhouette, cast shadows or reveal depth as the camera moves. Include panel seams, recessed ports and shelf brackets where the real assembly has them. Route cables between actual attachment points with plausible slack. Check the backs and undersides that an active camera can reach.
+- **Materials.** Use physically based rendering (PBR) throughout the scene. Match base color, roughness, metalness, surface relief and transmission to each finish. Distinguish painted steel from exposed metal and molded plastic from rubber. Use measured or scanned maps where useful, with consistent physical scale and grain direction. Check for stretched UVs, visible tiling and highlights baked into color maps.
+- **Use and wear.** Place details where real work leaves them. A workbench can have cut marks near the working area, polished edges and worn paint at contact points. Keep clean equipment clean. Avoid uniform grime, identical scratches and repeated prop arrangements. Preserve the distinction between incidental wear and a task cue such as a surface defect.
+- **Lighting and placement.** Relate light direction, size and color to windows and fixtures. Check contact shadows, reflections and the relative brightness of the room and exterior. Make objects sit on their supports. Inspect for floating parts, intersections, light leaks and implausibly bright screens.
+
+### Review in simulation
+
+1. Compare native Isaac Sim RGB frames with real references. For before-and-after comparisons, hold the layout, scene seed, camera pose, exposure, resolution and antialiasing fixed. Judge asset changes separately from DLAA, sharpening or higher resolution. Keep reference images and any postprocessed illustrations separate from simulator evidence.
+2. Check the full room, the robot's initial head and wrist views, and a moving approach to the relevant detail. Watch for flicker, sliding textures and inconsistent reflections. Use [free camera views](../docs/scenes.md) for inspection and label them explicitly.
+3. Preserve the intended need to move the camera. Verify that the cue stays hidden or ambiguous where intended and becomes legible from a reachable view. Keep decorative details independent of the answer. Check ordinary labels and reflection-dependent cues under the task lighting.
+4. Keep cosmetic detail separate from the physical model. Recheck collision, mass, contact and clearance when a change affects functional geometry. Preserve support heights, mounting points, optical centers and task criteria. Document approximations and the sources and licenses of external assets.
+
 ## Objects
 
 Store object models, materials, and textures in `object/`. Compare the loaded model with the real object. Keep editable product definitions under [code_assets_gen/objects](../code_assets_gen/objects). Describe the appearance and function of each product and rigid component in [descriptions.yaml](../code_assets_gen/objects/descriptions.yaml), without disclosing hidden episode choices.

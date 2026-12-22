@@ -1,0 +1,6 @@
+# Each group shares the same visible spare order and spans all three missing sizes.
+replenish_socket_case: [
+  0, 18, 32, 5, 28, 1, 27, 4,
+  31, 2, 34, 10, 6, 11, 8, 7,
+  9, 54,
+]

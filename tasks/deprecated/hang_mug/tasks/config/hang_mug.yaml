@@ -1,6 +1,5 @@
 instruction: Hang the blue mug by its handle on the peg under the wooden shelf. Let the mug hang freely and leave the shelf in place.
 max_steps: 1500
-evaluation_seeds: [0, 1, 4, 7, 12, 13]
 objects:
   Shelf: {asset: mug_shelf, position: [-0.095, 0.0, 0.76504], yaw: -90}
   Mug: {asset: espresso_mug, position: [-0.222, 0.0, 0.76504]}

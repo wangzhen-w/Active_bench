@@ -7,31 +7,6 @@
 # The dataset mirrors the archived asset directories alongside the live library.
 /tasks/deprecated/*/assets/
 
-# Share the demo runner, review tools and regression checks.
-# Local experiments and generated media stay out of the repository.
-/test/*
-!/test/demos/
-!/test/headless.sh
-!/test/task_views.yaml
-!/test/material_gallery.py
-!/test/material_gallery.html
-!/test/material_labels.yaml
-!/test/object_gallery.py
-!/test/object_gallery.html
-!/test/object_labels.yaml
-!/test/round_gallery.py
-!/test/round_gallery.html
-!/test/render_material_samples.py
-!/test/render_scene_views.py
-!/test/render_task_views.py
-!/test/build_studio.py
-!/test/build_task_gallery.py
-!/test/studio.html
-!/test/task_gallery.html
-!/test/fixtures.py
-!/test/check_*.py
-!/test/test_*.py
-
 # Python environment and caches
 .venv/
 __pycache__/

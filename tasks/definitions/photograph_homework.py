@@ -64,8 +64,11 @@ class PhotographHomework(BaseTask):
         x, y, turn = stand(seed)
         # The screen is offset from the rear camera in both dimensions.
         a = np.radians(turn)
-        shift = (x + 63*(1-np.cos(a)) + 25*np.sin(a), y - 63*np.sin(a) + 25*(1-np.cos(a)), 0.)
-        return {"viewfinder": shift, "review": shift}
+        dx, dy = 1 - np.cos(a), np.sin(a)
+        # Centre on the live window while composing, then pull back to see
+        # the whole display, including the last-exposure thumbnail.
+        return {tag: (x + offset*dx + 25*dy, y - offset*dy + 25*dx, 0.)
+                for tag, offset in (("viewfinder", 58.), ("review", 63.))}
 
     def setup(self, stage, *, seed):
         from pxr import Gf, UsdGeom, UsdLux

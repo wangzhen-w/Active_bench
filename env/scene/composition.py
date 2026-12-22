@@ -10,26 +10,35 @@ from .layout import (
 )
 
 
-def _ceiling_lights(stage):
+def _scene_lights(stage):
     from pxr import Gf, UsdGeom, UsdLux
 
     transforms = UsdGeom.XformCache()
-    rectangles, disks = {}, {}
+    rectangles, disks, distant = {}, {}, {}
     for prim in stage.Traverse():
         if prim.IsA(UsdLux.RectLight):
             lamp = UsdLux.RectLight(prim)
         elif prim.IsA(UsdLux.DiskLight):
             lamp = UsdLux.DiskLight(prim)
+        elif prim.IsA(UsdLux.DistantLight):
+            lamp = UsdLux.DistantLight(prim)
         else:
             continue
         matrix = transforms.GetLocalToWorldTransform(prim)
+        dx, dy, dz = matrix.TransformDir(-Gf.Vec3d.ZAxis()).GetNormalized()
+        values = {"intensity": lamp.GetIntensityAttr().Get(), "exposure": lamp.GetExposureAttr().Get(),
+                  "direction_x": dx, "direction_y": dy, "direction_z": dz}
+        if lamp.GetEnableColorTemperatureAttr().Get():
+            values["kelvin"] = lamp.GetColorTemperatureAttr().Get()
+        if isinstance(lamp, UsdLux.DistantLight):
+            values["angle_deg"] = lamp.GetAngleAttr().Get()
+            values["specular"] = lamp.GetSpecularAttr().Get()
+            distant[str(prim.GetPath())] = values
+            continue
         x, y, z = matrix.ExtractTranslation()
         x_scale = matrix.TransformDir(Gf.Vec3d.XAxis()).GetLength()
         y_scale = matrix.TransformDir(Gf.Vec3d.YAxis()).GetLength()
-        values = {"intensity": lamp.GetIntensityAttr().Get(), "exposure": lamp.GetExposureAttr().Get(),
-                  "x_m": x, "y_m": y, "z_m": z}
-        if lamp.GetEnableColorTemperatureAttr().Get():
-            values["kelvin"] = lamp.GetColorTemperatureAttr().Get()
+        values.update(x_m=x, y_m=y, z_m=z)
         if isinstance(lamp, UsdLux.RectLight):
             values.update(width_m=lamp.GetWidthAttr().Get() * x_scale, height_m=lamp.GetHeightAttr().Get() * y_scale)
             rectangles[str(prim.GetPath())] = values
@@ -37,7 +46,7 @@ def _ceiling_lights(stage):
             radius = lamp.GetRadiusAttr().Get()
             values.update(radius_x_m=radius * x_scale, radius_y_m=radius * y_scale)
             disks[str(prim.GetPath())] = values
-    return rectangles, disks
+    return rectangles, disks, distant
 
 
 def load_room(stage, room=None, *, layers=()):
@@ -190,7 +199,7 @@ def compose_scene(stage, scene=None, *, room=None, mode=None, seed=None,
 
     dome = stage.GetPrimAtPath("/World/Lights/Studio")
     hdr = dome.GetAttribute("inputs:texture:file").Get()
-    rectangles, disks = _ceiling_lights(stage)
+    rectangles, disks, distant = _scene_lights(stage)
     settings = {"mode": mode, "room": room, **selected,
                 "hdri": Path(hdr.resolvedPath).name, "dome_intensity": dome.GetAttribute("inputs:intensity").Get(),
                 "dome_exposure": dome.GetAttribute("inputs:exposure").Get(),
@@ -201,6 +210,8 @@ def compose_scene(stage, scene=None, *, room=None, mode=None, seed=None,
         settings["scene"] = scene.stem
     if disks:
         settings["disk_lights"] = disks
+    if distant:
+        settings["distant_lights"] = distant
     weather = dome.GetAttribute("activeBench:weather").Get()
     if weather:
         settings["weather"] = weather

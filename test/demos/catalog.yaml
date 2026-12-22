@@ -1,6 +1,6 @@
 # One registered demonstration per task. Two timeline markers use [phase, frame offset, caption].
 connect_monitor_power:
-  seed: 16
+  seed: 1
   note: 夹起线头，从显示器下方找到黄色电源口。持续看着接口，边转腕边对准，推到位再松手。
   moments:
     - ["identify socket",-6,"底边中央的黄色电源口"]
@@ -37,10 +37,10 @@ build_card_house:
     - ["Roof over target",2,"屋顶对齐二楼的两扇窗"]
 insert_usb:
   seed: 1
-  note: 越过机箱上沿，辨认三个背部插口的编号。夹起 U 盘绕过机箱，沿着 2 号插口的轴线推到底。
+  note: 把相机移到机箱背面，辨认三个插口的编号。夹起 U 盘，对准 2 号插口水平推到底。
   moments:
     - ["back panel",-8,"找到 2 号 USB 插口"]
-    - ["engage",-19,"将接头推入背板插口"]
+    - ["align",-8,"对准 2 号口，水平推入接头"]
 mark_surface_defect:
   seed: 2
   note: 让桌灯倒影从左向右扫过三块样片。01 号的亮带被擦痕打断，把红色标记放进它前面的槽。
@@ -67,10 +67,10 @@ pack_spare_battery:
     - ["clear PackLeft",-12,"满电电池入盒"]
 balance_scale:
   seed: 13
-  note: 正对指示窗，观察红针偏转，沿克数刻度推动游码。松手等红针停稳，再微调到绿色零位带内。
+  note: 先看左盘砝码的克数，再正对右侧指示窗。松手等红针停稳，根据偏向微调游码。
   moments:
-    - ["read needle 0",-3,"松手看指针偏向"]
-    - ["trim 1 push",-4,"按指针偏向微调"]
+    - ["brass weight",-6,"读砝码的 20 g 标记"]
+    - ["trim 1 push",-4,"指针偏低，向左微调"]
 shelve_tray:
   seed: 2
   note: 移到斜向柜口前，确认下面两层已有盒子。将橙色托盘沿柜口送入顶层，把手留在外面。
@@ -119,18 +119,12 @@ steady_monitor_riser:
   moments:
     - ["level L",-4,"轻压前，水平仪的红珠滚向右后方"]
     - ["seat wedge",-2,"楔面刚好抵住架脚"]
-untwist_bag_strap:
-  seed: 14
-  note: 沿浅色织边看清两处半扭的方向。这一轮两处同向，夹住皮拉片，翻半圈放下，换个握法再翻半圈。让铜钉穿过扣眼，再推入窄槽。
-  moments:
-    - ["trace edge",-6,"沿织边分辨两处扭转"]
-    - ["pass cap",0,"让圆头穿过大孔"]
 clear_spray_arm:
   seed: 2
-  note: 沿着喷淋臂下缘比较两把刮刀的高度。把手指竖直伸入拉手，拉出碗篮，把长柄刮刀挪到外侧空位。推回碗篮后转动喷淋臂检查。
+  note: 从碗篮下方看哪把刮刀会挡住喷淋臂。抬高相机，沿刀柄提起这把刮刀，插入左端空槽。推回碗篮，轻拨喷淋臂检查。
   moments:
-    - ["inspect clearance",-3,"右侧刮刀柄高于喷淋臂下缘"]
-    - ["replaced",0,"把长柄刮刀挪到外侧空位"]
+    - ["under basket",-3,"左边内槽的刀头挡住喷淋臂"]
+    - ["withdraw",27,"把刮刀移到左端空槽"]
 photograph_homework:
   seed: 0
   note: 从手机正上方看取景画面，夹住文件夹的金属夹，把纸摆正并居中。按下无线快门，回看照片。

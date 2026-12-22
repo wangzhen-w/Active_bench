@@ -1,0 +1,14 @@
+untwist_bag_strap:
+  title: 理顺背包肩带
+  seed: 14
+  goal: 理顺松开的肩带，把金属扣扣回黄铜圆头钉上。背包留在原位。
+  initial: 背包正面朝下，一侧肩带已扣好，另一侧的皮拉片露在包沿外。
+  shots:
+    - anchor: Bag/Pack
+      target: [171, 89, 192]
+      offset: [-35, -154, 102]
+      caption: 沿浅色织边从肩垫看到扣头，辨认两处半扭是同向还是反向。
+    - anchor: Bag/Pack
+      target: [26, 93, 180]
+      offset: [-19, -58, 143]
+      caption: 两处半扭同向，需要分两次翻回一整圈。把大孔套上圆头，向肩垫推，让钉杆进入窄槽。

@@ -19,9 +19,9 @@ class HouseLimits(TransferLimits):
 
 
 class HouseConfig(WorkstationConfig):
-    assets = {"Board": "house_board", "Blue": "house_blue_wall",
-              "Gold": "house_gold_wall", "Jade": "house_jade_wall",
-              "Lilac": "house_lilac_wall", "Roof": "house_roof"}
+    assets = {"Board": "house_board", "Blue": "house_wall/blue",
+              "Gold": "house_wall/gold", "Jade": "house_wall/jade",
+              "Lilac": "house_wall/lilac", "Roof": "house_roof"}
     wall_range_mm: tuple[PositiveFloat, PositiveFloat]
     roof_range_mm: tuple[PositiveFloat, PositiveFloat]
     success: HouseLimits

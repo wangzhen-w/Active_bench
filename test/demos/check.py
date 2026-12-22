@@ -13,6 +13,7 @@ from env.scene.config import load_config
 from tasks.registry import load_task
 from test.demos.catalog import CATALOG, moments
 from test.demos.views import load_views, samples
+from test.layouts.bank import seeds_for
 
 
 def probe(path, w, h, n, fps):
@@ -211,7 +212,7 @@ def check(root, *, gallery=None, layout=None):
     if not (
         record["mode"] == "record"
         and (task, record["seed"]) == expected
-        and record["seed"] in spec.evaluation_seeds
+        and record["seed"] in seeds_for(task)
         and scene.get("seed") is None
         and scene["mode"] == "clean"
         and scene["room"] == defaults.room.default

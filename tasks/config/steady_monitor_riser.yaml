@@ -1,15 +1,8 @@
 instruction: Slide the wedge under the short foot so the stand stops rocking and the red ball settles inside the green ring. Keep the monitor on the stand.
 max_steps: 1800
-# Each adjustable foot, two amounts of play and two positions of the load.
-evaluation_seeds: [
-  0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15,
-  16, 17, 18, 19, 21, 22, 23, 25, 26, 27, 29, 30, 31, 32, 33, 34,
-  35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 46, 47, 48, 49, 51, 55,
-  56, 57, 58, 59, 60, 62, 70, 75, 77, 81, 84, 87, 88, 110, 113, 124
-]
 objects:
-  Riser: {asset: adjustable_shelf, position: [-0.069, 0, 0.76504]}
-  Monitor: {asset: portable_display, position: [-0.033, 0, 0.87908]}
+  Riser: {asset: monitor_riser/adjustable, position: [-0.069, 0, 0.76504]}
+  Monitor: {asset: desktop_monitor/portable, position: [-0.033, 0, 0.87908]}
   Ball: {asset: level_ball, position: [-0.125, 0, 0.88428]}
   Wedge: {asset: furniture_wedge, position: [-0.240, 0, 0.76504]}
 cue:

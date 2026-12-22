@@ -3,12 +3,6 @@ instruction: >-
   tin directly behind it. Take the tin from the MINT bay and set it upright on
   the saucer. Close the drawer, leave the other tins in their bays and let go.
 max_steps: 2000
-evaluation_seeds: [
-  0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15,
-  16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31,
-  32, 33, 34, 35, 36, 38, 39, 40, 41, 42, 45, 47, 51, 52, 53, 55,
-  59, 60, 62, 64, 72, 76, 78, 79, 86, 94, 98, 99, 102, 107, 108, 119
-]
 objects:
   Chest: {asset: tea_chest, position: [-0.018, -0.030, 0.76504], yaw: -90}
   TinA: {asset: tea_tin, position: [-0.018, 0.058, 0.78908], yaw: -90}

@@ -1,0 +1,4 @@
+# Both snack positions for each independent lunch arrangement and ice pack starting side.
+pack_cooler: [
+  0, 2, 1, 8, 3, 5, 6, 4,
+]

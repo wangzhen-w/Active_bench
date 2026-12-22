@@ -11,8 +11,9 @@ from scipy.spatial.transform import Rotation
 from env.camera.observation import CameraObservations, vision_space
 from env.environment import Environment
 from env.motion.control import action_space, commands, joint_state
-from env.seed import resolve_layout
+from env.seed import validate_seed
 from tasks.registry import load_task
+from tasks.rounds import resolve_layout
 
 
 def _check_initial_observation(space, value, path="observation"):
@@ -93,13 +94,13 @@ class TaskEnv(gym.Env):
         options = {} if options is None else options
         if not isinstance(options, dict) or options.keys() - {"scene_seed", "round"}:
             raise ValueError("Expected reset options round and/or scene_seed")
-        seed = resolve_layout(self.task_name, self.config.evaluation_seeds, seed, options)
+        seed = resolve_layout(self.task_name, seed, options)
         super().reset(seed=seed)
         scene_seed = options.get("scene_seed", seed if self.scene_mode == "random" else None)
         if self.scene_mode == "clean" and "scene_seed" in options:
             raise ValueError("scene_seed requires random scene mode")
-        if self.scene_mode == "random" and (type(scene_seed) is not int or not 0 <= scene_seed < 2**63):
-            raise ValueError("Expected a non-negative 63-bit scene_seed")
+        if self.scene_mode == "random":
+            validate_seed(scene_seed, "scene")
         if self._task is not None or self.scene.get("seed") != scene_seed:
             self.close()
         if self._stage is None:

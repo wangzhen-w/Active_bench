@@ -41,7 +41,7 @@ class ShelfLimits(Config):
 
 
 class ShelfConfig(WorkstationConfig):
-    assets = {"Riser": "adjustable_shelf", "Monitor": "portable_display", "Wedge": "furniture_wedge",
+    assets = {"Riser": "monitor_riser/adjustable", "Monitor": "desktop_monitor/portable", "Wedge": "furniture_wedge",
               "Ball": "level_ball"}
     success: ShelfLimits
 

@@ -1,0 +1,5 @@
+# Three row positions crossed with the identity of the damaged bottle.
+quarantine_bottle: [
+  0, 1, 2, 3, 4, 5, 7, 15,
+  23,
+]

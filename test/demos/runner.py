@@ -9,10 +9,10 @@ import numpy as np
 from env.motion.control import joint_state
 from env.simulation.runtime import application
 from env.task_env import TaskEnv
-from tasks.registry import load_task
 from test.demos.catalog import CATALOG, select_tasks
 from test.demos.contacts import ArmContacts, enable_arm_reports
-from test.demos.driver import Pilot, EpisodeEnded, serial
+from test.demos.driver import EpisodeEnded, Pilot, serial
+from test.layouts.bank import seeds_for
 
 
 class Rehearsal(TaskEnv):
@@ -47,7 +47,7 @@ def run_one(root, name, seed=None, mode="probe", verbose=True, check_contacts=Fa
     with (Filming if mode == "record" else Rehearsal)(
         name, scene_mode="clean"
     ) as env:
-        if seed < 0 or (mode == "record" and seed not in env.config.evaluation_seeds):
+        if seed < 0 or (mode == "record" and seed not in seeds_for(env.task_name)):
             raise ValueError("Use a registered layout for the demonstration")
         if check_contacts:
             enable_arm_reports(env)
@@ -111,7 +111,7 @@ def layouts(tasks, *, seed=None, all_layouts=False, rehearsal=False):
         raise ValueError("Choose one task when specifying a single seed")
     result = []
     for name in tasks:
-        registered = load_task(name).config.evaluation_seeds
+        registered = seeds_for(name)
         selected = registered if all_layouts else [CATALOG[name]["seed"] if seed is None else seed]
         for number in selected:
             if number < 0 or (number not in registered and not rehearsal):

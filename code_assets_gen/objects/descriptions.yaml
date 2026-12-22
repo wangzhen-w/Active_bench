@@ -2,17 +2,18 @@
 arrow_stamp: A red hand stamp with an arrow on its cap aligned with the rubber die.
 battery_case: A compact travel case with a shaped foam recess and a contact orientation mark.
 battery_charger: A three-bay battery charger with charge bars behind a glossy window.
-beam_balance: A single-beam balance with a silver weighing pan and a calibrated gram scale.
-beam_balance/Beam: The pivoting beam carrying a spun tray, sealed standard, gram scale and red needle.
-beam_balance/Charge18: A brass plug sealed inside the sample cup.
-beam_balance/Charge31: A brass plug sealed inside the sample cup.
-beam_balance/Charge44: A brass plug sealed inside the sample cup.
-beam_balance/Charge57: A brass plug sealed inside the sample cup.
-beam_balance/Charge70: A brass plug sealed inside the sample cup.
-beam_balance/Charge83: A brass plug sealed inside the sample cup.
-beam_balance/Charge96: A brass plug sealed inside the sample cup.
-beam_balance/Frame: The base and fulcrum of the balance with a zero indicator.
+beam_balance: A single-beam balance with a silver weighing pan, a graduated poise and a recessed zero indicator.
+beam_balance/Beam: The pivoting beam carries the tray, sealed sample cup, gram scale and red needle.
+beam_balance/Frame: The stationary base and fulcrum with a half-degree scale and a green zero band.
 beam_balance/Poise: A sliding brass counterweight with an orange grip and a red index over the gram scale.
+beam_balance/Sample10: A brass sample sealed inside the tared cup.
+beam_balance/Sample19: A brass sample sealed inside the tared cup.
+beam_balance/Sample30: A brass sample sealed inside the tared cup.
+beam_balance/Sample46: A brass sample sealed inside the tared cup.
+calibration_weight/5g: A 5 g brass weight with a bevelled foot, narrow neck and stamped knob.
+calibration_weight/10g: A 10 g brass weight with a bevelled foot, narrow neck and stamped knob.
+calibration_weight/20g: A 20 g brass weight with a bevelled foot, narrow neck and stamped knob.
+calibration_weight/50g: A 50 g brass weight with a bevelled foot, narrow neck and stamped knob.
 shipping_carton: A lidded kraft carton with a stamp square on top and OPEN printed on one of its four sides.
 clevis_fixture: A tabletop alignment fixture with a sliding eye and a captive locating pin.
 clevis_fixture/Frame: A raised metal fixture with two blue cheeks, brass bushings and a sliding guide.
@@ -27,11 +28,11 @@ dosing_gauge: A bench-mounted dry measure with a plunger and a millilitre scale.
 dosing_gauge/Frame: The dispenser barrel, guide and graduated scale.
 dosing_gauge/Plunger: The sliding piston, thumb piece and orange index.
 handled_tray: An orange document tray with a projecting pull grip.
-house_blue_wall: A small blue wooden wall block from a house-building set.
+house_wall/blue: A small blue wooden wall block from a house-building set.
 house_board: A wooden base with two marked footprints and a glossy card showing a two-storey model house.
-house_gold_wall: A small ochre wooden wall block from a house-building set.
-house_jade_wall: A green beech block with a pair of arched windows printed on opposite faces.
-house_lilac_wall: A violet beech block with a round, four-pane window printed on opposite faces.
+house_wall/gold: A small ochre wooden wall block from a house-building set.
+house_wall/jade: A green beech block with a pair of arched windows printed on opposite faces.
+house_wall/lilac: A violet beech block with a round, four-pane window printed on opposite faces.
 house_roof: A red gable roof block with a raised chimney near one end.
 ink_pad: A shallow stamp pad with a dark blue felt surface.
 inspection_lamp: A freestanding inspection lamp with a weighted base, aluminium arm and tilted LED strip.
@@ -45,9 +46,8 @@ inspection_tray: A bench inspection fixture holding three black gloss samples wi
 interval_timer: A red mechanical timer with a circular minute scale and an ivory rotary control.
 interval_timer/Frame: The housing and printed dial of the timer.
 interval_timer/Knob: An ivory rotary control with a red pointer for reading the minute scale.
-monitor_riser: A solid beech monitor shelf with two open steel frames and four non-slip feet.
+monitor_riser/standard: A solid beech monitor shelf with two open steel frames and four non-slip feet.
 mini_pc: A compact dark desktop computer with three numbered USB-A sockets on the rear panel.
-mini_pc_stand: An open aluminium desktop stand with non-slip rails for a compact computer.
 mixer_console: A compact two-channel audio mixer with a laminated cue card and two linear faders.
 mixer_console/Frame: The graphite mixer housing, graduated faceplate and laminated channel cue card.
 mixer_console/Mic: A light fader cap and slider for the microphone channel.
@@ -68,7 +68,9 @@ paper_scrap_tray: A shallow blue tray for recovered paper scraps.
 desktop_stereo: A wide stereo with a dark wood cabinet, fabric grilles, a metal volume knob and four short legs.
 stereo_remote: A pocket remote with an ivory case, an orange seam, a dark control pad and a red power key.
 retrieval_hook: An L-shaped reaching tool with an orange handle, rubber grip panels and a low aluminium shaft.
-desktop_monitor: A slim charcoal display with underside connections on a silver pedestal bolted to a beech desk shelf.
+desktop_monitor/graphite: A slim charcoal display on a silver pedestal with a cable opening and a beech shelf.
+desktop_monitor/ivory: An ivory display with rounded corners, a champagne-coloured pedestal and a pale wood shelf.
+desktop_monitor/teal: A teal monitor with a squared bezel and a dark metal pedestal on a stained wood shelf.
 compact_keyboard: A low profile desktop keyboard with ivory alphanumeric keys, grey modifiers and a teal escape key.
 monitor_lead: A short low voltage power lead connecting a two-contact plug to a tabletop power adapter.
 monitor_lead/Plug: A ribbed charcoal plug with a yellow collar, two recessed contacts and a flexible cable exit.
@@ -84,27 +86,23 @@ twin_supply/LeftRun: The left lead curving over the rear edge of the cabinet to 
 twin_supply/RightRun: The right lead curving over the rear edge of the cabinet to the retaining clips.
 twin_supply/Fan: A small cream desk fan with teal blades behind a wire guard.
 twin_supply/Radio: A compact beech radio with a cloth grille and two tuning knobs.
-compact_dishwasher: An open compact dishwasher on a cabinet, with a pull-out rack and rotary spray arm.
+compact_dishwasher: An open compact dishwasher on a cabinet with a pull-out upper rack and a spray bar underneath.
 compact_dishwasher/Case: The base cabinet, stainless tub, drop-down door and rinse aid dispenser.
-compact_dishwasher/Rack: A rolling wire rack with two open pull handles, bowl supports and a divided cutlery basket.
-compact_dishwasher/Spray: A hollow two-ended spray bar with jets on its underside and a freely turning hub.
-silicone_scraper: A kitchen scraper with a silicone paddle, steel neck and hanging eye in the grip.
-jar_spatula: A small spatula with a wide silicone blade and a hanging eye in the grip.
-baking_spatula: A baking spatula with a silicone blade and covered handle on a stainless shank.
-rice_bowl: A small glazed stoneware bowl, loaded upside down for washing.
-commuter_pack: A loaded face-down daypack with a detachable shoulder strap and a stud fastener.
-commuter_pack/Pack: A blue canvas pack with two padded shoulder sections and brass shoulder studs.
-commuter_pack/Webbing: A short length of woven flat tape with a cream stripe along one edge.
-commuter_pack/Tab: A reinforced pull tab and keyhole plate at the end of the shoulder strap.
+compact_dishwasher/Rack: A wire rack on telescopic rails with two handles, bowl supports and a slotted flatware insert.
+compact_dishwasher/Spray: A teal spray bar with upward jets and a freely turning hub under the upper rack.
+silicone_spatula/short: A small jar spatula with an orange silicone blade, a dark handle and a moulded finger guard.
+silicone_spatula/medium: A baking spatula with an orange silicone blade, a dark handle and a moulded finger guard.
+silicone_spatula/long: A long narrow spatula with an orange silicone blade, a dark handle and a moulded finger guard.
+bowl/glazed: A small glazed stoneware bowl, loaded upside down for washing.
 dual_monitors: Matching widescreen monitors on an adjustable freestanding twin display rack.
 dual_monitors/Frame: A ballasted black metal stand with a column and two vertical rails.
 dual_monitors/Lift: A height carriage and telescopic sleeve for one monitor.
 dual_monitors/Arm: The aluminium extension and swivel journal of one display.
 dual_monitors/Left: The left display showing part of a wide lakeside scene.
 dual_monitors/Right: The right display continuing the same panorama.
-adjustable_shelf: A beech monitor shelf on four adjustable feet with a mechanical ball level.
+monitor_riser/adjustable: A beech monitor shelf on four adjustable feet with a mechanical ball level.
 level_ball: A red enamelled steel ball which rolls in the level on the monitor shelf.
-portable_display: A compact black monitor on a brushed aluminium pedestal with a curved base.
+desktop_monitor/portable: A compact black monitor on a brushed aluminium pedestal with a curved base.
 furniture_wedge: An orange furniture wedge with a thin leading edge and a ridged grip.
 homework_clipboard: A geometry exercise sheet and blue handwritten answers on an indigo clipboard with a steel spring clip.
 overhead_phone: A smartphone in a rubber-lined cradle above a desk, on a weighted stand for overhead photography.

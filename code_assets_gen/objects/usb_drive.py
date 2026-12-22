@@ -2,6 +2,7 @@
 
 from .craft import smooth_turns
 from .model import Model, REFERENCES, box, connector_materials, face, plate, union, usb_mark
+from .trim import surround
 
 
 def _label():
@@ -82,9 +83,13 @@ def build():
     m.material("TPU", (.012, .014, .018), .68, 0, 1160, (.87, .69), .05)
     m.material("Lens", (.073, .079, .094), .15, 0, 1200)
     m.material("Ink", (.015, .019, .022), .51, .06, 1150)
-    m.finish(["Tangerine", "Graphite"], tile_mm=28., seed=917)
+    m.finish(["Tangerine", "Graphite", "TPU"], tile_mm=28., seed=917)
+    m.finish(["Nickel"], tile_mm=19., pattern="brushed")
     _case(m)
     _plug(m)
+    m.detail("LidLine", surround(46.2, 16.85, 3.1, .24, .043).translate((0, 0, 4.8)), "Graphite")
+    m.detail("LanyardLip", surround(4.97, 12.41, 2.4, .14, .04).translate((19.47, 0, 4.8)), "Nickel")
+    m.detail("LightRecess", surround(1.74, 5.23, .81, .23, .042).translate((14.55, 0, 4.8)), "Ink")
     smooth_turns(m, "Lid", "Base", "Frame", "Indicator", "LanyardTrim", "Shield")
     m.export([
         "Original ABS/TPU design. Uncapped size 60 x 19 x 9.6 mm. JetFlash 700 is a size and mass reference.",

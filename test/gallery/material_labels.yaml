@@ -1,0 +1,69 @@
+木材和层压板:
+  white_oak: 白橡木
+  ash: 白蜡木
+  walnut: 胡桃木
+  linen_laminate: 亚麻纹层压板
+  basalt_laminate: 玄武岩纹层压板
+  mahogany: 桃花心木
+  dark_timber: 深色木材
+  pale_wood_panel: 浅色木板
+  wood_strip_flooring: 长条木地板
+  wood_tiles_fineline: 拼花木地板
+  wood_wall: 木饰墙板
+金属和搪瓷:
+  appliance_paint: 家电缎面漆
+  zinc_sheet: 镀锌钢板
+  shop_enamel: 工业烤漆
+  satin_steel: 缎面钢
+  satin_metal: 缎面铝
+  dark_steel: 深色钢
+  charcoal_powder_coat: 炭灰粉末涂层
+  charcoal_metal: 炭灰金属
+  bronze_gray_metal: 铜灰金属
+  warm_gray_metal: 暖灰金属
+  gray_green_metal: 灰绿金属
+  cream_enamel: 奶油白搪瓷
+  beige_enamel: 米色搪瓷
+塑料和橡胶:
+  black_rubber: 黑色橡胶
+  charcoal_rubber: 炭灰橡胶
+  gray_rubber: 灰色橡胶
+  graphite_plastic: 石墨色塑料
+  neutral_white_plastic: 中性白塑料
+  warm_white_plastic: 暖白塑料
+  dim_white_plastic: 灰白塑料
+  white_plastic: 白色塑料
+石材和灰泥:
+  concrete: 混凝土
+  terrazzo: 水磨石
+  granite_paving: 花岗岩铺装
+  marble: 大理石
+  slate: 板岩
+  plaster: 灰泥
+  warm_plaster: 暖色灰泥
+玻璃和扩散板:
+  clear_glass: 透明玻璃
+  thin_window_glass: 薄窗玻璃
+  ivory_diffuser: 象牙白扩散板
+  warm_diffuser: 暖色扩散板
+涂料:
+  floor_paint: 地坪标线漆
+  cool_paint: 冷灰墙漆
+  ivory_paint: 象牙白漆
+  pale_sage_paint: 浅鼠尾草绿漆
+  sage_paint: 鼠尾草绿漆
+  deep_sage_paint: 深鼠尾草绿漆
+纤维和其他:
+  corrugated_card: 瓦楞纸板
+  kilim: 几何纹平织地毯
+  glazed_stoneware: 上釉炻器
+  bread_crust: 烘烤面包皮
+  fruit_skin: 果皮
+  cotton_twill: 棉质斜纹布
+  terry_cotton: 棉毛巾布
+  cork: 软木
+  brown_webbing: 棕色织带
+  paper: 纸张
+  planter_box: 花箱
+  potted_plant: 盆栽
+  shrub_foliage: 灌木叶片

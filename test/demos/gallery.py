@@ -15,7 +15,6 @@ from test.demos.catalog import CATALOG, moments, select_tasks
 from test.demos.check import check, final_view
 from test.demos.compat import digest, video_sources
 
-
 HERE = Path(__file__).resolve().parent
 ROOMS = {"maker_workshop": "装配车间", "inspection_lab": "检验室", "pantry_studio": "茶水间"}
 CUES = {"hidden": "遮挡与隐藏", "viewpoint": "观察角度", "glare": "反光与材质"}
@@ -76,7 +75,7 @@ def lens_series(root, fps):
 
 
 def collect(folder, partial, suite):
-    views = yaml.safe_load((HERE.parent / "task_views.yaml").read_text())
+    views = yaml.safe_load((HERE.parent / "gallery" / "task_views.yaml").read_text())
     number = 0
     for task in select_tasks([suite]):
         plan = CATALOG[task]
@@ -145,7 +144,7 @@ def build(folder, *, partial=False, suite="all"):
     materials = folder / "materials"
     has_samples = (materials / "samples.json").is_file()
     if has_samples:
-        from test.material_gallery import assemble as material_gallery
+        from test.gallery.material_gallery import assemble as material_gallery
 
         for path in material_gallery(materials):
             if not path.is_file():

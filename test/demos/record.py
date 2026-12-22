@@ -37,9 +37,6 @@ def observer_pose(name):
     if name == "align_dual_monitors":
         eye = np.array([-.88, .63, 1.24])
         at = np.array([-.20, -.094, .87])
-    if name == "untwist_bag_strap":
-        eye = np.array([.01, .90, 1.565])
-        at = np.array([-.13, .111, 1.069])
     if name == "clear_spray_arm":
         eye = np.array([-.83, .89, 1.57])
         at = np.array([-.126, 0., .97])

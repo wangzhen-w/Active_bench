@@ -1,6 +1,5 @@
 instruction: Sweep all the spilled coffee beans into the dustpan with the brush. Lift the dustpan with the beans inside. Don't drop any off the table.
 max_steps: 1500
-evaluation_seeds: [0, 1, 2, 3, 4, 5, 7, 9, 10, 11, 12, 17]
 objects:
   Pan: {asset: crumb_pan, position: [-0.165, -0.008, 0.76504]}
   Brush: {asset: crumb_brush, position: [-0.165, -0.193, 0.76504]}

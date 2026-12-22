@@ -7,6 +7,7 @@ from manifold3d import CrossSection
 from .craft import ABS, annular_contacts, front_print, slot_screws, smooth_turns, text_solid
 from .instrument_parts import Assembly, footplate, link, prism
 from .model import box, plate, shaft, union
+from .trim import data_plate, place, ring, sticker, surround
 
 FOLDER = "dosing_gauge"
 REFERENCES = [
@@ -55,6 +56,10 @@ def readout(m):
         if ml % 10 == 0:
             ticks.append(front_print(str(ml), 4.9, (x, 0, -12)))
     m.part("Ticks", window(union(ticks)), "Ink", "Graduation")
+    m.detail("RuleEdge", window(place(surround(137, 29, 1.7, .39), (60, 0, -15.5), "-y")), "Stone")
+    m.detail("DialRivets", window(union(place(ring(1.7, 1.1, .26), (x, 0, -10), "-y")
+                                       for x in (-5, 125))), "Steel")
+    m.detail("SillLine", window(box(60, -.04, -32, 139, .08, .66)), "Ink")
 
 
 def frame():
@@ -80,6 +85,16 @@ def frame():
     m.part("Insert", shaft(-3.5, 0, 0, 17, 7), "Alloy", "Datum")
     m.convex_collider("Insert", shaft(-3.5, 0, 0, 17, 7), "Alloy", "Datum")
     m.part("Badge", text_solid("VOLUME", 5).translate((-63, 42, 11)), "Ivory")
+    m.detail("DeckReturn", surround(280.56, 146.56, 8.28, .36, 1.5).translate((0, -10, 5.6)), "Stone")
+    m.detail("Border", surround(273, 139, 4.5, .7).translate((0, -10, 11)), "Ink")
+    sticker(m, "Maker", (-77, -60, 11), 51, 17, data_plate("DM 80", "DRY MEASURE", dark=True))
+    m.detail("Gland", place(ring(11., 4.45, .81), (14, 0, 64), "x"), "Steel")
+    m.detail("Wiper", place(ring(8., 1.6, .26), (14.81, 0, 64), "x"), "Rubber")
+    seals = union(shaft(x, 0, 64, 22.24, 1.4) - shaft(x, 0, 64, 22, 2.1) for x in (-119, 6.8))
+    m.detail("BarrelSeals", seals, "Rubber")
+    collars = union(shaft(x, 0, 64, 22.32, 1.3) - shaft(x, 0, 64, 22, 1.8) for x in (-92, -16))
+    m.detail("Retainers", collars, "Steel")
+    m.detail("EndCap", place(ring(19., 1.8, .4), (-124, 0, 64), "-x"), "Steel")
     smooth_turns(m, "Sleeve", "Cap", "Guide", "Deck", "Saddle0", "Saddle1", "Insert")
     variants = {str(zero): {"Datum": (-113+zero, 0, 64), "Graduation": (zero, 0, 0)}
                 for zero in (0, 13, 26)}
@@ -88,7 +103,7 @@ def frame():
 
 
 def slider():
-    m = link(FOLDER, "Plunger", ("Stone", "Amber", "Steel", "Rubber", "Ivory", "Ink"))
+    m = link(FOLDER, "Plunger", ("Stone", "Amber", "Steel", "Rubber", "Ivory", "Ink"), brushed=True)
     piston = shaft(-110, 0, 0, 16.82, 6)
     seal = shaft(-111, 0, 0, 16.95, 2) - shaft(-111, 0, 0, 16.82, 3)
     m.part("Piston", piston, "Stone")
@@ -108,6 +123,9 @@ def slider():
         prism(m, f"Grip{key}", (0, sign*15.25, 22), (16, 1.5, 22), "Rubber", .5)
     bars = [box(x, 0, 38.1, 1, 14, .2) for x in (-5, 0, 5)]
     m.part("GripRibs", union(bars), "Ink")
+    m.detail("Seam", surround(22.36, 29.36, 3.18, .23, .47).translate((0, 0, 6)), "Stone")
+    m.detail("GripFlutes", union(box(0, s*16, h, 12., .46, .85)
+                                  for s in (-1, 1) for h in range(14, 31, 3)), "Rubber")
     # The pointer is recessed 10 mm behind the graduation. Its carrier bends
     # up behind the bezel to reach the lower end of the thumb piece.
     stem = window(box(0, 24.8, 17, 4, 26, 4)) ^ box(0, -55, 45, 8, 60, 50)

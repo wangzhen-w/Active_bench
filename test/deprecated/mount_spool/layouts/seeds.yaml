@@ -1,0 +1,4 @@
+# Two winding orders crossed with both feed directions.
+mount_spool: [
+  0, 1, 2, 8,
+]

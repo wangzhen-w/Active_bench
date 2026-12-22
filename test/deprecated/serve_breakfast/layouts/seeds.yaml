@@ -1,0 +1,5 @@
+# Two choices per product, independently of the stock order at each counter.
+serve_breakfast: [
+  0, 1, 2, 4, 6, 7, 8, 9,
+  13, 16, 18, 24, 27, 28, 33, 37,
+]

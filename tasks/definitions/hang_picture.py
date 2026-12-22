@@ -4,7 +4,7 @@ import numpy as np
 from pydantic import PositiveFloat
 
 from env.seed import sample_choice, sample_uniform
-from tasks.core.base_task import (BaseTask, Config, Outcome, StableRelease, body_pose, local_frame,
+from tasks.core.base_task import (BaseTask, Config, LayoutKey, Outcome, StableRelease, body_pose, local_frame,
                                   report_contacts, select_variant)
 from tasks.core.contact_sensors import Contacts
 from tasks.core.transfer_task import WorkstationConfig, arrange, corner_motion_mm, tilt_deg
@@ -43,6 +43,13 @@ class HangingConfig(WorkstationConfig):
 class HangPicture(BaseTask):
     Config = HangingConfig
     sides = ("Left", "Right")
+
+    @staticmethod
+    def layout_key(seed):
+        shift, brackets, ledge, height, handles = layout(seed)
+        lateral, rise, slide = placement(seed)
+        return LayoutKey(setting=(shift, height, ledge), variant=(brackets, handles),
+                         offsets_mm=((lateral, rise), (slide,)))
 
     def setup(self, stage, *, seed):
         from pxr import Gf, UsdGeom, UsdPhysics

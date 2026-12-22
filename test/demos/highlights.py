@@ -36,7 +36,6 @@ CLIPS = {
     "unplug_fan": (2, -64),
     "align_dual_monitors": (2, -63),
     "steady_monitor_riser": (2, -69),
-    "untwist_bag_strap": (1, 116),
     "clear_spray_arm": (2, -78),
     "photograph_homework": (2, -221),
     "hang_picture": (2, -102),

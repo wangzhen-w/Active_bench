@@ -1,11 +1,11 @@
 """Dimensional inspection room with a bridge measuring machine and a separate optical bench."""
 
-from math import atan2, degrees, hypot
-
 from manifold3d import Manifold
 
+from code_assets_gen.curves import tube
 from code_assets_gen.objects.craft import lathe
 from code_assets_gen.objects.model import box, face, plate, union
+from . import lab_equipment, lab_print
 from .architecture import Window, louvres, pull, shell, wall
 from .geometry import Room, blank, pin
 
@@ -31,6 +31,8 @@ def structure(room):
     for y in (-1710, -442, 855, 2107):
         g.box("satin_metal", -37, y, 2107, 4, 11, 886)
     g.box("satin_metal", 0, 200, 1661, 90, 4200, 28, 3)
+
+    lab_equipment.air_return(room)
 
     # A suspended ceiling on a 625 mm module. Leave the two panel lights and
     # the suspension bosses on the slab without crossing them with joint trim.
@@ -110,9 +112,7 @@ def measuring_machine(room):
     g.cyl("charcoal_metal", -196, probe_y, 1156, 28, 54)
     g.cyl("satin_steel", -196, probe_y, 1107, 3, 44, sides=12)
     g.part("Ruby", Manifold.sphere(5, circular_segments=16).translate((-196, probe_y, 1083)))
-    for y in range(-555, 560, 185):
-        for x in (-332, 0, 332):
-            g.cyl("charcoal_metal", x, y, 1020.3, 8, .6, sides=12, contact=False)
+    lab_equipment.gantry(g, probe_y)
     g.box("satin_steel", -187, probe_y, 1030, 132, 182, 20, 3)
     g.box("satin_steel", -187, probe_y, 1057, 75, 102, 34, 2)
     g.cyl("satin_steel", 10, 481, 1029, 58, 18)
@@ -124,25 +124,7 @@ def monitor(g):
     """Stationary CAD view of the stepped reference block on the measuring machine."""
     g.part("graphite_plastic", face(170, 0, 1268, 36, 642, 378, 16, 4))
     g.part("Screen", face(151, 0, 1274, 2, 610, 344, 6))
-    display = g.local(150, 0, 1274)
-    display.box("Toolbar", -.2, 0, 156, .4, 600, 24, contact=False)
-    display.box("Toolbar", -.2, 232, 0, .4, 136, 276, contact=False)
-    display.box("Toolbar", -.2, 0, -154, .4, 600, 20, contact=False)
-    for i, width in enumerate((75, 84, 35, 98, 67, 91, 76, 55)):
-        display.box("Trace", -.6, 284-width/2, 114-i*31, .4, width, 6, contact=False)
-    def project(w, d, z):
-        return [(y-.82*x-63, .32*x+.27*y+1.43*z-39)
-                for x, y in ((-w/2, -d/2), (w/2, -d/2), (w/2, d/2), (-w/2, d/2))]
-
-    strokes = []
-    for base, high, w, d in ((0, 20, 132, 182), (20, 54, 75, 102)):
-        lo, hi = project(w, d, base), project(w, d, high)
-        edges = [*zip(lo, hi), *zip(hi, hi[1:]+hi[:1]), (lo[0], lo[1]), (lo[3], lo[0])]
-        for (y0, z0), (y1, z1) in edges:
-            angle = degrees(atan2(z1-z0, y1-y0))
-            line = box(0, 0, 0, .4, hypot(y1-y0, z1-z0), 6).rotate((angle, 0, 0))
-            strokes.append(line.translate((-.2, (y0+y1)/2, (z0+z1)/2)))
-    display.part("Trace", union(strokes), contact=False)
+    g.decal("InspectionProgram", lab_print.cad_display(), 149.7, 0, 1274, 606, 340, luminous=True)
 
 
 def control_pedestal(room):
@@ -150,12 +132,17 @@ def control_pedestal(room):
     level_feet(g, 295, 393)
     g.box("Indigo", 0, 0, 113, 781, 935, 62, 5)
     g.box("satin_metal", 8, 0, 512, 764, 924, 736, 9)
-    for z in (243, 426, 609, 792):
+    for z, label in zip((243, 426, 609, 792), ("CABLES", "FIXTURES", "PROBES", "GAUGES")):
         g.box("Indigo", -389, 0, z, 30, 901, 169, 4)
         pull(g, -404, 0, z+34, 266)
-        g.box("Ice", -405, 321, z, 2, 108, 62, contact=False)
-        for i, w in enumerate((56, 81, 51)):
-            g.box("dark_steel", -406.3, 321, z+12*(1-i), .6, w, 4, contact=False)
+        g.box("satin_steel", -405, 321, z, 2, 143, 53, contact=False)
+        g.box("paper", -406.4, 321, z, .8, 119, 41, contact=False)
+        g.label("Indigo", label, -406.8, 321, z, 14)
+        for y in (256, 386):
+            lab_equipment.socket_head(g, -406, y, z, 4)
+        g.box("charcoal_metal", -405, 0, z-80, 3, 866, 5, 1, contact=False)
+    g.cyl("satin_steel", -409, -361, 824, 15, 10, "x")
+    g.box("charcoal_metal", -414.6, -361, 824, 1.2, 4, 14, contact=False)
     g.box("Ice", 0, 0, 898, 864, 1004, 36, 6)
     g.box("gray_rubber", -137, 0, 918, 438, 863, 4, 1)
     # Stand, monitor, keyboard with function key bank, and hand controller.
@@ -167,7 +154,10 @@ def control_pedestal(room):
         for j in range(17):
             if i == 0 and 4 <= j <= 11:
                 continue
-            g.box("charcoal_metal", -217+i*25, 278-26*j, 939, 22, 22, 10, 2)
+            finish = "Ruby" if (i, j) == (5, 0) else "charcoal_metal"
+            x, y = -217+i*25, 278-26*j
+            g.box(finish, x, y, 939, 22, 22, 10, 2)
+            g.box("Ice", x+4, y+4, 944.16, 3.5, 5 if i in (0, 5) else 2.3, .32, contact=False)
     g.box("charcoal_metal", -217, 83, 939, 22, 199, 10, 2)
     g.part("Ice", plate(-176, -312, 953, 210, 173, 66, 21, 7))
     g.cyl("charcoal_rubber", -188, -344, 993, 31, 14)
@@ -175,10 +165,10 @@ def control_pedestal(room):
     g.part("graphite_plastic", Manifold.sphere(22, circular_segments=24).translate((-188, -344, 1060)))
     g.cyl("Amber", -113, -262, 991, 24, 10)
     g.cyl("Ruby", -113, -262, 1006, 16, 20)
-    cable = [(-68, 128, 926), (-21, 128, 923), (31, 151, 923), (76, 156, 919),
-             (235, 156, 919), (273, 109, 919), (271, 57, 921), (235, 21, 956)]
-    for start, end in zip(cable, cable[1:]):
-        g.rod("charcoal_rubber", start, end, 3, sides=10)
+    lab_equipment.desk(g)
+    cable = [(-68, 128, 926), (-21, 128, 923), (31, 151, 923), (76, 156, 923),
+             (235, 156, 920), (312, 105, 922), (303, 57, 942), (235, 21, 956)]
+    g.part("charcoal_rubber", tube(cable, 3, sides=10))
 
 
 def stool(room):
@@ -200,6 +190,9 @@ def stool(room):
     cushion = lathe([(0, 496), (164, 496), (173, 501), (180, 513), (180, 543), (168, 555),
                      (130, 560), (0, 560)], 56)
     g.part("IndigoVinyl", cushion)
+    for z in (513, 542):
+        g.part("charcoal_rubber", lathe([(179, z-2), (181.5, z-1), (181.5, z+1), (179, z+2)], 64),
+               contact=False)
     g.rod("black_rubber", (0, 0, 482), (65, 207, 449), 8)
 
 
@@ -244,8 +237,7 @@ def optics_bench(room):
         g.cyl("satin_steel", 0, y, 1102, 8, 220)
         g.cyl("satin_steel", -48, y, 1196, 9, 114, "x")
         g.cyl("charcoal_metal", -105, y, 1196, 57, 42, "x", sides=36)
-        g.cyl("Ice", -127, y, 1196, 50, 2, "x", sides=36)
-        g.rod("Ruby", (-130, y, 1196), (-130, y-21, 1224), 2, sides=8)
+    lab_equipment.microscope(g)
 
     # Pinned calibration sheets on a rail beneath the clerestory.
     g = room.group("BenchRecords", 180, (-2840, -586, 0))
@@ -253,17 +245,9 @@ def optics_bench(room):
     g.box("Indigo", -27, 0, 1767, 14, 1238, 53, 3)
     for i, y in enumerate((-450, -152, 145, 449)):
         g.box("paper", -20.7, y, 1511, 1.4, 266, 393, contact=False)
-        g.box("Indigo", -21.8, y, 1669, .8, 215, 18, contact=False)
+        g.decal(f"LabRecord{i}", lab_print.inspection_sheet(i), -21.6, y, 1511, 264, 390)
         g.box("dark_steel", -25, y, 1714, 10, 63, 48, 2)
-        for j in range(5):
-            g.box("graphite_plastic", -21.8, y+8, 1354+j*26, .8, 164+9*((j+i) % 4), 6, contact=False)
-        if i % 2:
-            for j in range(7):
-                h = 102-17*abs(j-3)
-                g.box("Indigo", -21.8, y-78+j*26, 1520+h/2, .8, 17, h, contact=False)
-        else:
-            ring = pin(65, .8, 36)-pin(46, 2, 36)
-            g.part("dark_steel", ring.rotate((0, 90, 0)).translate((-21.8, y, 1572)), contact=False)
+        g.box("satin_steel", -31, y, 1702, 3, 50, 13, 1, contact=False)
 
 
 def supply_wall(room):
@@ -273,14 +257,17 @@ def supply_wall(room):
     g = room.group("Cupboards", -90, (-740, -1856, 0))
     g.box("Indigo", 210, 0, 60, 365, 2260, 120, 3)
     g.box("Ice", 215, 0, 1191, 430, 2310, 2142, 7)
-    for y in (-858, -286, 286, 858):
+    for index, y in enumerate((-858, -286, 286, 858)):
         g.box("gray_rubber", -1.5, y, 1190, 3, 567, 2110)
         g.part("Ice", face(-16.5, y, 1190, 27, 561, 2104, 11, 4))
         g.box("Indigo", -32.5, y, 1629, 5, 551, 89, 2)
         g.box("satin_metal", -35.5, y, 1629, 1, 119, 60)
         g.box("paper", -36.5, y, 1629, 1, 100, 46, contact=False)
-        for z in (1637, 1621):
-            g.box("dark_steel", -37.3, y, z, .6, 59, 4, contact=False)
+        g.label("Indigo", f"Q  0{index+1}", -37.2, y, 1629, 18)
+        for z in (320, 1160, 2040):
+            hinge = y + (269 if index % 2 == 0 else -269)
+            g.box("satin_metal", -33, hinge, z, 6, 19, 82, 2, contact=False)
+            g.cyl("dark_steel", -37, hinge+(-5 if index % 2 else 5), z, 6, 58, contact=False)
         dx = 196 if abs(y) == 858 else -196
         handle_y = y+dx if y < 0 else y-dx
         pull(g, -30, handle_y, 1000, 417, vertical=True)
@@ -291,6 +278,12 @@ def supply_wall(room):
     g.box("Ice", 0, 0, 832, 489, 924, 1348, 15)
     g.box("Indigo", -249.5, 0, 1163, 10, 894, 179, 3)
     g.box("Screen", -257.5, 0, 1163, 6, 284, 92, 2)
+    g.decal("ClimateReading", lab_print.climate_display(), -261, 0, 1163, 274, 88, luminous=True)
+    for y in (-184, -246, -308):
+        g.part("graphite_plastic", face(-258, y, 1163, 7, 52, 47, 9, 2))
+    for y in (-431, 431):
+        for z in (200, 960, 1294, 1465):
+            lab_equipment.socket_head(g, -244.5, y, z, 6)
     g.cyl("Amber", -262.5, 217, 1163, 21, 16, "x")
     louvres(g, -244.5, 0, 591, 763, 31, "satin_metal")
     louvres(g, -244.5, 0, 1393, 763, 7, "Ice")
@@ -298,8 +291,8 @@ def supply_wall(room):
 
 def build():
     room = Room("inspection_lab", 3160, "terrazzo", "ivory_paint", fill_mount=(1560, 3160))
-    room.colour("Ice", "beige_enamel", (.764, .805, .835))
-    room.colour("Indigo", "charcoal_powder_coat", (.063, .141, .308))
+    room.colour("Ice", "shop_enamel", (.765, .804, .814))
+    room.colour("Indigo", "shop_enamel", (.062, .151, .277))
     room.colour("IndigoVinyl", "gray_rubber", (.075, .136, .295))
     room.colour("Platen", "slate", (.43, .46, .52))
     room.colour("Amber", "beige_enamel", (.99, .45, .024))
@@ -307,8 +300,8 @@ def build():
     # Low-level panel emission marks the electronics without adding another area light.
     glass = (.013, .019, .026)
     room.colour("Screen", "charcoal_metal", glass, emission=(.009, .023, .051))
-    room.colour("Toolbar", "charcoal_metal", glass, emission=(.027, .074, .136))
-    room.colour("Trace", "charcoal_metal", glass, emission=(.16, .179, .19))
+    room.colour("GreenLamp", "graphite_plastic", (.015, .18, .12), emission=(.016, .56, .25))
+    room.colour("Air", "gray_rubber", (.028, .185, .382))
     structure(room)
     measuring_machine(room)
     control_pedestal(room)

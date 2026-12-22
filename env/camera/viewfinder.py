@@ -13,11 +13,14 @@ def _panel_transfer():
     encoded = np.arange(256) / 255.
     linear = np.where(encoded <= .04045, encoded / 12.92, ((encoded + .055) / 1.055) ** 2.4)
     # The live image and the thumbnail share the same panel brightness.
-    channel = np.rint(255 * .30 * linear).astype(int).tolist()
+    channel = np.rint(255 * .48 * linear).astype(int).tolist()
     return channel * 3 + list(range(256))
 
 
 _PANEL = _panel_transfer()
+_WIDTH, _HEIGHT = 900, 1200
+_THUMBNAIL = (_WIDTH // 4, _HEIGHT // 4)
+_FLASH = 21
 
 
 class Viewfinder:
@@ -30,7 +33,9 @@ class Viewfinder:
         self.sensor = self._product = self._provider = None
         self._pending = False
         self._blink = 0
-        self._texture = np.zeros((500, 300, 4), dtype=np.uint8)
+        # The live window takes the top four fifths of the UV atlas. Keep
+        # every lens pixel so close inspection can resolve fine print.
+        self._texture = np.zeros((_HEIGHT + _THUMBNAIL[1], _WIDTH, 4), dtype=np.uint8)
         self._texture[:, :, 3] = 255
 
     def initialize(self, stage):
@@ -38,7 +43,7 @@ class Viewfinder:
         import omni.ui as ui
         from pxr import Sdf, UsdShade
 
-        self._product = rep.create.render_product(self.lens, (900, 1200))
+        self._product = rep.create.render_product(self.lens, (_WIDTH, _HEIGHT))
         self.sensor = rep.AnnotatorRegistry.get_annotator("rgb")
         self.sensor.attach(self._product)
         name = f"ActiveBenchPreview{next(self._ids)}"
@@ -66,27 +71,31 @@ class Viewfinder:
         self._pending = True
 
     def _publish(self):
-        self._provider.set_data_array(self._texture.ravel(), [300, 500])
+        self._provider.set_data_array(self._texture.ravel(), [_WIDTH, self._texture.shape[0]])
 
     def update(self, *, warmup_render=None):
         # Like a real viewfinder the observed display trails the lens by a
         # frame. Never paint a synthetic worksheet or a score-derived cue.
         for _ in frame_attempts(warmup_render):
             pixels = np.asarray(self.sensor.get_data())
-            if pixels.shape == (1200, 900, 4):
+            if pixels.shape == (_HEIGHT, _WIDTH, 4):
                 break
         else:
             raise RuntimeError(f"Missing viewfinder frame from {self.lens}, received shape {pixels.shape}")
-        image = Image.fromarray(pixels).resize((300, 400), Image.Resampling.BOX).point(_PANEL)
-        live = self._texture[:400]
-        live[:] = image
+        live = self._texture[:_HEIGHT]
+        # The pointwise transfer needs no overlap. Split it to avoid full-frame
+        # temporary copies on every simulation step.
+        for row in range(0, _HEIGHT, _HEIGHT // 2):
+            rows = slice(row, row + _HEIGHT // 2)
+            live[rows] = Image.fromarray(pixels[rows]).point(_PANEL)
         if self._pending:
-            self._texture[400:, :75] = image.resize((75, 100), Image.Resampling.BOX)
+            thumbnail = Image.fromarray(live).resize(_THUMBNAIL, Image.Resampling.BOX)
+            self._texture[_HEIGHT:, :_THUMBNAIL[0]] = thumbnail
             self._pending = False
             self._blink = 5
         if self._blink:
-            live[:7] = live[-7:] = 255
-            live[:, :7] = live[:, -7:] = 255
+            live[:_FLASH] = live[-_FLASH:] = 255
+            live[:, :_FLASH] = live[:, -_FLASH:] = 255
             self._blink -= 1
         self._publish()
 

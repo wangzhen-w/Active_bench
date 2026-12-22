@@ -1,14 +1,16 @@
 """Shared task configuration, object placement and evaluation contract."""
 
 from abc import ABC, abstractmethod
+from collections.abc import Hashable
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Annotated, Literal
 
 import numpy as np
-from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from env.paths import ASSETS
+from env.seed import sample_choice
 
 
 class Config(BaseModel):
@@ -16,17 +18,42 @@ class Config(BaseModel):
 
 
 Name = Annotated[str, Field(pattern=r"^[A-Za-z][A-Za-z0-9_]*$")]
-Seed = Annotated[int, Field(strict=True, ge=0, lt=2**63)]
+Asset = Annotated[str, Field(pattern=r"^[A-Za-z][A-Za-z0-9_]*(/[A-Za-z0-9_]+)?$")]
+Instance = Annotated[str, Field(pattern=r"^[A-Za-z0-9_]+$")]
+
+
+def asset_entry(asset: str) -> Path:
+    return ASSETS / "object" / asset / "object.usda"
 
 
 class ObjectConfig(Config):
-    asset: Name
+    asset: Asset
+    instances: tuple[Instance, ...] = ()
     position: tuple[float, float, float]
     yaw: float = 0.0
 
+    @model_validator(mode="after")
+    def distinct_instances(self):
+        if self.instances and ("/" in self.asset or len(set(self.instances)) != len(self.instances)):
+            raise ValueError("Use distinct instances under a single asset family")
+        return self
+
+    @property
+    def asset_ids(self) -> tuple[str, ...]:
+        return tuple(f"{self.asset}/{item}" for item in self.instances) or (self.asset,)
+
+    def resolve(self, name: str, seed: int):
+        """Select a concrete model on a stream independent of placement and hidden choices."""
+        if not self.instances:
+            return self
+        asset = sample_choice(seed, f"{name}.instance", self.asset_ids)
+        return self.model_copy(update={"asset": asset, "instances": ()})
+
     @property
     def entry(self) -> Path:
-        return ASSETS / "object" / self.asset / "object.usda"
+        if self.instances:
+            raise ValueError(f"Select an instance of {self.asset} before placing it")
+        return asset_entry(self.asset)
 
 
 class Cue(Config):
@@ -53,7 +80,6 @@ class Cue(Config):
 class TaskConfig(Config):
     instruction: str = Field(min_length=1, max_length=1024)
     max_steps: int = Field(strict=True, gt=0)
-    evaluation_seeds: list[Seed] = Field(min_length=1)
     objects: dict[Name, ObjectConfig] = Field(min_length=1)
     cue: Cue
     table: Name | None = None
@@ -67,13 +93,6 @@ class TaskConfig(Config):
         if self.cue.lamps:
             limits["lamps"] = self.cue.lamps
         return limits
-
-    @field_validator("evaluation_seeds")
-    @classmethod
-    def unique_seeds(cls, seeds):
-        if len(set(seeds)) != len(seeds):
-            raise ValueError("evaluation_seeds must be unique")
-        return seeds
 
 
 def place_object(stage, name: str, spec: ObjectConfig):
@@ -155,14 +174,29 @@ class Outcome:
     failure: str | None = None
 
 
+@dataclass(frozen=True)
+class LayoutKey:
+    """Initial control setting, task variant and offsets of independently placed parts."""
+    setting: Hashable
+    variant: Hashable = None
+    offsets_mm: tuple[tuple[float, ...], ...] = ()
+
+
 class BaseTask(ABC):
     Config = TaskConfig
     viewfinder = None
+    # Only mechanisms with a finite number of initial settings need a count.
+    layout_count: int | None = None
 
     def __init__(self, config: TaskConfig):
         self.config = config
         self.instruction = config.instruction
         self.outcome = Outcome(False, {})
+
+    @staticmethod
+    def layout_key(seed: int) -> LayoutKey:
+        """Override for discrete mechanisms and tightly constrained placement ranges."""
+        return LayoutKey(setting=seed)
 
     def instruction_for(self, seed: int) -> str:
         """Resolve the public goal independently of privileged scene measurements."""
@@ -172,7 +206,8 @@ class BaseTask(ABC):
         """Place objects on a fresh stage before physics starts."""
         self.seed = seed
         self.instruction = self.instruction_for(seed)
-        self.objects = {name: place_object(stage, name, spec) for name, spec in self.config.objects.items()}
+        self.objects = {name: place_object(stage, name, spec.resolve(name, seed))
+                        for name, spec in self.config.objects.items()}
 
     def reset(self, simulation):
         """Start a fresh episode with no credit from the previous layout."""

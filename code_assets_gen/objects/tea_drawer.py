@@ -8,6 +8,7 @@ from .craft import (BEECH, ESTIMATES, STEEL, annular_contacts, disk, front_print
                     lathe, smooth_turns, wrap_grain)
 from .instrument_parts import Assembly, link, prism
 from .model import Model, box, plate, union
+from .trim import place, ring, screws, surround
 
 FOLDER = "tea_chest"
 BLENDS = ("MINT", "ROSE", "CHAI")
@@ -54,6 +55,14 @@ def cabinet():
         prism(m, f"Channel{i}", (sign*109, 32, 15), (23, 170, 2), "Alloy", .8)
     border = plate(0, 37, 128.04, 291, 183, .08, 6) - plate(0, 37, 128.04, 288, 180, 1, 5)
     m.part("Trim", border, "Brass")
+    m.detail("CoverLine", surround(284., 176., 4., .73).translate((0, 37, 128)), "Stained")
+    m.detail("LidMoulding", surround(310.41, 202.41, 3.21, .35, 1.36).translate((0, 37, 117.6)), "Stained")
+    m.detail("PlinthMoulding", surround(306.47, 198.47, 3.23, .36, 1.19).translate((0, 37, 10.9)), "Stained")
+    for sign in (-1, 1):
+        side = "x" if sign > 0 else "-x"
+        moulding = surround(167, 89, 4.6, 2.1, .67)
+        m.detail("SideTrim"+str(sign+1), place(moulding, (sign*152, 31, 65), side), "Stained")
+        m.detail("Engraving"+str(sign+1), place(_sprig(.15), (sign*152, 31, 65), side), "Brass")
     smooth_turns(m, "Base", "Cover", "Left", "Right")
     m.export(NOTES, [BEECH])
 
@@ -64,6 +73,7 @@ def drawer():
     # Identify each storage bay on the drawer, independent of the removable tins.
     prism(m, "Front", (0, -54, 56), (280, 8, 76), "Stained", 2, .5)
     ink(m)
+    m.finish(["Ivory"], tile_mm=43, pattern="paper")
     for blend in BLENDS:
         card = plate(0, 0, .32, 64, 18, .64, 2).rotate((90, 0, 0))
         rim = plate(0, 0, .4, 68, 21, .8, 3).rotate((90, 0, 0))
@@ -72,6 +82,8 @@ def drawer():
         m.part("Card", card - text, "Ivory", group)
         m.part("Name", text, "Carbon", group)
         m.part("Bezel", rim - plate(0, 0, 0, 64, 18, 3, 2).rotate((90, 0, 0)), "Brass", group)
+        screws(m, "Tacks", [(x, -0.64, 0) for x in (-29, 29)], "Brass", "Stained",
+               side="-y", radius=1.55, group=group)
     prism(m, "Back", (0, 43, 35), (278, 8, 22), "Beech", 2, .5)
     for i, x in enumerate((-132, -44, 44, 132)):
         prism(m, f"Wall{i}", (x, -5.5, 32), (6, 89, 16), "Beech", 1.8)
@@ -87,6 +99,10 @@ def drawer():
     profile = CrossSection.square((66, 6), True).offset(5, circular_segments=8)
     grip = profile.extrude(20.2).translate((0, -86, 50.9))
     m.convex_collider("Pull", grip, "Brass")
+    m.detail("HandleSeats", union(place(ring(8, 2.95, .87), (x, -58, 61), "-y")
+                                  for x in (-24, 24)), "Brass")
+    m.detail("PullTrim", place(surround(63., 16., 2.2, .71, .11), (0, -94, 61), "-y"), "Stained")
+    m.detail("FrontLine", place(surround(273., 70., 2.1, 1.1, .17), (0, -58, 56), "-y"), "Beech")
     smooth_turns(m, "Front", "Stem0", "Stem1", "Pull")
     centres = (-88, 0, 88)
     for i, x in enumerate(centres):
@@ -115,6 +131,13 @@ def tin():
     inlay(m, "LidPanel", panel, "Lacquer", "Medallion", _sprig(82.4), "Gilt")
     band = plate(0, 0, 5.5, 58.4, 48.4, 2.5, 6.2) - shell
     m.part("Stripe", band, "Gilt")
+    m.detail("TurnedEdge", surround(59.55, 49.55, 6.77, .28, .7).translate((0, 0, 72.3)), "Gilt")
+    m.detail("Shoulder", surround(58.25, 48.25, 6.12, .18, .92).translate((0, 0, 66.4)), "Gilt")
+    m.detail("LidLine", surround(50, 40, 5.5, .73, .11).translate((0, 0, 82.4)), "Gilt")
+    # The same stamped foil and ornamental border face either side on every tin.
+    emblem = _sprig(.15).scale((.89, .89, .31)) + surround(38, 49, 5.5, .59, .09)
+    emblem += union(box(0, h, .04, 17, .82, .08) for h in (-18, 18))
+    m.detail("Crest", union(place(emblem, (0, y, 37), side) for y, side in ((24, "y"), (-24, "-y"))), "Gilt")
     # Keep the pinch surfaces round at the corners. The flat 0.3 mm sheet
     # rests on an inscribed rectangle in both the drawer and the saucer.
     m.convex_collider("Can", plate(0, 0, 37.65, 58, 48, 74.7, 6), "Lacquer")
@@ -136,6 +159,9 @@ def saucer():
     strip = disk(0, 0, 15, 57, 3)
     m.part("Body", body-strip, "Clay")
     m.part("Edge", body ^ strip, "Trim")
+    m.detail("Pinstripes", union(ring(r, .55, .058, 96) for r in (42, 44.6)).translate((0, 0, 7)), "Trim")
+    stamps = union(disk(40, 0, 7.037, .54, .074, 10).rotate((0, 0, a)) for a in range(0, 360, 6))
+    m.detail("Brushwork", stamps, "Trim")
     foot = lathe([(29, 0), (33, 0), (34, 2), (28, 2)])
     m.part("Foot", foot, "Clay")
     m.convex_collider("Foot", foot, "Clay")

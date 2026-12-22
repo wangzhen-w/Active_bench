@@ -9,6 +9,8 @@ from code_assets_gen.lighting import radiance
 from .craft import BEECH, lathe, smooth_turns
 from .instrument_parts import Assembly, NOTES, STOCK, bolts, disk, footplate, link
 from .model import box, face, plate, rounded, union
+from .printmaking import oval, overprint, polygon, stroke
+from .trim import data_plate, place, ring, screws, sticker, surround
 
 FOLDER = "gallery_spotlight"
 PRINTS = ("Sailboat", "Mountain", "Balloon")
@@ -16,6 +18,50 @@ RADIUS, HEIGHT = 420, 534
 PIVOT = 24
 PITCH = degrees(atan2(HEIGHT - 54, RADIUS))
 APERTURE = 10.5
+
+
+def print_details(art):
+    """Narrow strokes on three travel prints. Keep the original silhouettes prominent."""
+    ivory = "IvoryPrint"
+    gull = polygon((-7, 2.6), (-3, 2.4), (0, 1.1), (3, 2.9), (7, 3), (3, 1.9), (0, -.7), (-3, 1.2))
+    if art == "Sailboat":
+        foam, light = CrossSection(), CrossSection()
+        for j in range(15):
+            x, y = (j*43 % 126)-63, -39 - 3.2*j
+            cut = polygon((x-18, y), (x+2, y+1.6), (x+6, y+.36), (x+20, y+.23), (x+2, y-.6))
+            if j % 3:
+                foam += cut
+            else:
+                light += cut
+        gulls = gull.translate((-53, 52)) + gull.scale((.67, .67)).translate((-38, 62))
+        sail = stroke(1.22, (-42, -9), (-7, 47), (-7, -10)) + stroke(.88, (-31, -11), (-6, 32))
+        stripes = stroke(2.8, (6, 20), (20, 20)) + stroke(1.18, (6, 16), (22, 16))
+        ports = oval(-26, -30, 1.32, 1.32) + oval(-19, -30, 1.32, 1.32) + oval(-12, -30, 1.32, 1.32)
+        return [("Midnight", gulls), ("Peach", sail), ("Sun", stripes),
+                (ivory, light + ports + stroke(1.45, (-58, -17), (55, -17))), ("Lagoon", foam)]
+    if art == "Mountain":
+        # Two planes of light and rock, then a pale river between the foothills.
+        facets = polygon((-24, 7), (-9, 24), (-21, -11), (-45, -15))
+        river = polygon((11, -19), (-14, -31), (5, -40), (-36, -55), (-10, -69), (1, -69),
+                        (-20, -55), (12, -40), (-8, -31))
+        gulls = gull.translate((10, 68)) + gull.scale((.65, .65)).translate((24, 62))
+        needles = CrossSection()
+        for u, v, size in ((-43, -46, 17), (36, -55, 21), (58, -42, 13)):
+            needles += stroke(.88, (u, v-size), (u, v+size*2.56))
+            for j in range(5):
+                z = v+(2.09-j*.47)*size
+                needles += stroke(.93, (u, z), (u-size*(.19+.06*j), z-.36*size))
+        return [("Azure", facets), ("Denim", needles), ("Midnight", gulls), (ivory, river),
+                ("Lagoon", stroke(1.85, (7, 18), (21, -4), (16, -1), (23, -13)))]
+    # Sewn gores, a braided basket and receding rows of fields.
+    seam = oval(0, 31, 12, 40.7) - oval(0, 31, 10.5, 39.8)
+    rim = oval(0, 34, 33, 39) - oval(0, 34, 31.34, 37.4)
+    ground = CrossSection()
+    for u in range(-60, 92, 22):
+        ground += polygon((-48, -42), (u, -87), (u+7, -87))
+    cords = stroke(1.07, (-21, -8), (-8, -24)) + stroke(1.07, (21, -8), (8, -24))
+    return [(ivory, seam + rim), ("Terra", ground), ("Midnight", cords + gull.translate((45, 62))),
+            ("Sun", stroke(1.4, (-9, -32), (9, -32)) + stroke(.82, (-9, -36), (9, -36)))]
 
 
 def painting(m, name):
@@ -88,6 +134,7 @@ def painting(m, name):
         canvas -= drawing
         m.part(f"Ink{index}", stroke.extrude(.6).rotate((90, 0, -90)).translate((.6, 0, 0)), colour, "Print")
     m.part("Sky", canvas.extrude(.6).rotate((90, 0, -90)).translate((.6, 0, 0)), sky, "Print")
+    overprint(m, print_details(name), (132, 174), group="Print")
 
 
 def display(art):
@@ -95,13 +142,16 @@ def display(art):
     m.material("Walnut", (.19, .074, .029), .49, 0, 700, (.55, .36))
     m.material("Back", (.14, .12, .09), .73, 0, 380)
     m.finish(["Walnut"], tile_mm=100, pattern="wood")
-    for name, rgb in {
-        "Peach": (.96, .42, .23), "Azure": (.19, .55, .69), "Sun": (.98, .62, .055),
-        "IvoryPrint": (.95, .89, .73), "Midnight": (.012, .033, .084), "Pine": (.014, .16, .12),
-        "Lagoon": (.025, .36, .37), "Poppy": (.82, .047, .023), "Denim": (.047, .16, .34),
-        "Terra": (.55, .13, .054),
-    }.items():
+    inks = {
+        "Peach": (.86, .407, .213), "Azure": (.177, .453, .508), "Sun": (.91, .513, .076),
+        "IvoryPrint": (.90, .844, .693), "Midnight": (.012, .033, .064), "Pine": (.018, .127, .102),
+        "Lagoon": (.028, .266, .273), "Poppy": (.66, .078, .039), "Denim": (.044, .121, .214),
+        "Terra": (.47, .127, .059),
+    }
+    for name, rgb in inks.items():
         m.material(name, rgb, .76, 0, 890)
+    m.finish(inks, tile_mm=117, pattern="linocut")
+    m.finish(["Back"], tile_mm=157, pattern="kraft")
     # Ballasted desk sign holder. Only the four rubber pads touch the tabletop.
     footplate(m, 128, 122, 11, "Steel", x=9)
     cap = plate(9, 0, 13, 128, 122, 4, 8, 1)
@@ -111,6 +161,10 @@ def display(art):
     m.part("Flange", flange, "Alloy")
     m.convex_collider("Flange", flange, "Alloy")
     bolts(m, "Screws", [(x, y, 21) for x in (13, 41) for y in (-23, 23)])
+    m.detail("Skirt", surround(127.8, 121.8, 7.9, 1.1, 1.67).translate((9, 0, 10.1)), "Rubber")
+    m.detail("Inlay", surround(117.5, 111.5, 4.9, .67).translate((9, 0, 15)), "Brass")
+    screws(m, "CoverBolts", [(x, y, 15) for x in (-44, 62) for y in (-50, 50)],
+           "Steel", "Rubber", radius=2.39)
 
     # The telescopic tube, collar, stem and print clamp share the same rigid
     # body once tightened. Their faces meet at z=21,285,309 and x=12,17.
@@ -122,6 +176,10 @@ def display(art):
     m.convex_collider("Clamp", collar, "Charcoal")
     lock = disk(0, 0, 0, 7, 9).rotate((0, 90, 0)).translate((7, 0, 297))
     m.part("Thumbscrew", lock, "Brass")
+    m.detail("Slot", place(box(0, 0, .06, 9.62, 1.36, .12), (2.5, 0, 297), "-x", 28), "Charcoal")
+    m.detail("Bushing", surround(25, 26, 4.5, 2.67, 2.1).translate((27, 0, 309)), "Rubber")
+    m.detail("Stops", union(surround(31.25, 32.25, 5.125, .59, 1.26).translate((27, 0, z))
+                            for z in (287, 305.8)), "Alloy")
     m.convex_collider("Thumbscrew", lock, "Brass")
     stem = plate(27, 0, 435, 20, 21, 252, 3)
     m.part("Stem", stem - plate(27, 0, 435, 16, 17, 254, 2), "Alloy")
@@ -137,13 +195,22 @@ def display(art):
     m.part("Frame", bezel, "Walnut", "Print")
     m.part("Backing", box(6.3, 0, 0, 11.4, 148, 190), "Back", "Print")
     m.part("Mat", mat, "IvoryPrint", "Print")
+    m.detail("Liner", place(surround(151.28, 193.28, 1.71, 1.59, .59), (-3, 0, 0), "-x"), "Brass", "Print")
+    m.detail("Keyline", place(surround(136, 178, .64, .44), (0, 0, 0), "-x"), "Back", "Print")
+    m.detail("Mitres", union(place(box(0, 0, .083, 10, .45, .166), (-3, sy*78, sz*99),
+                                   "-x", -45*sy*sz) for sy in (-1, 1) for sz in (-1, 1)), "Back", "Print")
+    screws(m, "RearClamp", [(17, y, HEIGHT+h) for y in (-28, 28) for h in (-15, 15)],
+           "Steel", "Rubber", side="x")
+    sticker(m, "Series", (12, 39, -66), 45, 15, data_plate("GF–21", "DESK DISPLAY"),
+            side="x", group="Print")
     m.convex_collider("Frame", blank, "Walnut", "Print")
     painting(m, art)
+    smooth_turns(m, "Frame", "Top", "Flange", "Clamp", "Upright", "Thumbscrew", "Stem")
     m.export(NOTES + ["Freestanding weighted poster holder with two hollow aluminium sections, "
                       "a locked height collar and a rear clamp attached to the frame backing. "
                       "Closed hulls approximate plugged tubes and the shallow 3 mm frame recess. "
-                      "Backboard and stained hardwood use estimated bulk densities. The original "
-                      "illustration forms one flush layer of equal-density ink."], STOCK + [BEECH])
+                      "Backboard and stained hardwood use estimated bulk densities. Fine cuts overprint "
+                      "a continuous sheet of equal-density colour blocks."], STOCK + [BEECH])
 
 
 def base():
@@ -154,10 +221,14 @@ def base():
         m.convex_collider(f"Pad{i}", pad, "Rubber")
     ballast = disk(0, 0, 7.5, 85, 9, 96)
     cover = lathe([(8.3, 12), (85, 12), (85, 16), (83, 19), (69, 23), (8.3, 23)])
-    ring = lathe([(83, 12), (85.2, 12), (85.2, 14), (83, 14)])
+    band = lathe([(83, 12), (85.2, 12), (85.2, 14), (83, 14)])
     m.part("Ballast", ballast, "Steel")
-    m.part("Case", cover - ring, "Charcoal")
-    m.part("Trim", ring, "Brass")
+    m.part("Case", cover - band, "Charcoal")
+    m.part("Trim", band, "Brass")
+    m.detail("Bezel", ring(49.1, 2.4, .63, 96).translate((0, 0, 23)), "Rubber")
+    m.detail("Lip", ring(48.7, .46, .26, 96).translate((0, 0, 23.63)), "Brass")
+    screws(m, "CoverBolts", [(x, y, 23) for x in (-43, 43) for y in (-43, 43)],
+           "Steel", "Rubber", radius=3.37)
     m.convex_collider("Ballast", ballast, "Steel")
     m.convex_collider("Case", cover, "Charcoal")
     smooth_turns(m, "Ballast", "Case", "Trim")
@@ -186,9 +257,21 @@ def head():
     m.part("Housing", body - cavity, "Charcoal")
     m.part("LightTrap", (body ^ cavity) - opening, "Baffle")
     m.convex_collider("Housing", body, "Charcoal")
-    ring = lathe([(APERTURE, 131), (24, 131), (26, 133), (26, 138), (24, 140), (APERTURE, 140)])
-    m.part("Rim", barrel(ring), "Brass")
-    m.convex_collider("Rim", barrel(ring), "Brass")
+    rim = lathe([(APERTURE, 131), (24, 131), (26, 133), (26, 138), (24, 140), (APERTURE, 140)])
+    m.part("Rim", barrel(rim), "Brass")
+    m.convex_collider("Rim", barrel(rim), "Brass")
+    # The blackened bore and light cone are unobstructed at every pan angle.
+    m.detail("LockRing", barrel(ring(19.1, 8.49, .72, 96).translate((0, 0, 140))), "Charcoal")
+    m.detail("LockSlots", barrel(union(box(0, sy*16.2, 140.79, 1.6, 4.8, .14)
+                                       for sy in (-1, 1))), "Baffle")
+    m.detail("SnootSeams", barrel(union(ring(26.31, .81, 1.24, 96).translate((0, 0, z))
+                                        for z in (74, 80, 119, 123))), "Baffle")
+    ribbing = union(disk(25.89, 0, 135.5, .56, 4.87, 8).rotate((0, 0, a)) for a in range(0, 360, 5))
+    m.detail("Knurl", barrel(ribbing), "Brass")
+    holes = union(plate(0, 23, .09, 3.6, 8, .18, 1.76).rotate((0, 0, a)) for a in range(0, 360, 30))
+    m.detail("Endplate", barrel(ring(16.35, 1.45, .27).translate((0, 0, -10.27))), "Steel")
+    m.detail("TurntableTrim", ring(43.82, 1.12, .24, 96).translate((0, 0, 6)), "Steel")
+    m.detail("Vent", holes.translate((0, 0, 6)), "Baffle")
     bands = union(lathe([(22, z), (23.5, z), (23.5, z+3), (22, z+3)]) for z in (35, 42, 49, 56))
     foot = plate(8, 0, 14, 35, 30, 16, 6)
     m.part("Foot", foot - body, "Charcoal")
@@ -207,8 +290,11 @@ def head():
         pad = plate(0, 0, 0, 30, 31, 1.5, 3, .3).rotate((90, 0, 0)).translate((0, sign*11.75, 100))
         m.part(name, pad, "Rubber")
         m.collider(name, (0, sign*11.75, 100), (30, 1.5, 31), "Rubber")
+        grip_ribs = union(box(0, sign*12.51, z, 22, .13, .95) for z in range(90, 111, 4))
+        m.detail(name+"Tread", grip_ribs, "Charcoal")
     stripe = rounded(19, 4, 1).extrude(.15).translate((0, 0, 120))
     m.part("Stripe", stripe, "Ivory")
+    screws(m, "HandleBolts", [(x, 0, 120) for x in (-15, 15)], "Steel", "Charcoal", radius=2.24)
     lamp = UsdLux.SphereLight.Define(m.geometry, "/Head/Emitter")
     lamp.AddTranslateOp().Set(Gf.Vec3d(*centre)*.001)
     lamp.AddRotateYOp().Set(-90-PITCH)

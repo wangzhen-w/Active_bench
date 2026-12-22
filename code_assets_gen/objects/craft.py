@@ -9,9 +9,8 @@ from matplotlib import get_data_path
 from matplotlib.font_manager import FontProperties
 from matplotlib.textpath import TextPath
 from pxr import UsdGeom, Vt
-from scipy.sparse import coo_matrix
-from scipy.sparse.csgraph import connected_components
 
+from code_assets_gen.normals import smooth_normals
 from .model import box, plate, union
 
 ABS = ("https://eshop.ineos-styrolution.com/Product/Terluran_TERLURAN-GP-35_SKU300600120829.html"
@@ -45,28 +44,11 @@ def smooth_turns(m, *names, angle=28):
         if name not in names:
             continue
         missing.discard(name)
-        pairs = mesh.face_adjacency
-        join = mesh.face_adjacency_angles < np.deg2rad(angle)
-        if not join.any():
+        normals = smooth_normals(mesh, path, angle)
+        if normals is None:
             continue
-        pair = pairs[join]
-        edge = mesh.face_adjacency_edges[join]
-        indices = mesh.faces[pair]
-        # Each shared edge connects two pairs of corners, one pair at each endpoint.
-        corners = 3*pair[:, :, None] + (indices[:, :, :, None] == edge[:, None, None, :]).argmax(axis=2)
-        links = (corners[:, 0].ravel(), corners[:, 1].ravel())
-        n = mesh.faces.size
-        graph = coo_matrix((np.ones(links[0].size), links), shape=(n, n))
-        count, groups = connected_components(graph, directed=False)
-        directions = np.zeros((count, 3))
-        weighted = mesh.face_angles[:, :, None] * mesh.face_normals[:, None, :]
-        np.add.at(directions, groups, weighted.reshape(-1, 3))
-        length = np.linalg.norm(directions, axis=1)
-        if np.any(length < 1e-12):
-            raise ValueError(f"Degenerate corner normal at {path}")
-        normals = (directions / length[:, None])[groups]
         surface = UsdGeom.Mesh.Get(m.geometry, path)
-        surface.CreateNormalsAttr(Vt.Vec3fArray.FromNumpy(normals.astype("float32")))
+        surface.CreateNormalsAttr(Vt.Vec3fArray.FromNumpy(normals))
         surface.SetNormalsInterpolation(UsdGeom.Tokens.faceVarying)
     if missing:
         raise ValueError(f"Unknown parts of {m.path}: {sorted(missing)}")

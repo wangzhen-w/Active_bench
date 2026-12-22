@@ -1,6 +1,5 @@
 instruction: Refill the holder with cork coasters until the top of the stack is level with the green line. Leave the original stack at the bottom, the extras on the table and the holder in place. Let go.
 max_steps: 2250
-evaluation_seeds: [0, 2, 3, 5, 6, 13]
 objects:
   Holder: {asset: coaster_caddy, position: [-0.163, 0.025, 0.76504], yaw: -90}
   BaseA: {asset: cork_round, position: [-0.163, 0.025, 0.77908], yaw: 37}
