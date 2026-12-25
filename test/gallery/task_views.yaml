@@ -324,3 +324,87 @@ hang_picture:
       target: [-11, 0, 0]
       offset: [-96, -147, 81]
       caption: 要先把两只挂件抬过钩尖，再一起放入钩槽。
+water_basil:
+  title: 只给缺水的罗勒浇水
+  seed: 9
+  goal: 检查盆里的木签，给缺水的那盆浇水。两盆都湿时保留杯里的水。
+  initial: 两盆表土看起来一样，木签在土下的那一段还看不到。
+  shots:
+    - anchor: StakeLeft
+      target: [0,0,22]
+      offset: [-128,55,69]
+      caption: 木签一直插在土里，提起一段才能看见下方的湿痕。
+    - anchor: Cup
+      target: [0,0,30]
+      offset: [-126,68,143]
+      caption: 小杯里备好了一份水，两盆都湿时应留在杯中。
+select_acrylic_sheet:
+  title: 取一块整的标牌坯料
+  seed: 0
+  goal: 把一整块 6 毫米白色亚克力板平放到黄衬垫盘里，剩下的板材留在切割垫上。
+  initial: 左右两份板材总厚度相同，紧贴在一起的切边很难看清。
+  shots:
+    - anchor: Mat
+      target: [-112,109,8]
+      offset: [-103,36,20]
+      caption: 观察白色板材的切边。贴齐时，一整块和两层薄板的外形相近。
+    - anchor: Tray
+      target: [0,0,10]
+      offset: [-94,125,156]
+      caption: 黄衬垫和木质边框围成雕刻工位的收料区。
+inspect_casters:
+  title: 给卡住的脚轮挂检修牌
+  seed: 0
+  goal: 找出花盆底托上滚动或转向卡住的脚轮，把红色检修牌套在那一组上。
+  initial: 底托翻放在桌上，四只脚轮的两根转轴从外面看都没有明显异常。
+  shots:
+    - anchor: Dolly/WheelNearLeft
+      target: [0,0,0]
+      offset: [-57,-93,60]
+      caption: 轮毂和胎纹可以帮助观察轮胎是否真的绕横轴转动。
+    - anchor: Dolly/ForkFarRight
+      target: [0,0,15]
+      offset: [-43,110,76]
+      caption: 金属轮架底部的转盘决定脚轮能否转向。
+separate_hangers:
+  title: 单独递出橙色衣架
+  seed: 0
+  goal: 单独举起橙色衣架，蓝绿色衣架留在桌上。
+  initial: 两只童装衣架叠在一起，挂钩和横杆的交叉关系会影响拿取方向。
+  shots:
+    - anchor: Orange
+      target: [0,22,0]
+      offset: [-75,-65,111]
+      caption: 橙色挂钩没有闭合，可以沿开口退出来。
+    - anchor: Teal
+      target: [0,-80,0]
+      offset: [-58,105,110]
+      caption: 观察横杆的运动，检查另一只是否跟着抬起。
+find_album:
+  title: 从唱片箱里找出 MIRA
+  seed: 8
+  goal: 找出 MIRA 的 CD，单独举出箱子，其他盒子按原来的顺序留好。
+  initial: 唱片箱内按字母顺序排列。相邻的封面互相遮挡，侧边的字在箱沿以下。
+  shots:
+    - anchor: Bin
+      target: [-137,0,45]
+      offset: [-149,-68,80]
+      caption: 箱子前面的标记说明了唱片的排列顺序。
+    - anchor: Case0
+      target: [0,0,38]
+      offset: [-140,36,106]
+      caption: 翻开后可以读到下一张封面上方的艺人名。
+load_device_stands:
+  title: 为视频通话摆好手机和平板
+  seed: 0
+  goal: 从收纳座拿出平板和手机，分别在两只折叠支架上放稳，保持原来的朝向。
+  initial: 两只支架外观相同，空载角度相同，只有承重后才能看出哪个铰链已经松了。
+  shots:
+    - anchor: Right/Back
+      target: [0,0,6]
+      offset: [96,-119,45]
+      caption: 支架下方有托边和转轴。试放时要扶住设备，避免它跟着支架倒下。
+    - anchor: Tablet
+      target: [0,0,0]
+      offset: [242,35,60]
+      caption: 会议用的平板比手机更宽，也更重。

@@ -16,6 +16,7 @@ import yaml
 
 from env.camera.observation import CameraObservations, cue_pixels
 from env.motion.control import action_space, commands, joint_state
+from env.robot.config import load_config as load_robot, profile_path
 from env.task_env import TaskEnv, _check_initial_observation
 from scripts.episode_log import EpisodeLog
 from scripts.episode_plan import cases, scene_pool
@@ -203,6 +204,15 @@ class EvaluationTests(unittest.TestCase):
         for arm in self.arms.values():
             arm.command.assert_not_called()
 
+    def test_stand_mount_accepts_two_hands_only(self):
+        arms = {"left_arm": robot(True), "right_arm": robot(True)}
+        space = action_space(arms)
+        action = joint_state(arms)
+        plans = commands(action, arms, space, .04, fixed_camera=True)
+        self.assertEqual([plan[0] for plan in plans], list(arms.values()))
+        with self.assertRaisesRegex(ValueError, "simultaneous targets"):
+            commands({**action, "camera_arm": np.zeros(6)}, arms, space, .04, fixed_camera=True)
+
     def test_visibility_counts_only_the_selected_meshes(self):
         frame = {"info": {"idToLabels": {"1": "/A", "2": "/B", "3": "/C"}},
                  "data": np.array([[0, 1, 0, 2, 1, 2, 3]])}
@@ -212,7 +222,7 @@ class EvaluationTests(unittest.TestCase):
     def test_external_policy_only_receives_each_observation(self):
         config = registry.load_task("insert_usb").config
         env = SimpleNamespace(scene_mode="clean", scene={}, task_name="insert_usb", config=config,
-                              dt=.04, fixed_camera=False, step=Mock(), reset=Mock())
+                              robot_profile=load_robot(), dt=.04, fixed_camera=False, step=Mock(), reset=Mock())
         first = {"instruction": config.instruction, "state": self.action, "vision": {}}
         second = first | {"vision": {"cam_head": {}}}
         env.reset.return_value = first, {"seed": 2}
@@ -311,7 +321,7 @@ class EvaluationTests(unittest.TestCase):
         config = registry.load_task(name).config
         obs = {"instruction": config.instruction, "state": {}, "vision": {}}
         env = SimpleNamespace(scene_mode="random", task_name=name, config=config, dt=.04,
-                              fixed_camera=False, step=Mock(), finish=Mock())
+                              robot_profile=load_robot(), fixed_camera=False, step=Mock(), finish=Mock())
         def reset(seed, options):
             env.scene = {"seed": options["scene_seed"], "table": "round"}
             return obs, {"private": seed}
@@ -351,7 +361,7 @@ class EvaluationTests(unittest.TestCase):
     def test_batch_stops_on_done_and_resets_between_seeds(self):
         config = registry.load_task("insert_usb").config.model_copy(update={"max_steps": 4})
         env = SimpleNamespace(scene_mode="clean", scene={}, task_name="insert_usb", config=config,
-                              dt=.04, fixed_camera=True, step=Mock(), reset=Mock())
+                              robot_profile=load_robot(), dt=.04, fixed_camera=True, step=Mock(), reset=Mock())
         policy = Mock()
         obs = {"instruction": "Task instruction."}
         env.reset.return_value = obs, {"hidden": "initial state"}
@@ -385,6 +395,20 @@ class EvaluationTests(unittest.TestCase):
         self.assertEqual(json.loads(json.dumps(settings, allow_nan=False)), settings)
         head = settings["camera"]["cameras"]["cam_head"]
         self.assertTrue(head["outputs"] and head["resolution"] and head["fov"])
+
+    def test_stand_mount_is_not_a_locked_third_arm_in_reports(self):
+        profile = load_robot(profile_path("fixed_camera", "piper"))
+        settings = environment_settings(robot_profile=profile)
+        self.assertEqual(set(settings["robot"]["robots"]), {"left_arm", "right_arm"})
+        self.assertEqual(settings["robot"]["robots"]["left_arm"]["type"], "piper")
+        self.assertEqual(settings["robot"]["fixed_camera"]["height"], profile.fixed_camera.height)
+        self.assertEqual(settings["camera"], environment_settings()["camera"])
+        with TemporaryDirectory() as tmp:
+            path = Path(tmp) / "fixed.json"
+            log = EpisodeLog(path, {"environment": settings, "fixed_camera": True}, resume=False)
+            log.save()
+            with self.assertRaisesRegex(ValueError, "settings changed"):
+                EpisodeLog(path, {"environment": environment_settings(), "fixed_camera": True}, resume=True)
 
     def test_compare_matches_by_seed_and_rejects_unpaired_results(self):
         def run(camera, scores):
@@ -534,7 +558,7 @@ class EvaluationTests(unittest.TestCase):
         obs = {"instruction": task.instruction_for(0)}
         info = dict(steps=2, success=False, head_travel_m=.1, head_rotation_rad=.3, visibility={})
         env = SimpleNamespace(scene_mode="clean", scene={}, task_name="set_dosing_volume", config=config, dt=.04, fixed_camera=False,
-                              reset=Mock(return_value=(obs, {})),
+                              robot_profile=load_robot(), reset=Mock(return_value=(obs, {})),
                               step=Mock(side_effect=[(obs, 0., False, False, {}), (obs, 0., False, True, info)]))
         policy = Mock()
         policy.act.return_value = [self.action]*4
@@ -588,7 +612,7 @@ class ResumeTests(unittest.TestCase):
         config = registry.load_task("clear_printer_jam").config
         obs = {"instruction": config.instruction}
         env = SimpleNamespace(scene_mode="clean", scene={}, task_name="clear_printer_jam", config=config, dt=.04, fixed_camera=False,
-                              reset=Mock(return_value=(obs, {})), step=Mock())
+                              robot_profile=load_robot(), reset=Mock(return_value=(obs, {})), step=Mock())
         info = dict(steps=1, success=False, head_travel_m=.01, head_rotation_rad=.1, visibility={})
         env.step.side_effect = [(obs, 0., False, True, info), InterruptedError()]
         policy = Mock()
@@ -633,12 +657,14 @@ class ResumeTests(unittest.TestCase):
 
     def test_run_all_and_compare_through_cli_without_kit(self):
         class OneStepEnv:
-            def __init__(self, task_name, fixed_camera, measure_visibility, scene_mode):
+            def __init__(self, task_name, robot_config, fixed_camera, measure_visibility, scene_mode):
+                self.robot_profile = load_robot(robot_config)
                 self.scene_mode = scene_mode
                 self.scene = {"mode": scene_mode}
                 self.task_name = task_name
                 self.config = registry.load_task(task_name).config
-                self.fixed_camera, self.dt = fixed_camera, .04
+                self.fixed_camera = fixed_camera or self.robot_profile.fixed_camera is not None
+                self.dt = .04
                 if measure_visibility:
                     raise AssertionError("Diagnostics must be opt-in")
 
@@ -691,5 +717,18 @@ class ResumeTests(unittest.TestCase):
             self.assertEqual(result["summary"]["tasks"], len(names))
             self.assertEqual(result["summary"]["pairs"], total)
             self.assertEqual(result["summary"]["macro_success_delta_pp"], 0.)
-            self.assertEqual(set(result["by_cue"]), {"hidden", "viewpoint", "glare"})
+            self.assertEqual(set(result["by_cue"]), {"hidden", "viewpoint", "glare", "probe"})
             self.assertEqual(sorted(result["tasks"]), names)
+
+            # A fixed stand is a separate hardware profile, even when the head stays still in both runs.
+            stand = Path(folder) / "stand.json"
+            cli = ["evaluate", "run", "stamp_carton", "--rig", "fixed_camera", "--robot", "piper",
+                   "--policy", "stub:Policy", "--seeds", "0", "--output", str(stand)]
+            with patch("sys.argv", cli):
+                main()
+            report = json.loads(stand.read_text())
+            self.assertEqual(report["camera"], "fixed")
+            robot = report["environment"]["robot"]
+            self.assertEqual(set(robot["robots"]), {"left_arm", "right_arm"})
+            self.assertEqual(robot["robots"]["right_arm"]["type"], "piper")
+            self.assertEqual(robot["fixed_camera"]["model"], "gemini_345lg")

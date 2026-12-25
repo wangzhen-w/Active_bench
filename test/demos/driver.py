@@ -55,6 +55,11 @@ class Pilot:
         if self.record:
             self.record(self.obs, self)
 
+    def rgb(self, camera):
+        """Read the same onboard frame in filming and physics-only rehearsals."""
+        obs = self.obs if "vision" in self.obs else self.env.snapshot()
+        return obs["vision"][camera]["rgb"]
+
     def pose(self, name):
         name = name if name.startswith("/") else "/World/" + name
         return table(body_pose(self.env._sim.scene.rigid_objects[name]))

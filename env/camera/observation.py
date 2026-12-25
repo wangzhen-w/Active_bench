@@ -22,20 +22,25 @@ def vision_space(cameras, stage):
     return spaces.Dict(channels)
 
 
-def _camera_pose(stage, lens, arms):
-    from pxr import UsdGeom
+def _camera_pose(lens, arms):
+    from pxr import UsdGeom, UsdPhysics
 
     # USD cameras look along -Z. Return +X right, +Y down and +Z forward.
     optical = np.diag([1., -1., -1., 1.])
     cache = UsdGeom.XformCache()
     for arm in arms.values():
-        link = stage.GetPrimAtPath(arm.model.tcp_body)
-        if lens.GetPath().HasPrefix(link.GetPath()):
-            local = np.asarray(cache.ComputeRelativeTransform(lens, link)[0]).T
-            tcp_from_camera = np.linalg.inv(arm.model.tool) @ local @ optical
-            return lambda: arm.tcp_pose() @ tcp_from_camera
-    if any(lens.GetPath().HasPrefix(arm.model.robot.GetPath()) for arm in arms.values()):
-        raise ValueError(f"{lens.GetPath()} must be mounted to the TCP link")
+        robot = arm.model.robot
+        if not lens.GetPath().HasPrefix(robot.GetPath()):
+            continue
+        # A Piper wrist is mounted to link6, whereas its TCP belongs to gripper_base.
+        link = lens.GetParent()
+        while link != robot and not link.HasAPI(UsdPhysics.RigidBodyAPI):
+            link = link.GetParent()
+        if not link.HasAPI(UsdPhysics.RigidBodyAPI):
+            raise ValueError(f"{lens.GetPath()} must be mounted to a rigid robot link")
+        link_from_camera = np.asarray(cache.ComputeRelativeTransform(lens, link)[0]).T @ optical
+        name = link.GetName()
+        return lambda: arm.link_pose(name) @ link_from_camera
     return lambda: np.asarray(cache.GetLocalToWorldTransform(lens)).T @ optical
 
 
@@ -95,7 +100,7 @@ class CameraObservations:
             # Read the annotators directly on each decision frame. Skip Kit's timed frame cache.
             sensor.pause()
             lens = self.env.cameras.get_camera(stage, name).GetPrim()
-            self.poses[name] = _camera_pose(stage, lens, arms)
+            self.poses[name] = _camera_pose(lens, arms)
             if self.cue is not None:
                 mask = rep.AnnotatorRegistry.get_annotator("instance_id_segmentation")
                 mask.attach(sensor.get_render_product_path())

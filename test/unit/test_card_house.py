@@ -1,6 +1,5 @@
 """Check the printed elevations, physical support and release criteria independently."""
 
-from collections import Counter
 from importlib.util import find_spec
 from itertools import product
 import unittest
@@ -10,18 +9,19 @@ import numpy as np
 from tasks.definitions.build_card_house import LOWER, UPPER, WALLS, layout
 from tasks.registry import load_task
 from test.layouts.bank import seeds_for
+from test.layouts.factors import assert_factors
 from test.physics.fixtures import Episode, pose
 
 USD = unittest.skipUnless(find_spec("pxr"), "Run with bash scripts/usd_python.sh")
 
 
 class DesignTests(unittest.TestCase):
-    def test_every_card_occurs_with_every_start(self):
+    def test_cards_and_starting_sides_are_represented(self):
         cfg = load_task("build_card_house").config
         self.assertEqual(cfg.cue.kind, "glare")
         self.assertFalse(cfg.cue.paths)
-        self.assertEqual(Counter(map(layout, seeds_for("build_card_house"))),
-                         Counter(product(LOWER, UPPER, ("Left", "Right"), LOWER, UPPER, (-1, 1))))
+        assert_factors(self, map(layout, seeds_for("build_card_house")),
+                       LOWER, UPPER, ("Left", "Right"), LOWER, UPPER, (-1, 1))
 
     @USD
     def test_flat_bearing_faces_are_flush_inside_the_bevels(self):

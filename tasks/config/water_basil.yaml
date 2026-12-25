@@ -1,0 +1,21 @@
+instruction: At most one basil pot needs water. Check for dry soil using the wooden markers. Put back any marker you lift. If you find a dry pot, empty the small cup into it. If both are damp, leave the cup full. Set the cup down.
+max_steps: 900
+objects:
+  PlantLeft: {asset: basil_planter/sweet, position: [0.010, 0.111, 0.76505]}
+  PlantRight: {asset: basil_planter/genovese, position: [0.010, -0.111, 0.76505]}
+  StakeLeft: {asset: basil_stake, position: [-0.022, 0.135, 0.85212]}
+  StakeRight: {asset: basil_stake, position: [-0.022, -0.135, 0.85212]}
+  Cup: {asset: celadon_cup, position: [-0.130, 0.0, 0.76505]}
+cue:
+  kind: probe
+  description: The buried part of the wooden marker carries damp soil if the root zone is still moist. The surface alone looks similar in both pots.
+success:
+  expose_mm: 26
+  marker_error_mm: 4
+  planter_motion_mm: 12
+  contact_n: 0.006
+  water_min: 0.95
+  spill_max: 0.03
+  linear_mm_s: 6
+  angular_rad_s: 0.18
+  stable_s: 0.4

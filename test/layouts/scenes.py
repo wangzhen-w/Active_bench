@@ -5,6 +5,7 @@ from pathlib import Path
 import yaml
 
 from env.environment import Environment
+from env.robot.config import DEFAULT_ROBOT_CONFIG
 from env.scene.config import DEFAULT_SCENE_CONFIG
 from env.scene.layout import load_scene_preset
 
@@ -20,10 +21,10 @@ PROFILES = {
 }
 
 
-def reference_stage(scene_seed, limits=None):
+def reference_stage(scene_seed, limits=None, *, robot_config=DEFAULT_ROBOT_CONFIG):
     from pxr import Usd
 
-    return Environment().compose(
+    return Environment(robot_config=robot_config).compose(
         Usd.Stage.CreateInMemory(), mode="clean" if scene_seed is None else "random",
         seed=scene_seed, limits=limits,
     )

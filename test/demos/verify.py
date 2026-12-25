@@ -9,7 +9,7 @@ import numpy as np
 from PIL import Image
 import yaml
 
-from test.demos.catalog import moments
+from test.demos.catalog import CAMERAS, CATALOG, PANEL_ORIGINS, moments
 from test.demos.check import check, check_trace
 from test.demos.compat import digest, validate, video_sources
 from test.demos.gallery import complete_gallery, lens_series
@@ -161,13 +161,23 @@ def audit(folder, task, entry):
     if cache["sha256"] != sources["head"]:
         raise ValueError(f"Stale preview images for {task}")
     labels = moments(record)
+    panels = CATALOG[task].get("panels", {})
+    if cache.get("panels", {}) != panels or (panels and cache["four_sha256"] != sources["four"]):
+        raise ValueError(f"Stale camera selection for {task}")
     frames = read_stills(primary, labels)
-    for (stem, frame, caption), item, reference in zip(labels, entry["moments"], frames, strict=True):
+    if panels:
+        full = read_stills(secondary, labels, width=1280, height=960)
+    for i, ((stem, frame, caption), item) in enumerate(zip(labels, entry["moments"], strict=True)):
         path = root / (stem + ".png")
+        reference = frames[i]
+        if stem in panels:
+            x, y = PANEL_ORIGINS[panels[stem]]
+            reference = full[i, y : y + 480, x : x + 640]
         if (
             frame != cache["frames"][stem]
             or frame != item["frame"]
             or caption != item["text"]
+            or item["camera"] != CAMERAS[panels.get(stem, "head")]
             or folder / item["image"] != path
         ):
             raise ValueError(f"Check keyframe {task}/{stem}")
@@ -175,7 +185,7 @@ def audit(folder, task, entry):
             if picture.size != (640, 480):
                 raise ValueError(f"Wrong still dimensions at {path}")
             if picture.mode != "RGB" or not np.array_equal(np.asarray(picture), reference):
-                raise ValueError(f"Still does not match frame {frame} in {primary}")
+                raise ValueError(f"Still does not match frame {frame} for {task}/{stem}")
     if entry["webm"]:
         if set(entry["webm"]) != set(videos):
             raise ValueError(f"Missing one VP9 stream for {task}")
@@ -231,7 +241,7 @@ def viewing_guide(gallery, report):
         f"合计 {report['video_seconds']:.2f} 秒。脚本用已知布局和物体位姿规划动作，结果不能用来估计 VLA 成功率。",
         "",
         "点击任务名打开主动相机录像。四视角的上排为主动相机和旁观全景，下排为左右腕部相机。"
-        "旁观全景只用于录像。时间按每段录像的第一帧从零起算。点击线索时间可查看原帧。",
+        "旁观全景只用于录像。时间按每段录像的第一帧从零起算。点击线索时间可查看对应相机的原帧。",
         "",
         "| 任务 | 同步录像 | 布局种子 | 场景种子 | 线索帧 | 播放时长 | 最大侧倾 | 末段停留 | 动作重放 |",
         "| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | --- |",
@@ -246,7 +256,7 @@ def viewing_guide(gallery, report):
             verdict = f"[{label}](replay/{row['task']}.json)"
         lines.append(
             f"| [{row['number']:02} {row['title']}]({row['primary']}) | [四视角]({row['multiview']}) "
-            f"| {stats['seed']} | {scene} | [{cue['frame'] / row['fps']:.2f} s]({cue['image']}) "
+            f"| {stats['seed']} | {scene} | [{cue['camera']} {cue['frame'] / row['fps']:.2f} s]({cue['image']}) "
             f"| {stats['frames'] / row['fps']:.2f} s | {stats['roll_deg']:.2f}° "
             f"| {stats['final_view']['duration_s']:.2f} s | {verdict} |"
         )

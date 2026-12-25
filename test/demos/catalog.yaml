@@ -137,3 +137,44 @@ hang_picture:
   moments:
     - ["bridges",-4,"从画框上方看背面挂件和钩尖"]
     - ["lower",0,"两只挂件一起落到钩内"]
+water_basil:
+  panels: {cue: left, action: right}
+  seed: 9
+  note: 把木签提起一点，查看靠近根部的木头是否变深、带泥。发现干土后，把杯里的水浇到那盆，若两盆都湿则留着杯里的水。
+  moments:
+    - ["read Left",0,"左盆的木签沾着湿土"]
+    - ["read Right",0,"右盆的木签仍是干的"]
+select_acrylic_sheet:
+  panels: {cue: right, action: left}
+  seed: 0
+  note: 轻推右侧上沿，板边仍然齐平。再试左侧，上层滑开露出另一张薄板。夹起右侧整板送进雕刻工位的托盘。
+  moments:
+    - ["check R",0,"右侧推后仍齐平"]
+    - ["check L",0,"左侧薄片错开，露出下层"]
+inspect_casters:
+  panels: {cue: right, action: right}
+  seed: 0
+  note: 沿胎面拨动，观察轮胎相对轮架是否转动。能滚动时还要从侧面推轮架，找到发卡的那组，套上红色检修牌。
+  moments:
+    - ["align Near",0,"拨动后两只轮胎都能滚"]
+    - ["swivel Near",0,"侧推后只有这边转向"]
+separate_hangers:
+  panels: {cue: observer, outcome: observer}
+  seed: 0
+  note: 轻提橙色衣架，看另一只是否跟着起来。横杆被带动时先挪开一段，仍然挂住就找钩口退出，再单独举起橙色衣架。
+  moments:
+    - ["test lift",0,"另一只衣架也被带起"]
+    - ["through mouth",0,"托住横杆，退出挂钩"]
+find_album:
+  seed: 8
+  note: 从中段拨开 CD，读到 PIER 就往前找。读到 ECHO 后改向后翻，找到 MIRA，单独夹出来。
+  moments:
+    - ["read 0",0,"PIER 在 MIRA 之后"]
+    - ["read 2",0,"从 ECHO 再翻到 MIRA"]
+load_device_stands:
+  panels: {action: observer, outcome: observer}
+  seed: 0
+  note: 先把平板放在一只支架上，逐渐松开夹爪，观察支架有没有继续后仰。若支架撑不住，就扶稳平板、换到另一只，把较轻的手机放在原位。
+  moments:
+    - ["test load",0,"试放平板，支架后仰"]
+    - ["release Phone",0,"换边后放好手机"]

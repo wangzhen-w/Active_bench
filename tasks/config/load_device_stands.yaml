@@ -1,0 +1,20 @@
+instruction: Take the tablet and phone out of the wooden organiser for my video call. Set them up side by side on the two folding stands, one device per stand. Keep both screens facing me as they are now. Make sure both stay upright when you let go.
+max_steps: 1400
+objects:
+  Rack: {asset: device_rack, position: [-0.010, 0.0, 0.76508]}
+  Tablet: {asset: meeting_tablet, position: [-0.010, -0.055, 0.78008]}
+  Phone: {asset: meeting_phone, position: [-0.010, 0.120, 0.78008]}
+  Left: {asset: folding_stand, position: [-0.175, 0.084, 0.76508]}
+  Right: {asset: folding_stand, position: [-0.175, -0.084, 0.76508]}
+cue:
+  kind: probe
+  description: Both hinges rest at the same angle. When the load is transferred to the shelf, one hinge can support the phone but yields to the heavier tablet.
+success:
+  contact_n: 0.01
+  support_n: 0.65
+  centre_mm: 16
+  alignment_deg: 7
+  station_motion_mm: 26
+  linear_mm_s: 3
+  angular_rad_s: 0.1
+  stable_s: 0.7

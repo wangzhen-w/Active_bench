@@ -39,8 +39,17 @@ CLIPS = {
     "clear_spray_arm": (2, -78),
     "photograph_homework": (2, -221),
     "hang_picture": (2, -102),
+    "water_basil": (2, 181),
+    "select_acrylic_sheet": (2, -48),
+    "inspect_casters": (2, -58),
+    "separate_hangers": (2, -69),
+    "find_album": (2, -85),
+    "load_device_stands": (1, -55),
 }
-FOUR = {"aim_spotlight", "unplug_fan", "clear_spray_arm"}
+FOUR = {
+    "aim_spotlight", "unplug_fan", "clear_spray_arm",
+    "water_basil", "inspect_casters", "separate_hangers", "select_acrylic_sheet", "load_device_stands",
+}
 PAPER, INK, SECONDARY = "0xf6f5f0", "0x192421", "0x526059"
 
 
@@ -59,7 +68,9 @@ def excerpt(folder, dest, row, *, count, draft=False):
     number = row["number"]
     multiscreen = task in FOUR
     source = folder / row["multiview" if multiscreen else "primary"]
-    cue, end = row["moments"][1], row["moments"][3]
+    cue = row["moments"][1]
+    # The moving clip already shows the pour. Keep both marker readings visible together.
+    second = row["moments"][2 if task == "water_basil" else 3]
     layers = [
         "[0:v]scale=1024:768:flags=lanczos,setsar=1,pad=1600:900:36:92:color=" + PAPER + "[base]",
         "[1:v]scale=456:342:flags=lanczos[cue]",
@@ -80,10 +91,10 @@ def excerpt(folder, dest, row, *, count, draft=False):
     label(f"{number:02}", 27, "69-tw/2", 42, PAPER)
     label(row["title"], 36, 121, 33)
     label(row["room"] + "   /   " + row["category"], 22, "1060-tw", 45, SECONDARY)
-    label(cue["text"], 26, 1108, 41)
-    label(f"{cue['frame'] / fps:.2f} s", 21, "1564-tw", 45, SECONDARY)
-    label("最终状态", 26, 1108, 462)
-    label(f"{end['frame'] / fps:.2f} s", 21, "1564-tw", 466, SECONDARY)
+    label(cue["text"], 24, 1108, 41)
+    label(f"{cue['camera']} · {cue['frame'] / fps:.2f} s", 20, "1564-tw", 45, SECONDARY)
+    label(second["text"], 24, 1108, 462)
+    label(f"{second['camera']} · {second['frame'] / fps:.2f} s", 20, "1564-tw", 466, SECONDARY)
     label("Active Bench    /    运动规划示范片段", 19, 36, 870, SECONDARY)
     label("同步四视角" if multiscreen else "主动相机", 19, "1060-tw", 870, SECONDARY)
     label("完整回合见视频目录", 19, 1108, 870, SECONDARY)
@@ -101,7 +112,7 @@ def excerpt(folder, dest, row, *, count, draft=False):
         "-i",
         str(folder / cue["image"]),
         "-i",
-        str(folder / end["image"]),
+        str(folder / second["image"]),
         "-filter_complex_threads",
         "2",
         "-filter_complex",

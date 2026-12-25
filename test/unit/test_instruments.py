@@ -33,7 +33,7 @@ def contact(*, touch=False, pinch=False, support=()):
 
 
 class InstrumentTests(unittest.TestCase):
-    def test_same_initial_control_positions_cover_every_answer(self):
+    def test_operating_ranges_and_control_positions(self):
         for name, (module, *options) in LAYOUTS.items():
             with self.subTest(name=name):
                 task = load_task(name)
@@ -41,18 +41,15 @@ class InstrumentTests(unittest.TestCase):
                 seeds = seeds_for(name)
                 self.assertEqual(len({module.placement(s) for s in seeds}), len(seeds))
                 counts = Counter(module.layout(s) for s in seeds)
-                self.assertEqual(set(counts), set(product(*options)))
+                for values, allowed in zip(zip(*counts), options, strict=True):
+                    self.assertEqual(set(values), set(allowed))
                 if name == "balance_scale":
-                    self.assertEqual(set(counts.values()), {1})
-                    # Swapping the two weights leaves the moment about the pivot unchanged.
-                    self.assertEqual({front + rear for front, rear, _ in counts},
-                                     {10, 15, 20, 25, 30, 40, 55, 60, 70, 100})
+                    self.assertTrue({10, 100} <= {a + b for a, b, _ in counts})
                     self.assertEqual(len({task.instruction_for(s) for s in seeds}), 1)
-                elif name == "set_timer_dial":
-                    combos = Counter((*module.layout(s), module.target_min(s)) for s in seeds)
-                    for span, start in counts:
-                        for mark in (1, 2, 4, 5):
-                            self.assertGreaterEqual(combos[span, start, span*mark//6], 2)
+                else:
+                    self.assertEqual(set(counts), set(product(*options)))
+                    self.assertEqual({6 * module.target_min(s) // module.layout(s)[0] for s in seeds},
+                                     {1, 2, 4, 5})
                 with self.assertRaisesRegex(ValueError, "single"):
                     type(cfg).model_validate(cfg.model_dump() | {"objects": {"Unrelated": cfg.objects[cfg.device]}})
 

@@ -117,7 +117,7 @@ def encode(folder, task):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("folder", type=Path)
-    parser.add_argument("tasks", nargs="*", help="Task names, core or all (default)")
+    parser.add_argument("tasks", nargs="*", help="Task names, core, probes or all (default)")
     args = parser.parse_args()
     try:
         tasks = select_tasks(args.tasks)

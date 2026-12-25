@@ -1,0 +1,17 @@
+instruction: One caster on this upside-down plant dolly jams. Check which one cannot roll or swivel freely. Slip the red service tag over that caster, rest the tag flat on the wooden runner and leave the dolly in place.
+max_steps: 1350
+objects:
+  Dolly: {asset: plant_dolly, position: [-0.138, 0.0, 0.76506]}
+  Tag: {asset: repair_tag, position: [-0.178, 0.0, 0.78216]}
+cue:
+  kind: probe
+  description: Check the tread and swivel separately. The wheel can spin while the fork is jammed and a fork can turn while the wheel is stuck.
+success:
+  contact_n: 0.01
+  support_n: 0.035
+  deck_motion_mm: 20
+  tag_height_mm: 1.25
+  flat_deg: 4
+  linear_mm_s: 3
+  angular_rad_s: 0.1
+  stable_s: 0.5

@@ -4,10 +4,14 @@ from pathlib import Path
 
 import yaml
 
-from tasks.registry import list_tasks
+from tasks.registry import list_tasks, load_task
 
 
 CATALOG = yaml.safe_load(Path(__file__).with_suffix(".yaml").read_text(encoding="utf-8"))
+DEMO_SUITES = ("all", "core", "probes")
+# Every selected view retains the full 640 x 480 native frame.
+PANEL_ORIGINS = {"left": (0, 480), "right": (640, 480), "observer": (640, 0)}
+CAMERAS = {"head": "头部", "left": "左腕", "right": "右腕", "observer": "旁观"}
 ACTION_HZ = 25
 DEFAULT_VIDEO_FPS = 2 * ACTION_HZ
 VIDEO_RATES = (ACTION_HZ, DEFAULT_VIDEO_FPS)
@@ -25,10 +29,12 @@ def select_tasks(names):
     tasks = list(names)
     if not tasks or tasks == ["all"]:
         return list(CATALOG)
+    if tasks == ["probes"]:
+        return [key for key in CATALOG if load_task(key, check_assets=False).config.cue.kind == "probe"]
     if tasks == ["core"]:
         tasks = list_tasks("core")
     if len(set(tasks)) != len(tasks) or not set(tasks) <= CATALOG.keys():
-        raise ValueError("Choose core, all or unique names from " + ", ".join(CATALOG))
+        raise ValueError("Choose core, probes, all or unique names from " + ", ".join(CATALOG))
     return tasks
 
 

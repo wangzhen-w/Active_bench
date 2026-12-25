@@ -15,15 +15,17 @@ from tasks.core.contact_sensors import ContactState
 from tasks.definitions.aim_spotlight import ORDERS, PRINTS, layout
 from tasks.registry import load_task
 from test.layouts.bank import seeds_for
+from test.layouts.factors import assert_factors
 
 TASK = "aim_spotlight"
 USD = unittest.skipUnless(find_spec("pxr"), "Run via scripts/usd_python.sh")
 
 
 class GalleryTests(unittest.TestCase):
-    def test_every_hanging_order_occurs_with_both_initial_angles(self):
+    def test_hanging_orders_and_lamp_directions(self):
         seeds = seeds_for(TASK)
-        self.assertEqual(set(map(layout, seeds)), set(product(range(6), (-12.5, 12.5))))
+        assert_factors(self, map(layout, seeds),
+                       range(6), (-12.5, 12.5))
 
     @USD
     def test_all_three_prints_are_above_the_initial_views(self):

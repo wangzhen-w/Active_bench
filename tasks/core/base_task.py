@@ -2,6 +2,7 @@
 
 from abc import ABC, abstractmethod
 from collections.abc import Hashable
+from contextlib import nullcontext
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Annotated, Literal
@@ -57,7 +58,7 @@ class ObjectConfig(Config):
 
 
 class Cue(Config):
-    kind: Literal["hidden", "viewpoint", "glare"]
+    kind: Literal["hidden", "viewpoint", "glare", "probe"]
     description: str = Field(min_length=1)
     # A glossy surface can depend on a specific family of real luminaires.
     lamps: list[Name] | None = Field(default=None, min_length=1)
@@ -208,6 +209,10 @@ class BaseTask(ABC):
         self.instruction = self.instruction_for(seed)
         self.objects = {name: place_object(stage, name, spec.resolve(name, seed))
                         for name, spec in self.config.objects.items()}
+
+    def simulation_options(self, stage):
+        """Scope optional Kit features to the lifetime of one physics scene."""
+        return nullcontext()
 
     def reset(self, simulation):
         """Start a fresh episode with no credit from the previous layout."""

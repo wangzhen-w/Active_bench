@@ -1,5 +1,6 @@
 """One Gymnasium environment per Isaac Sim process."""
 
+from contextlib import ExitStack
 import string
 import warnings
 
@@ -11,6 +12,7 @@ from scipy.spatial.transform import Rotation
 from env.camera.observation import CameraObservations, vision_space
 from env.environment import Environment
 from env.motion.control import action_space, commands, joint_state
+from env.robot.config import DEFAULT_ROBOT_CONFIG
 from env.seed import validate_seed
 from tasks.registry import load_task
 from tasks.rounds import resolve_layout
@@ -39,8 +41,8 @@ class TaskEnv(gym.Env):
 
     _viewfinder = None
 
-    def __init__(self, task_name: str, *, fixed_camera=False, measure_visibility=False,
-                 scene_mode="clean"):
+    def __init__(self, task_name: str, *, robot_config=DEFAULT_ROBOT_CONFIG, fixed_camera=False,
+                 measure_visibility=False, scene_mode="clean"):
         import carb
         import omni.usd
 
@@ -54,11 +56,13 @@ class TaskEnv(gym.Env):
         task = load_task(task_name)
         self.task_name, self.config = task_name, task.config
         self._task_type = type(task)
-        self.fixed_camera = fixed_camera
         if measure_visibility and not self.config.cue.paths:
             raise ValueError(f"{task_name} does not define mesh visibility diagnostics")
         self._cue = self.config.cue if measure_visibility else None
-        self._env = Environment()
+        self._env = Environment(robot_config=robot_config)
+        self.robot_profile = self._env.robots.profile
+        # A locked camera arm still has state and command slots. A stand has neither.
+        self.fixed_camera = fixed_camera or self.robot_profile.fixed_camera is not None
         settings = self._env.simulation_settings
         self.dt = settings.dt * settings.render_interval
         self._ticks, remainder = divmod(settings.render_interval, settings.decimation)
@@ -66,6 +70,7 @@ class TaskEnv(gym.Env):
             raise ValueError("Each camera frame must span one render interval and a whole number of control steps")
         self._ctx = omni.usd.get_context()
         self._sim = self._cameras = self._task = None
+        self._runtime = ExitStack()
         self._running = False
         # Establish the camera/action spaces before the first reset.
         self._compose(0 if self.scene_mode == "random" else None)
@@ -110,6 +115,7 @@ class TaskEnv(gym.Env):
             self._task.setup(self._stage, seed=seed)
             self._env.configure_runtime()
             self._sim = sim = self._env.create_simulation()
+            self._runtime.enter_context(self._task.simulation_options(self._stage))
             sim.initialize()
             carb.settings.get_settings().set_bool("/physics/disableContactProcessing", False)
             for arm in self._arms.values():
@@ -199,6 +205,7 @@ class TaskEnv(gym.Env):
             self._cameras.detach()
         if self._sim is not None:
             self._sim.stop()
+        self._runtime.close()
         if self._cameras is not None:
             self._cameras.close()
         self._arms = {}

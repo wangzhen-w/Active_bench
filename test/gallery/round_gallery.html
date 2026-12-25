@@ -187,8 +187,9 @@ function preview(panel,frame,name,stage){
     pic.src=shot.image;
     panel.querySelector(".line a").href=shot.image;
     const time=index?shot.seconds.toFixed(2)+" s":"";
-    stamp.textContent=time;
-    pic.alt=current.title+"，"+name+"，头部相机"+labels[index]+time;
+    const camera=index?shot.camera:"头部";
+    stamp.textContent=index?camera+" · "+time:"";
+    pic.alt=current.title+"，"+name+"，"+camera+"相机"+labels[index]+time;
     stages.querySelectorAll("button").forEach((btn,i)=>btn.setAttribute("aria-pressed",i===index));
   }
   stages.replaceChildren();

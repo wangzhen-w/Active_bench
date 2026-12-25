@@ -1,7 +1,6 @@
 """Two physically independent supports and hidden offsets on a freestanding picture wall."""
 
 from importlib.util import find_spec
-from itertools import product
 import unittest
 
 import numpy as np
@@ -9,6 +8,7 @@ import numpy as np
 from tasks.definitions.hang_picture import layout
 from tasks.registry import load_task
 from test.layouts.bank import seeds_for
+from test.layouts.factors import assert_factors
 from test.physics.fixtures import Episode, pose
 
 
@@ -16,8 +16,9 @@ class PictureLayouts(unittest.TestCase):
     def test_factorial_offsets(self):
         spec = load_task("hang_picture", check_assets=False).config
         self.assertEqual(spec.table, "robot_island")
-        self.assertCountEqual(map(layout, seeds_for("hang_picture")),
-                              product((-14, 14), ("Left", "Right"), (-12, 12), (-9, 9), "ABCD"))
+        assert_factors(self, map(layout, seeds_for("hang_picture")),
+                       (-14, 14), ("Left", "Right"), (-12, 12), (-9, 9), "ABCD")
+
 
 
 @unittest.skipUnless(find_spec("pxr"), "Run with scripts/usd_python.sh")

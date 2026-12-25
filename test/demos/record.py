@@ -19,6 +19,24 @@ def observer_pose(name):
         "stamp_carton",
     ):
         eye[1], at[1] = 0.295, -0.005
+    if name == "inspect_casters":
+        eye = np.array([.241, -.30, 1.30])
+        at = np.array([-.15, .025, .835])
+    if name == "separate_hangers":
+        eye = np.array([.288, .284, 1.28])
+        at = np.array([-.137, -.012, .84])
+    if name == "load_device_stands":
+        eye = np.array([.386, -.243, 1.151])
+        at = np.array([-.122, .0, .857])
+    if name == "find_album":
+        eye = np.array([-.362, .352, 1.22])
+        at = np.array([-.123, -.06, .875])
+    if name == "water_basil":
+        eye = np.array([.32, .26, 1.31])
+        at = np.array([-.054, -.008, .878])
+    if name == "select_acrylic_sheet":
+        eye = np.array([.36, -.108, 1.39])
+        at = np.array([-.113, .0, .8])
     if name == "recover_remote":
         eye = np.array([-0.42, 0.75, 1.26])
     if name == "clear_printer_jam":
@@ -179,7 +197,8 @@ class Recorder:
         self.phone_rgb = None
         self.phone_frames = {}
         self.shots = 0
-        (self.root / "frames").mkdir(exist_ok=True)
+        if mode != "probe":
+            (self.root / "frames").mkdir(exist_ok=True)
 
     def __call__(self, obs, p):
         self.capture(p.env, obs["state"], obs.get("vision"))
@@ -187,7 +206,7 @@ class Recorder:
     def capture(self, env, state, vision):
         self.poses.append(env._cameras.poses["cam_head"]() @ np.diag([1.0, -1.0, -1.0, 1.0]))
         self.joints.append(np.concatenate([state[k] for k in ARMS.values()]))
-        if self.mode == "sample":
+        if self.mode != "record":
             return
         if env.phone_sensor is not None:
             self.phone_rgb = np.asarray(env.phone_sensor.get_data())[:, :, :3]
@@ -218,6 +237,8 @@ class Recorder:
         self.phone_frames[tag] = n
 
     def mark(self, p, n):
+        if self.mode == "probe":
+            return
         if self.phone_rgb is not None:
             tag = p.notes[-1][1]
             if tag in ("initial", "framed"):
@@ -225,6 +246,10 @@ class Recorder:
         obs = p.env.snapshot() if self.mode == "sample" else p.obs
         head = obs["vision"]["cam_head"]["rgb"]
         Image.fromarray(head).save(self.root / "frames" / f"{n:04}.png")
+        if self.mode == "sample" and p.env.fixed_camera:
+            for side in ("left", "right"):
+                wrist = obs["vision"][f"cam_{side}_wrist"]["rgb"]
+                Image.fromarray(wrist).save(self.root / "frames" / f"{n:04}_{side}.png")
 
     def details(self):
         if not self.poses:

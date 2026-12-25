@@ -2,8 +2,16 @@
 
 import random
 
+from env.robot.config import ARM_MODELS, RIGS
 from env.seed import validate_seed
 from tasks.rounds import DEFAULT_ROUNDS, round_layouts
+
+
+def add_robot_options(parser):
+    """Use the same rig selection for policy runs and scene checks."""
+    parser.add_argument("--rig", choices=RIGS, default="camera_arm",
+                        help="Head on a Piper arm (default) or a static stand. Both wrists keep cameras.")
+    parser.add_argument("--robot", choices=ARM_MODELS, default="x5", help="Model of both manipulating arms (default x5)")
 
 
 def _explicit_seeds(seeds, kind):

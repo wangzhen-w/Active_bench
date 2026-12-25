@@ -1,0 +1,31 @@
+robots:
+  left_arm:
+    type: piper
+    position: [-0.45, 0.3, 0.765]  # Metres (+X toward the window, +Y left, +Z up)
+    yaw: 0  # Degrees about +Z
+    joint_positions: [0, 0, 0, 0, 0, 0]  # Radians in joint order
+    gripper: true
+    pedestal: false
+    camera_mounts:  # Omit to skip physical cameras.
+      wrist:
+        channel: cam_left_wrist
+        model: d405
+        bracket: true  # Set to false to omit just the bracket.
+  right_arm:
+    type: piper
+    position: [-0.45, -0.3, 0.765]
+    yaw: 0
+    joint_positions: [0, 0, 0, 0, 0, 0]
+    gripper: true
+    pedestal: false
+    camera_mounts:
+      wrist:
+        channel: cam_right_wrist
+        model: d405
+        bracket: true
+
+# Static Gemini on the centre line between the arm bases. Both wrists remain live.
+fixed_camera:
+  model: gemini_345lg
+  height: 0.600   # Metres above the mounting surface, measured at the front centre.
+  pitch_down: 60  # Degrees below horizontal, looking along +X.

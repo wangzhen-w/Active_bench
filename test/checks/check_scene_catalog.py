@@ -6,6 +6,8 @@ import hashlib
 
 from pxr import Usd
 
+from env.robot.config import profile_path
+from scripts.episode_plan import add_robot_options
 from tasks.registry import list_tasks, load_task
 from tasks.rounds import round_layouts
 from test.layouts.bank import seeds_for
@@ -63,7 +65,9 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--experiment-seeds", type=int, nargs="+",
                         help="Check public round plans together instead of the development bank")
+    add_robot_options(parser)
     args = parser.parse_args()
+    profile = profile_path(args.rig, args.robot)
     tasks = {name: load_task(name) for name in list_tasks()}
     batches = {name: schedules(name, args.experiment_seeds) for name in tasks}
     layouts = {}
@@ -76,7 +80,7 @@ def main():
             limits = spec.config.scene_limits
             key = tuple((k, tuple(v)) for k, v in limits.items())
             if key not in stages:
-                stage = reference_stage(scene_seed, limits)
+                stage = reference_stage(scene_seed, limits, robot_config=profile)
                 scene = stage.GetDefaultPrim().GetCustomDataByKey("activeBench:environment")
                 for axis, allowed in limits.items():
                     assert scene[axis] in allowed, (scene_seed, name, axis, allowed)

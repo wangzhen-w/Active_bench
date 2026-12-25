@@ -1,7 +1,6 @@
 """Outcome checks on explicit USD poses, separate from the live robot runs."""
 
 from importlib.util import find_spec
-from itertools import product
 import unittest
 
 import numpy as np
@@ -9,6 +8,7 @@ import numpy as np
 from tasks.core.sightlines import sightlines
 from tasks.definitions import align_dual_monitors, photograph_homework, steady_monitor_riser
 from test.layouts.bank import seeds_for
+from test.layouts.factors import assert_factors
 from test.physics.fixtures import Episode, pose
 
 USD = unittest.skipUnless(find_spec("pxr"), "Run with scripts/usd_python.sh")
@@ -17,16 +17,13 @@ USD = unittest.skipUnless(find_spec("pxr"), "Run with scripts/usd_python.sh")
 class WorkspaceLayouts(unittest.TestCase):
     def test_monitor_misalignment_spans_all_three_axes(self):
         settings = list(map(align_dual_monitors.layout, seeds_for("align_dual_monitors")))
-        self.assertCountEqual((s[:3] for s in settings),
-                              product((-22, -16, 16, 22), (-18, -11, 11, 18), (-8, -4, 4, 8)))
-        for x, z in product((-22, -16, 16, 22), (-18, -11, 11, 18)):
-            starts = [s[3:] for s in settings if s[:2] == (x, z)]
-            self.assertCountEqual(starts, product((-7, 7), (-5, 5)))
+        assert_factors(self, settings,
+                       (-22, -16, 16, 22), (-18, -11, 11, 18), (-8, -4, 4, 8), (-7, 7), (-5, 5))
 
     def test_riser_crosses_foot_height_and_load_with_independent_placements(self):
         seeds = seeds_for("steady_monitor_riser")
         feet = [f+str(h) for f in steady_monitor_riser.FEET for h in (5, 8)]
-        self.assertCountEqual(map(steady_monitor_riser.layout, seeds), list(product(feet, (-7, 7)))*4)
+        assert_factors(self, map(steady_monitor_riser.layout, seeds), feet, (-7, 7))
         placements = [steady_monitor_riser.placement(s) for s in seeds]
         self.assertEqual(len({p[:2] for p in placements}), len(seeds))
         self.assertEqual(len({p[2:] for p in placements}), len(seeds))
@@ -34,7 +31,7 @@ class WorkspaceLayouts(unittest.TestCase):
 
     def test_clipboard_offset_and_skew_vary_independently(self):
         cases = list(map(photograph_homework.layout, seeds_for("photograph_homework")))
-        self.assertEqual(set(cases), set(product((-62, -40), (-14, 14), (-8, 8))))
+        assert_factors(self, cases, (-62, -40), (-14, 14), (-8, 8))
         self.assertEqual(len({photograph_homework.stand(s) for s in seeds_for("photograph_homework")}), len(cases))
 
     def test_lens_rays_stop_at_source_and_keep_parallel_clearance(self):

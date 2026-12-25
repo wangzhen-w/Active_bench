@@ -14,6 +14,7 @@ import yaml
 
 from tasks.registry import list_tasks, load_task
 from tasks.rounds import round_layouts
+from test.demos.catalog import CAMERAS, PANEL_ORIGINS
 from test.layouts.bank import development_layouts
 
 
@@ -63,8 +64,8 @@ def _pose(values):
     return [round(x, 4) for x in values[:3]] + q.round(8).tolist()
 
 
-def _stills(album, root, head, meta):
-    """Only offer phase images indexed against this exact head recording."""
+def _stills(album, root, head, four, meta):
+    """Verify the source videos for each selected camera before showing a phase."""
     cache = album / root / "frames.json"
     if not cache.is_file():
         return None
@@ -75,10 +76,17 @@ def _stills(album, root, head, meta):
         return None
     if not all((album / root / f"{key}.png").is_file() for key in keys):
         return None
-    with (album / head).open("rb") as stream:
-        if hashlib.file_digest(stream, "sha256").hexdigest() != index["sha256"]:
-            return None
-    return [dict(image=f"../{root.as_posix()}/{key}.png", frame=n,
+    panels = index.get("panels", {})
+    if set(panels) - index["frames"].keys() or set(panels.values()) - PANEL_ORIGINS.keys():
+        return None
+    hashes = {head: index["sha256"]}
+    if panels:
+        hashes[four] = index.get("four_sha256")
+    for path, expected in hashes.items():
+        with (album / path).open("rb") as stream:
+            if hashlib.file_digest(stream, "sha256").hexdigest() != expected:
+                return None
+    return [dict(image=f"../{root.as_posix()}/{key}.png", frame=n, camera=CAMERAS[panels.get(key, "head")],
                  seconds=round(n / meta["fps"], 2)) for key, n in zip(keys, numbers)]
 
 
@@ -99,7 +107,7 @@ def _recording(album, name, layout, instruction):
             continue
         if all((album / p).is_file() and (album / p).stat().st_size for p in (head, four)):
             return dict(head=f"../{head.as_posix()}", four=f"../{four.as_posix()}",
-                        stills=_stills(album, root, head, meta))
+                        stills=_stills(album, root, head, four, meta))
     return None
 
 

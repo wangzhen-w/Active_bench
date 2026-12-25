@@ -139,15 +139,19 @@ class RobotMotion:
 
     def tcp_pose(self, joints=None):
         """Read the live world TCP pose, or compute FK for the supplied joint angles."""
-        from .planning.robot_model import pose_matrix
-
         if joints is not None or self.articulation is None:
             q = self.joint_positions() if joints is None else joints
             return self.model.root_world @ self.model.tcp(q)
-        body_name = self.model.tcp_body.rsplit('/', 1)[-1]
+        return self.link_pose(self.model.tcp_body.rsplit('/', 1)[-1]) @ self.model.tool
+
+    def link_pose(self, body_name):
+        """Read a live articulation link frame, independent of the gripper TCP."""
+        from .planning.robot_model import pose_matrix
+
+        self._bound()
         index = self.articulation.body_names.index(body_name)
         value = self.articulation.data.body_link_pose_w[0, index].detach().cpu().numpy()
-        return pose_matrix(value[:3], value[3:7]) @ self.model.tool
+        return pose_matrix(value[:3], value[3:7])
 
     def _values(self, values, names):
         values = np.asarray(values, dtype=float)

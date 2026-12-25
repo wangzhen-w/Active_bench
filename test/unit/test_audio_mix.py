@@ -1,8 +1,7 @@
 """Counterbalanced cue cards, mechanical calibration and two-fader release checks."""
 
-from collections import Counter
 from importlib.util import find_spec
-from itertools import combinations, product
+from itertools import combinations
 import unittest
 
 import numpy as np
@@ -10,6 +9,7 @@ import numpy as np
 from tasks.definitions.set_audio_mix import CHANNELS, LEVELS, layout, placement
 from tasks.registry import load_task
 from test.layouts.bank import seeds_for
+from test.layouts.factors import assert_factors
 from test.physics.fixtures import Episode, pose
 
 USD = unittest.skipUnless(find_spec("pxr"), "Run with bash scripts/usd_python.sh")
@@ -20,8 +20,8 @@ class CueTests(unittest.TestCase):
         cfg = load_task("set_audio_mix").config
         self.assertEqual(cfg.cue.kind, "glare")
         self.assertFalse(cfg.cue.paths)
-        self.assertEqual(Counter(map(layout, seeds_for("set_audio_mix"))),
-                         Counter({pair: 4 for pair in product(LEVELS, repeat=2)}))
+        assert_factors(self, map(layout, seeds_for("set_audio_mix")),
+                       LEVELS, LEVELS)
         points = {placement(seed) for seed in seeds_for("set_audio_mix")}
         self.assertEqual(len(points), len(seeds_for("set_audio_mix")))
         self.assertGreater(np.ptp(list(points), axis=0).min(), 14.)

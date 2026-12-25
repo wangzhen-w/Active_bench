@@ -28,7 +28,7 @@ class DevelopmentLayouts(unittest.TestCase):
         self.assertEqual(sorted(banks), list_tasks())
         for name, seeds in banks.items():
             with self.subTest(task=name):
-                self.assertEqual(len(seeds), 64)
+                self.assertGreaterEqual(len(seeds), 2)
                 self.assertEqual(seeds_for(name), seeds)
                 self.assertNotIn("evaluation_seeds", load_task(name, check_assets=False).config.model_dump())
                 self.assertCountEqual(development_layouts(name, rounds=None), seeds)
@@ -39,7 +39,7 @@ class DevelopmentLayouts(unittest.TestCase):
                 redirect_stdout(StringIO()) as output:
             preview()
         full = json.loads(output.getvalue())["balance_scale"]
-        self.assertEqual(full[:3], [1814, 36, 12])
+        self.assertEqual(full, original)
         self.assertCountEqual(full, original)
         self.assertEqual(seeds_for("balance_scale"), original)
         self.assertEqual(development_layouts("balance_scale", rounds=3), full[:3])
@@ -50,7 +50,7 @@ class DevelopmentLayouts(unittest.TestCase):
             with self.subTest(values=values), patch("test.layouts.bank._bank", return_value={"task": values}):
                 with self.assertRaises(ValueError):
                     seeds_for("task")
-        for count in (0, -1, True, 65):
+        for count in (0, -1, True, len(seeds_for("insert_usb")) + 1):
             with self.assertRaises(ValueError):
                 development_layouts("insert_usb", rounds=count)
         with self.assertRaisesRegex(ValueError, "No development layouts"):

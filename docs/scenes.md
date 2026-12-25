@@ -14,7 +14,26 @@
 
 房间各处按实物尺度设置纹理。条形木地板每 2 m 排 15 块木条，车间地坪每 2.6 m 切一道缝。木工台板上的拼缝、刮痕和反射变化来自同一组纹理坐标。玻璃镶在窗框与密封条中。桌架调平脚、接线盒和电缆都在工作面以下。细小印刷、表盘刻度和屏幕图形只影响外观。检验室屏幕显示测量机上固定样块的示意图，与当前任务及答案无关。
 
-[工作台](../assets/table)有矩形、圆形、半圆和半环形。[半环桌](../code_assets_gen/tables.py)以相机臂底座为圆心，覆盖前方 180°，内外半径分别为 400 和 840 mm。三台机械臂装在独立的 272 × 740 mm 中心台上。`robot_island` 只保留这块有落地支脚的安装台。调双屏、整理洗碗机、挂画和拔风扇插头采用这种工位。显示架、洗碗机、画墙、沙发和长柜各自由地面支撑。环面和中心台使用各自的静态碰撞体，保留中间的空隙。切换材质时，[装配代码](../env/scene/composition.py)同时更换可见表面与碰撞体的接触材质。相机臂由 [250 mm 高的立柱](../code_assets_gen/pedestal.py)支撑，立柱外形有底板、槽和紧固件，碰撞用 120 × 120 mm 的保守包络。两台操作臂直接安装在桌上。
+[工作台](../assets/table)有矩形、圆形、半圆和半环形。[半环桌](../code_assets_gen/tables.py)以两台操作臂的底座中点为圆心，覆盖前方 180°，内外半径分别为 400 和 840 mm。两台操作臂和主相机的支撑机构装在独立的 272 × 740 mm 中心台上。`robot_island` 只保留这块有落地支脚的安装台。调双屏、整理洗碗机、挂画和拔风扇插头采用这种工位。显示架、洗碗机、画墙、沙发和长柜各自由地面支撑。环面和中心台使用各自的静态碰撞体，保留中间的空隙。切换材质时，[装配代码](../env/scene/composition.py)同时更换可见表面与碰撞体的接触材质。默认配置中的相机臂由 [250 mm 高的立柱](../code_assets_gen/pedestal.py)支撑，立柱外形有底板、槽和紧固件，碰撞用 120 × 120 mm 的保守包络。两台操作臂直接安装在桌上。
+
+## 固定主相机
+
+[X5](../env_cfg/robot/dual_arm_with_fixed_camera/x5.yaml) 和 [PiPER](../env_cfg/robot/dual_arm_with_fixed_camera/piper.yaml) 都把 Gemini 345Lg 的前面板中心放在两个操作臂底座中点正上方，离桌面 **600 mm**，从水平向下俯 **60°**。底座在 (−0.45, ±0.30, 0.765) m，主相机位于 (−0.45, 0, 1.365) m。相机朝 +X，画面右方朝 −Y。两个 D405 随腕部连杆运动。三路内参、曝光和分辨率与相机臂配置相同。
+
+选机位时，把 29 段 X5 演示的左右夹爪工具中心[投影到 640 × 480 的候选画面](../test/checks/check_head_coverage.py)，再用 Isaac Sim 对照近处托盘、双臂、独立工位和远处画架。表中距离取两臂全部 93,170 个采样点中最小的一个，负值表示出画。这个几何检查不含遮挡，也不能保证夹指、持有物和线索都清楚。
+
+| 离安装面高度 | 俯角 | 工具中心到最近画边的最小距离 |
+| --- | --- | ---: |
+| 600 mm | 50° | −6.8 px |
+| **600 mm** | **60°** | **9.8 px** |
+| 650 mm | 45° | 6.6 px |
+| 700 mm | 43° | 23.2 px |
+| 720 mm | 44° | 34.5 px |
+| 750 mm | 45° | 40.7 px |
+
+默认机位的高度和俯角与相机臂初始姿态一致。固定镜头位于底座中点正上方，相机臂的初始镜头向前伸出约 18 cm，因此画面仍有差异。固定主相机主要覆盖桌面操作区。选板材时近侧托盘完整入镜，射灯任务的三幅画在画面上沿之外，需要借助腕相机观察高处目标。表中投影数据来自 X5 演示。
+
+[固定支架](../code_assets_gen/camera_stand.py)使用 40 mm 方形铝型材、底板和锁紧俯仰座。转轴位于型材顶端上方 84 mm，给俯角达到 60° 时的安装板和相机后盖留出间隙。支架的碰撞形状用静态盒近似，机身沿用原厂模型的碰撞体。调整 YAML 的 `height`（米）或 `pitch_down`（度）时，只改变立柱长度和支架位姿。支架后移以抵消镜头相对转轴的前伸量，安装脚必须完整落在同一支撑面上。俯角允许 0° 至 60°。未模拟线缆、螺纹和支架弹性。切换光学原点为 `rgb_optical_center` 时，镜头按机身中彩色镜头的实际偏移取景。
 
 ## 灯光怎样参与任务
 
@@ -145,6 +164,7 @@ bash scripts/usd_python.sh -m code_assets_gen.camera_finishes
 bash scripts/usd_python.sh -m code_assets_gen.tables
 bash scripts/usd_python.sh -m code_assets_gen.lighting
 bash scripts/usd_python.sh -m code_assets_gen.pedestal
+bash scripts/usd_python.sh -m code_assets_gen.camera_stand
 bash scripts/usd_python.sh -m code_assets_gen.rooms.build
 bash scripts/usd_python.sh -m code_assets_gen.objects.build
 
@@ -153,4 +173,4 @@ bash scripts/usd_python.sh -m test.checks.check_scene_catalog
 GPU=6 bash test/headless.sh -m test.checks.check_random_episodes
 ```
 
-[离线场景检查](../test/checks/check_scene_catalog.py)对照 23 个任务的 1,472 个开发样例在四种背景下写入的 USD 内容和任务指令，共 5,888 次场景装配。检查同一任务在同一环境下的几何、变体及关节初态记录是否有重复。检查任务指定的桌型和灯具是否保留，以及切换场景时任务配置与几何是否一致。装配检查不执行抓取，也不保证每种桌面摩擦下都能重用同一轨迹。
+[离线场景检查](../test/checks/check_scene_catalog.py)对照 29 个任务的 168 个开发样例在四种背景下写入的 USD 内容和任务指令，共 672 次场景装配。检查同一任务在同一环境下的几何、变体及关节初态记录是否有重复。检查任务指定的桌型和灯具是否保留，以及切换场景时任务配置与几何是否一致。装配检查不执行抓取，也不保证每种桌面摩擦下都能重用同一轨迹。

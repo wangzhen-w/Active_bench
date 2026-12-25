@@ -10,7 +10,7 @@ from env.motion.control import joint_state
 from env.simulation.config import load_config as load_simulation
 from env.simulation.runtime import application
 from env.task_env import TaskEnv
-from test.demos.catalog import CATALOG, DEFAULT_VIDEO_FPS, VIDEO_RATES, select_tasks
+from test.demos.catalog import CATALOG, DEFAULT_VIDEO_FPS, DEMO_SUITES, VIDEO_RATES, select_tasks
 from test.demos.contacts import ArmContacts, enable_arm_reports
 from test.demos.driver import EpisodeEnded, Pilot, serial
 from test.layouts.bank import seeds_for
@@ -40,13 +40,16 @@ class Rehearsal(TaskEnv):
         return {"state": joint_state(self._arms)}
 
 
-def run_one(root, name, seed=None, mode="probe", verbose=True, check_contacts=False, video_fps=DEFAULT_VIDEO_FPS):
+def run_one(root, name, seed=None, mode="probe", verbose=True, check_contacts=False,
+            video_fps=DEFAULT_VIDEO_FPS, *, fixed_camera=False):
+    if fixed_camera and mode == "record":
+        raise ValueError("A published recording must follow its camera path")
     seed = CATALOG[name]["seed"] if seed is None else seed
     root.mkdir(parents=True, exist_ok=True)
     from test.demos.record import Filming
 
     with (Filming if mode == "record" else Rehearsal)(
-        name, scene_mode="clean"
+        name, scene_mode="clean", fixed_camera=fixed_camera
     ) as env:
         if seed < 0 or (mode == "record" and seed not in seeds_for(env.task_name)):
             raise ValueError("Use a registered layout for the demonstration")
@@ -57,7 +60,7 @@ def run_one(root, name, seed=None, mode="probe", verbose=True, check_contacts=Fa
             raise RuntimeError(f"{name} seed {seed} was already solved at reset")
         print("RESET", name, seed, env.scene["room"], env.scene["lamps"], flush=True)
         recorder = None
-        if mode in ("record", "sample"):
+        if mode in ("record", "sample") or fixed_camera:
             from test.demos.record import Recorder
 
             recorder = Recorder(root, mode, env, video_fps)
@@ -91,6 +94,15 @@ def run_one(root, name, seed=None, mode="probe", verbose=True, check_contacts=Fa
             )
             if recorder is not None:
                 record.update(recorder.details())
+            if fixed_camera:
+                from test.demos.check import final_view
+
+                # Measure the lens throughout the run. Requested camera targets are ignored by TaskEnv.
+                fixed = final_view(np.asarray(recorder.poses), recorder.fps)
+                if fixed["first_frame"] != 0:
+                    raise ValueError(f"{name} seed {seed}: camera moved during a fixed rehearsal")
+                record["fixed_camera"] = fixed
+                print("FIXED", name, seed, json.dumps(fixed), flush=True)
             if audit is not None:
                 record["arm_contacts"] = audit.report
             np.save(root / "actions.npy", np.asarray(p.history))
@@ -159,7 +171,8 @@ def jobs(folder, cases, *, resume, standalone, check_contacts=False, video_fps=D
     return todo
 
 
-def render(folder, cases, *, mode, verbose, standalone, suite, check_contacts=False, video_fps=DEFAULT_VIDEO_FPS):
+def render(folder, cases, *, mode, verbose, standalone, suite, check_contacts=False,
+           video_fps=DEFAULT_VIDEO_FPS, fixed_camera=False):
     import shutil
     import tempfile
 
@@ -171,7 +184,7 @@ def render(folder, cases, *, mode, verbose, standalone, suite, check_contacts=Fa
         take = Path(tempfile.mkdtemp(prefix=f"{task}-{seed}-", dir=folder))
         print(f"Running {task} seed {seed} in {take}", flush=True)
         result = run_one(take, task, seed=seed, mode=mode, verbose=verbose, check_contacts=check_contacts,
-                         video_fps=video_fps)
+                         video_fps=video_fps, fixed_camera=fixed_camera)
         if not result["success"]:
             # Keep evidence for diagnosis. Never put a failed take in the index.
             failed.append(f"{task} seed {seed}")
@@ -197,7 +210,7 @@ def render(folder, cases, *, mode, verbose, standalone, suite, check_contacts=Fa
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("output", type=Path)
-    parser.add_argument("tasks", nargs="*", help="Task names, core or all (default)")
+    parser.add_argument("tasks", nargs="*", help="Task names, core, probes or all (default)")
     parser.add_argument(
         "--mode",
         choices=["record", "sample", "probe"],
@@ -213,11 +226,15 @@ def main():
     parser.add_argument("--log-phases", action="store_true", help="Log privileged waypoint diagnostics")
     parser.add_argument("--check-contacts", action="store_true",
                         help="Report gripper loads and fail on other robot contacts during execution")
+    parser.add_argument("--fixed-camera", action="store_true",
+                        help="Hold the camera arm still in a probe or sample rehearsal and check the lens pose")
     parser.add_argument("--renderer-gpu", type=int, default=0)
     args = parser.parse_args()
-    suite = "core" if args.tasks == ["core"] else "all"
+    suite = args.tasks[0] if len(args.tasks) == 1 and args.tasks[0] in DEMO_SUITES else "all"
     if args.resume and args.mode != "record":
         parser.error("--resume requires --mode record")
+    if args.fixed_camera and args.mode == "record":
+        parser.error("--fixed-camera is for --mode probe or --mode sample")
     standalone = args.seed is not None or args.all_layouts
     try:
         tasks = select_tasks(args.tasks)
@@ -232,7 +249,7 @@ def main():
     if cases:
         with application(args.renderer_gpu):
             render(folder, cases, mode=args.mode, verbose=args.log_phases, standalone=standalone, suite=suite,
-                   check_contacts=args.check_contacts, video_fps=args.video_fps)
+                   check_contacts=args.check_contacts, video_fps=args.video_fps, fixed_camera=args.fixed_camera)
     elif not standalone:
         from test.demos.gallery import build
 

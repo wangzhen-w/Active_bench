@@ -1,12 +1,15 @@
-"""Check moving camera RGB and instance images against ray casts into the USB meshes."""
+"""Check head and wrist RGB and instance images against ray casts into the USB meshes."""
 
 import argparse
 
 import numpy as np
 import trimesh
 
+from env.motion.motion import smoothstep
+from env.robot.config import profile_path
 from env.simulation.runtime import application
 from env.task_env import TaskEnv
+from scripts.episode_plan import add_robot_options
 from tasks.core.base_task import body_pose
 
 
@@ -69,14 +72,25 @@ def measure(env, obs, name, mesh, lid_faces):
 
 
 def check(env):
-    # Keep the whole angled lid and its ten-pixel margin in both moving views.
+    # Keep the whole angled lid and its ten-pixel margin in both views.
     obs, _ = env.reset(seed=21)
     mesh, labels = drive_mesh(env._stage)
     action = {name: np.clip(q, env.action_space[name].low, env.action_space[name].high)
               for name, q in obs["state"].items()}
+    piper = env.robot_profile.robots["left_arm"].type == "piper"
+    if piper or env.robot_profile.fixed_camera is not None:
+        # At home the fingers can hide the USB lid from the wrist or the fixed head.
+        # Turn the arm outwards to give both cameras a clear view during the sweep.
+        start = action["left_arm"]
+        goal = np.array([.32 if piper else .38, 0., 0., 0., .40 if piper else 0., 0., .68])
+        for frame in range(1, 26):
+            action["left_arm"] = start + (goal - start) * smoothstep(frame / 22)
+            obs, reward, terminated, truncated, info = env.step(action)
+            assert not (reward or terminated or truncated or info)
     results = {name: [measure(env, obs, name, mesh, labels)] for name in ("cam_head", "cam_left_wrist")}
     for _ in range(6):
-        action["camera_arm"][0] += .013
+        if "camera_arm" in action:
+            action["camera_arm"][0] += .013
         action["left_arm"][0] -= .008
         obs, reward, terminated, truncated, info = env.step(action)
         assert not (reward or terminated or truncated or info)
@@ -91,7 +105,10 @@ def check(env):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
+    add_robot_options(parser)
     parser.add_argument("--renderer-gpu", type=int, default=0)
     args = parser.parse_args()
-    with application(args.renderer_gpu), TaskEnv("insert_usb", measure_visibility=True) as env:
+    with application(args.renderer_gpu), TaskEnv(
+        "insert_usb", robot_config=profile_path(args.rig, args.robot), measure_visibility=True
+    ) as env:
         check(env)

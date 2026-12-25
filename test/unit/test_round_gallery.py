@@ -75,6 +75,13 @@ class RoundGalleryTests(unittest.TestCase):
                 (take / f"{key}.png").write_bytes(b"image")
             self.assertEqual(stills()[0]["image"], "../takes/insert_usb/1/cue.png")
             self.assertEqual([f["seconds"] for f in stills()], [.48, 1., 2.])
+            self.assertEqual([f["camera"] for f in stills()], ["头部"] * 3)
+            index.update(panels={"cue": "left", "action": "right"}, four_sha256=hashlib.sha256(b"four").hexdigest())
+            (take / "frames.json").write_text(json.dumps(index))
+            self.assertEqual([f["camera"] for f in stills()], ["左腕", "右腕", "头部"])
+            (take / "four.mp4").write_bytes(b"replacement")
+            self.assertIsNone(stills())
+            (take / "four.mp4").write_bytes(b"four")
             (take / "head.mp4").write_bytes(b"replacement")
             self.assertIsNone(stills())
 

@@ -1,0 +1,24 @@
+instruction: Find the MIRA CD in this alphabetized bin and hold it up for me, completely out of the bin. Leave the other CDs upright in their original order.
+max_steps: 1300
+objects:
+  Bin: {asset: cd_browser, position: [-0.115, -0.066, 0.76504]}
+  Case0: {asset: jewel_case, position: [-0.17761, -0.066, 0.83698]}
+  Case1: {asset: jewel_case, position: [-0.15961, -0.066, 0.83698]}
+  Case2: {asset: jewel_case, position: [-0.14161, -0.066, 0.83698]}
+  Case3: {asset: jewel_case, position: [-0.12361, -0.066, 0.83698]}
+  Case4: {asset: jewel_case, position: [-0.10561, -0.066, 0.83698]}
+  Case5: {asset: jewel_case, position: [-0.08761, -0.066, 0.83698]}
+  Case6: {asset: jewel_case, position: [-0.06961, -0.066, 0.83698]}
+  Case7: {asset: jewel_case, position: [-0.05161, -0.066, 0.83698]}
+  Case8: {asset: jewel_case, position: [-0.03361, -0.066, 0.83698]}
+  Case9: {asset: jewel_case, position: [-0.01561, -0.066, 0.83698]}
+cue:
+  kind: probe
+  description: The covers face the shopper. Read the name exposed after parting the row and use alphabetical order to decide which way to leaf next.
+success:
+  contact_n: 0.012
+  margin_mm: 17
+  bin_motion_mm: 24
+  linear_mm_s: 9
+  angular_rad_s: 0.2
+  stable_s: 0.5

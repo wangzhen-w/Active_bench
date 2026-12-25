@@ -1,0 +1,20 @@
+instruction: Take one solid 6 mm white acrylic blank to the engraver. Leave it flat inside the yellow-lined tray and leave the rest of the stock on the cutting mat.
+max_steps: 850
+objects:
+  Mat: {asset: cutting_mat, position: [0.0, 0.0, 0.76504]}
+  Tray: {asset: engraving_tray, position: [-0.250, 0.0, 0.76504]}
+  Blank: {asset: acrylic_blank/6, position: [-0.056, 0.109, 0.77211]}
+  Lower: {asset: acrylic_blank/3, position: [-0.056, -0.109, 0.77061]}
+  Upper: {asset: acrylic_blank/3, position: [-0.056, -0.109, 0.77368]}
+cue:
+  kind: probe
+  description: Two close-fitting 3 mm blanks and a single 6 mm blank have the same overall thickness. A lateral push at the upper edge can reveal independent motion.
+success:
+  contact_n: 0.01
+  support_n: 0.10
+  flat_deg: 3
+  tray_motion_mm: 16
+  height_mm: 1.15
+  linear_mm_s: 2
+  angular_rad_s: 0.08
+  stable_s: 0.45

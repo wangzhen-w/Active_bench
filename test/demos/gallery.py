@@ -1,7 +1,6 @@
 """Build a self-contained local video index, using the captured H.264 files as the source."""
 
 import argparse
-import hashlib
 import json
 from pathlib import Path
 import subprocess
@@ -11,25 +10,41 @@ import numpy as np
 import yaml
 
 from tasks.registry import CORE_TASKS, load_task
-from test.demos.catalog import CATALOG, moments, select_tasks
+from test.demos.catalog import CAMERAS, CATALOG, DEMO_SUITES, PANEL_ORIGINS, moments, select_tasks
 from test.demos.check import check, final_view
 from test.demos.compat import digest, video_sources
 
 HERE = Path(__file__).resolve().parent
 ROOMS = {"maker_workshop": "装配车间", "inspection_lab": "检验室", "pantry_studio": "茶水间"}
-CUES = {"hidden": "遮挡与隐藏", "viewpoint": "观察角度", "glare": "反光与材质"}
+CUES = {"hidden": "遮挡与隐藏", "viewpoint": "观察角度", "glare": "反光与材质", "probe": "主动试探"}
 
 
-def stills(movie, episode, labels):
-    """Decode indexed frames without adding captions, adjusting exposure or rotating the image."""
-    paths = [episode / (stem + ".png") for stem, _, _ in labels]
-    wanted = "+".join(f"eq(n\\,{frame})" for _, frame, _ in labels)
-    with movie.open("rb") as stream:
-        origin = hashlib.file_digest(stream, "sha256").hexdigest()
-    index = {"sha256": origin, "frames": {key: n for key, n, _ in labels}}
+def stills(movie, four, episode, labels, panels):
+    """Use the head by default. Extract a whole wrist or observer tile where it shows the interaction."""
+    times = {key: n for key, n, _ in labels}
+    if set(panels) - times.keys() or set(panels.values()) - PANEL_ORIGINS.keys():
+        raise ValueError(f"Unknown moment or camera in {episode}: {panels}")
+    index = {"sha256": digest(movie), "frames": times}
+    if panels:
+        index.update(panels=panels, four_sha256=digest(four))
     cache = episode / "frames.json"
+    paths = [episode / (key + ".png") for key in times]
     if cache.is_file() and json.loads(cache.read_text()) == index and all(p.is_file() for p in paths):
         return
+    for camera in dict.fromkeys(panels.get(key) for key in times):
+        shots = [
+            (path, n) for path, (key, n, _) in zip(paths, labels, strict=True) if panels.get(key) == camera
+        ]
+        source = movie if camera is None else four
+        extract_stills(source, episode, shots, camera)
+    cache.write_text(json.dumps(index, indent=2) + "\n")
+
+
+def extract_stills(source, episode, shots, camera):
+    select = "select=" + "+".join(f"eq(n\\,{n})" for _, n in shots)
+    if camera is not None:
+        x, y = PANEL_ORIGINS[camera]
+        select += f",format=rgb24,crop=640:480:{x}:{y}"
     with tempfile.TemporaryDirectory(dir=episode) as scratch:
         subprocess.run(
             [
@@ -42,22 +57,21 @@ def stills(movie, episode, labels):
                 "-threads",
                 "2",
                 "-i",
-                str(movie),
+                str(source),
                 "-vf",
-                "select=" + wanted,
+                select,
                 "-vsync",
                 "0",
                 "-frames:v",
-                str(len(labels)),
+                str(len(shots)),
                 "-threads",
                 "1",
                 str(Path(scratch) / "%d.png"),
             ],
             check=True,
         )
-        for i, path in enumerate(paths, 1):
+        for i, (path, _) in enumerate(shots, 1):
             (Path(scratch) / (str(i) + ".png")).replace(path)
-    cache.write_text(json.dumps(index, indent=2) + "\n")
 
 
 def lens_series(root, fps):
@@ -94,7 +108,8 @@ def collect(folder, partial, suite):
         if data["seed"] != plan["seed"] or scene.get("seed") is not None:
             raise ValueError(f"{task} was recorded on a different layout or scene")
         labels = moments(data)
-        stills(movie, root, labels)
+        panels = plan.get("panels", {})
+        stills(movie, four, root, labels, panels)
         key = load_task(task).config.cue.kind
         cache = root / "web.json"
         hashes = json.loads(cache.read_text()) if cache.is_file() else {}
@@ -133,7 +148,13 @@ def collect(folder, partial, suite):
             primary=movie.name,
             multiview="multiview/" + movie.name,
             moments=[
-                dict(frame=n, text=text, image=f"episodes/{task}/{stem}.png") for stem, n, text in labels
+                dict(
+                    frame=n,
+                    text=text,
+                    image=f"episodes/{task}/{stem}.png",
+                    camera=CAMERAS[panels.get(stem, "head")],
+                )
+                for stem, n, text in labels
             ],
         )
 
@@ -191,7 +212,7 @@ def build(folder, *, partial=False, suite="all"):
 def complete_gallery(folder):
     """Require the advertised suite in full, even if a partial gallery was written earlier."""
     data = json.loads((folder / "results.json").read_text(encoding="utf-8"))
-    if data["suite"] not in ("all", "core"):
+    if data["suite"] not in DEMO_SUITES:
         raise ValueError(f"Unknown demonstration suite {data['suite']!r}")
     expected = select_tasks([data["suite"]])
     if data["tasks"] != len(expected) or [row["task"] for row in data["episodes"]] != expected:
@@ -202,7 +223,7 @@ def complete_gallery(folder):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("folder", type=Path)
-    parser.add_argument("--suite", choices=("all", "core"), default="all")
+    parser.add_argument("--suite", choices=DEMO_SUITES, default="all")
     parser.add_argument(
         "--partial", action="store_true", help="Index already-checked pairs during production"
     )

@@ -9,6 +9,7 @@ import unittest
 from unittest.mock import Mock, patch
 
 import numpy as np
+from PIL import Image
 from scipy.spatial.transform import Rotation
 
 from tasks.definitions.balance_scale import BalanceScale
@@ -19,12 +20,12 @@ from test.demos.compat import video_sources
 from test.demos.compilation import timecode, timeline
 from test.demos.contacts import ArmContacts
 from test.demos.driver import Pilot
-from test.demos.gallery import complete_gallery, lens_series
+from test.demos.gallery import complete_gallery, lens_series, stills
 from test.demos.highlights import CLIPS, FOUR
 from test.demos.kinematics import TABLE_HEIGHT, offline_chains
 from test.demos.record import Filming, Recorder, observer_pose
 from test.demos.replay import command, measured
-from test.demos.runner import jobs, layouts, take_dir
+from test.demos.runner import jobs, layouts, run_one, take_dir
 from test.demos.verify import phone_stills, replay_evidence, viewing_guide
 from test.demos.views import load_views, samples, trajectory
 from test.layouts.bank import seeds_for
@@ -33,6 +34,33 @@ PATHS = json.loads((Path(__file__).parents[1] / "demos" / "paths.json").read_tex
 
 
 class DemoTests(unittest.TestCase):
+    def test_fixed_camera_rehearsal_uses_measured_poses_and_both_wrist_streams(self):
+        env = SimpleNamespace(dt=.04, fixed_camera=True, snapshot=Mock())
+        rgb = {key: {"rgb": np.full((5, 8, 3), level, np.uint8)}
+               for key, level in (("cam_head", 15), ("cam_left_wrist", 50), ("cam_right_wrist", 100))}
+        env.snapshot.return_value = {"vision": rgb}
+        env._cameras = SimpleNamespace(poses={"cam_head": lambda: np.eye(4)})
+        pilot = SimpleNamespace(env=env)
+        state = {name: np.zeros(n) for name, n in (("left_arm", 7), ("right_arm", 7), ("camera_arm", 6))}
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            with self.assertRaisesRegex(ValueError, "camera path"):
+                run_one(root, "find_album", mode="record", fixed_camera=True)
+            for mode in ("probe", "sample"):
+                writer = Recorder(root, mode, env, 50)
+                writer.capture(env, state, None)
+                writer.mark(pilot, 0)
+                self.assertEqual(writer.details()["fps"], 25)
+                with np.load(root / "trace.npz") as data:
+                    np.testing.assert_array_equal(data["world_from_lens_usd"][0], np.diag([1, -1, -1, 1]))
+                if mode == "probe":
+                    env.snapshot.assert_not_called()
+                    self.assertFalse((root / "frames").exists())
+            env.snapshot.assert_called_once_with()
+            for suffix, level in (("", 15), ("_left", 50), ("_right", 100)):
+                with Image.open(root / "frames" / f"0000{suffix}.png") as saved:
+                    np.testing.assert_equal(np.asarray(saved), level)
+
     def test_contact_actor_id_can_be_reused_by_the_next_scene(self):
         from test.demos.contacts import _path
 
@@ -77,7 +105,7 @@ class DemoTests(unittest.TestCase):
     def test_gallery_verifies_the_requested_suite_in_order(self):
         with TemporaryDirectory() as tmp:
             root = Path(tmp)
-            for suite in ("core", "all"):
+            for suite in ("core", "probes", "all"):
                 names = select_tasks([suite])
                 for chosen in (names, names[:-1], names[::-1]):
                     data = dict(suite=suite, tasks=len(chosen), episodes=[dict(task=k) for k in chosen])
@@ -88,10 +116,43 @@ class DemoTests(unittest.TestCase):
                         with self.assertRaises(ValueError):
                             complete_gallery(root)
 
+    def test_probe_keyframes_retain_camera_and_timing(self):
+        with TemporaryDirectory() as tmp, patch("test.demos.gallery.extract_stills") as grab:
+            root = Path(tmp)
+            head, four = root / "head.mp4", root / "four.mp4"
+            head.write_bytes(b"head")
+            four.write_bytes(b"four")
+            labels = [("initial", 0, ""), ("cue", 17, ""), ("action", 41, ""), ("outcome", 55, "")]
+            panels = {"cue": "right", "action": "right"}
+            stills(head, four, root, labels, panels)
+            self.assertEqual(len(grab.call_args_list), 2)
+            self.assertEqual(grab.call_args_list[0].args, (
+                head, root, [(root / "initial.png", 0), (root / "outcome.png", 55)], None))
+            self.assertEqual(grab.call_args_list[1].args, (
+                four, root, [(root / "cue.png", 17), (root / "action.png", 41)], "right"))
+            meta = json.loads((root / "frames.json").read_text())
+            self.assertEqual(meta["panels"], panels)
+            self.assertNotEqual(meta["sha256"], meta["four_sha256"])
+            for key, _, _ in labels:
+                (root / f"{key}.png").touch()
+            grab.reset_mock()
+            stills(head, four, root, labels, panels)
+            grab.assert_not_called()
+            four.write_bytes(b"new four")
+            stills(head, four, root, labels, panels)
+            self.assertEqual(grab.call_count, 2)
+            for invalid in ({"cue": "robot"}, {"missing": "right"}):
+                with self.assertRaisesRegex(ValueError, "Unknown"):
+                    stills(head, four, root, labels, invalid)
+
     def test_task_selection_for_recording_and_replay(self):
         self.assertEqual(select_tasks([]), list(CATALOG))
         self.assertEqual(select_tasks(["all"]), list(CATALOG))
         self.assertEqual(select_tasks(["core"]), list_tasks("core"))
+        self.assertEqual(select_tasks(["probes"]), [
+            "water_basil", "select_acrylic_sheet", "inspect_casters", "separate_hangers", "find_album",
+            "load_device_stands",
+        ])
         explicit = ["recover_remote", "connect_monitor_power"]
         self.assertEqual(select_tasks(explicit), explicit)
         for invalid in (["all", "recover_remote"], ["core", "core"], explicit * 2, ["unknown"]):
@@ -357,7 +418,7 @@ class DemoTests(unittest.TestCase):
             title="插盘",
             primary="insert_usb.mp4",
             multiview="multiview/insert_usb.mp4",
-            moments=[{}, dict(frame=10, image="cue.png")],
+            moments=[{}, dict(frame=10, image="cue.png", camera="头部")],
             fps=25,
         )
         stats = dict(
@@ -389,7 +450,7 @@ class DemoTests(unittest.TestCase):
             video_seconds=1.04,
         )
         guide = viewing_guide(gallery, report)
-        self.assertIn("| 2 | 0 | [0.40 s](cue.png) | 1.04 s | 1.25° | 0.20 s | 未重放 |", guide)
+        self.assertIn("| 2 | 0 | [头部 0.40 s](cue.png) | 1.04 s | 1.25° | 0.20 s | 未重放 |", guide)
         self.assertNotIn("highlights.mp4", guide)
         self.assertIn("(materials/index.html)", guide)
         self.assertIn("(validation/index.html)", guide)

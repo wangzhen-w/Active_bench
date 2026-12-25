@@ -22,6 +22,11 @@ ESTIMATES = ("Original dimensions. Densities are nominal or estimated bulk value
              "Dry contact coefficients, restitution and damping are engineering estimates.")
 
 
+def rgb(code):
+    v = np.frombuffer(bytes.fromhex(code), dtype=np.uint8).astype(float) / 255
+    return tuple(np.where(v > 0.04045, ((v + 0.055) / 1.055) ** 2.4, v / 12.92))
+
+
 def disk(x, y, z, radius, h, segments=64):
     return Manifold.cylinder(h, radius, circular_segments=segments, center=True).translate((x, y, z))
 

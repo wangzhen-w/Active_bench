@@ -110,6 +110,7 @@ footer{font-size:13px;line-height:1.9;color:var(--muted);padding:20px 0 44px}foo
 #pair .top{display:grid;grid-template-columns:1fr auto;gap:8px}
 #pairTitle{font-size:16px}
 #pair .tabs{grid-column:1/-1;grid-row:2}
+#pair .tabs button{padding-inline:4px;font-size:13px;white-space:nowrap}
 #images{grid-template-columns:100%}
 #images figcaption,#pair p{font-size:12px}
 #list{max-height:65vh}.item{padding:12px 14px;gap:14px}.thumb{width:95px}.facts{gap:14px;margin-top:20px;padding:16px 0}
@@ -165,7 +166,7 @@ footer{font-size:13px;line-height:1.9;color:var(--muted);padding:20px 0 44px}foo
         <a id="expand" hidden href="#" target="_blank" rel="noopener">查看原帧 ↗</a>
         <p id="error" hidden>此浏览器未能播放视频。仍可选择下方关键帧，或<a id="direct" href="#">直接打开视频</a>。</p>
       </div>
-      <div class="timebar"><button id="compare" aria-haspopup="dialog" title="并排查看主动相机原始关键帧">对照原帧</button><span id="clock"></span>
+      <div class="timebar"><button id="compare" aria-haspopup="dialog" title="并排查看标注相机的关键帧">对照原帧</button><span id="clock"></span>
         <div class="nav"><button id="back" aria-label="后退一帧" title="后退一帧">‹</button><button id="ahead" aria-label="前进一帧" title="前进一帧">›</button>
           <select id="rate" aria-label="播放速度"><option value=".25">0.25 ×</option><option value=".5">0.5 ×</option><option selected value="1">1 ×</option><option value="1.5">1.5 ×</option><option value="2">2 ×</option></select>
         </div>
@@ -223,12 +224,12 @@ footer{font-size:13px;line-height:1.9;color:var(--muted);padding:20px 0 44px}foo
   <div class="top">
     <h2 id="pairTitle"></h2>
     <div class="tabs" role="group" aria-label="对照的两个时刻">
-      <button id="before">初始与线索</button><button id="after">操作与结果</button>
+      <button id="before">初始与线索</button><button id="middle">试探对照</button><button id="after">操作与结果</button>
     </div>
     <button id="pairClose" aria-label="关闭原帧对照">×</button>
   </div>
   <div id="images"></div>
-  <p>来自主动相机的完整画面。点图查看 640 × 480 原帧。</p>
+  <p>点图查看 640 × 480 原帧。旁观画面只用于回看。</p>
 </dialog>
 <div id="sheets"></div>
 <script id="data" type="application/json">__FILMS__</script>
@@ -236,7 +237,7 @@ footer{font-size:13px;line-height:1.9;color:var(--muted);padding:20px 0 44px}foo
 "use strict";
 const $=id=>document.getElementById(id);
 const data=JSON.parse($("data").textContent), films=data.episodes, v=$("movie");
-let current, multi=false, filtered=films, started=false, frame=0, selected=null, future=null, source=0;
+let current, multi=films.every(r=>r.cue==="probe"), filtered=films, started=false, frame=0, selected=null, future=null, source=0;
 const pad=n=>String(n).padStart(2,"0");
 const time=s=>pad(Math.floor(s/60))+":"+pad(Math.floor(s%60));
 const make=(tag,cls,txt)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(txt!==undefined)e.textContent=txt;return e};
@@ -275,26 +276,27 @@ function list(reveal=false){
     if(delta<0||delta+c.offsetHeight>container.clientHeight) container.scrollTop+=delta-(container.clientHeight-c.offsetHeight)/2;
   }
 }
-function comparePair(last){
+function comparePair(start){
   $("pairTitle").textContent=current.title;
-  $("before").setAttribute("aria-pressed",String(!last));
-  $("after").setAttribute("aria-pressed",String(last));
-  const pictures=current.moments.slice(last?2:0,last?4:2).map(m=>{
+  $("middle").hidden=current.cue!=="probe";
+  ["before","middle","after"].forEach((id,i)=>$(id).setAttribute("aria-pressed",String(i===start)));
+  const pictures=current.moments.slice(start,start+2).map(m=>{
     const box=make("figure"), a=make("a"), caption=make("figcaption");
     a.href=m.image;a.target="_blank";a.rel="noopener";
     a.append(pic(m.image,m.text));
-    caption.append(make("b","",m.text),make("time","",(m.frame/current.fps).toFixed(2)+" s"));
+    caption.append(make("b","",m.text),make("time","",m.camera+" · "+(m.frame/current.fps).toFixed(2)+" s"));
     box.append(a,caption);
     return box;
   });
   $("images").replaceChildren(...pictures);
 }
 $("compare").onclick=()=>{
-  v.pause();comparePair(false);$("pair").showModal();
+  v.pause();comparePair(current.cue==="probe"?1:0);$("pair").showModal();
 };
 $("pairClose").onclick=()=>$("pair").close();
-$("before").onclick=()=>comparePair(false);
-$("after").onclick=()=>comparePair(true);
+$("before").onclick=()=>comparePair(0);
+$("middle").onclick=()=>comparePair(1);
+$("after").onclick=()=>comparePair(2);
 $("pair").onclick=e=>{
   if(e.target!==$("pair"))return;
   const r=$("pair").getBoundingClientRect();
@@ -375,7 +377,8 @@ function switchStream(useFour,reset=false){
   v.pause();multi=useFour;viewText();started=resumed;future=null;
   $("error").hidden=true;$("still").hidden=true;$("expand").hidden=true;
   $("play").hidden=resumed||multi;v.controls=resumed||multi;
-  v.poster=multi?"":current.moments[current.task==="build_card_house"?3:1].image;
+  const cover=current.moments[current.task==="build_card_house"?3:1];
+  v.poster=multi?"":(cover.camera==="头部"?cover:current.moments[0]).image;
   if(multi)v.removeAttribute("poster");
   v.onloadedmetadata=()=>{
     if(ticket!==source)return;
@@ -405,7 +408,7 @@ function activate(row,reveal=false){
   const cells=row.moments.map(m=>{
     const b=make("button","shot"),d=make("div");
     b.title=m.text+" · "+(m.frame/row.fps).toFixed(2)+" 秒";
-    d.append(pic(m.image,""),make("time","",(m.frame/row.fps).toFixed(2)+" s"));
+    d.append(pic(m.image,""),make("time","",m.camera+" · "+(m.frame/row.fps).toFixed(2)+" s"));
     b.append(d,make("span","",m.text));
     b.onclick=()=>{selected=m;seek(m.frame)};return b;
   });
@@ -490,14 +493,14 @@ function printSheets(){
       row.append(details);
       for(const m of r.moments){
         const cell=make("div"), label=make("div","folioLabel");
-        label.append(make("b","",m.text),make("time","",(m.frame/r.fps).toFixed(2)+" s"));
+        label.append(make("b","",m.text),make("time","",m.camera+" · "+(m.frame/r.fps).toFixed(2)+" s"));
         cell.append(pic(m.image,m.text),label);row.append(cell);
       }
       page.append(row);
     }
     const end=make("div","folioBottom");
     end.append(make("span","","每项选取一个通过判分的回合。规划器使用场景状态，录像不代表 VLA 的评测结果。"),
-               make("span","","主动相机   /   640 × 480   /   "+data.fps+" fps"));
+               make("span","","原始画面   /   640 × 480   /   "+data.fps+" fps"));
     page.append(end);$("sheets").append(page);
   }
 }

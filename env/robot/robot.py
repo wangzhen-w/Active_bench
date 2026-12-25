@@ -6,7 +6,7 @@ from contextlib import contextmanager
 from env.paths import ASSETS
 
 from .camera_assembly import assemble_camera_housings
-from .config import DEFAULT_ROBOT_CONFIG, load_config
+from .config import DEFAULT_ROBOT_CONFIG, RobotProfile, load_config
 
 ARM_JOINTS = {
     "x5": tuple(f"joint{i}" for i in range(1, 7)),
@@ -136,7 +136,7 @@ def _surface_triangles(prim):
     return np.empty((0, 3, 3))
 
 
-def _support_height(world, samples, base_z):
+def _support_height(world, samples, base_z, *, exclude=None):
     """Find a continuous support surface below the whole pedestal, retaining table holes."""
     import numpy as np
     from pxr import Usd, UsdGeom, UsdPhysics
@@ -146,6 +146,8 @@ def _support_height(world, samples, base_z):
     xforms = UsdGeom.XformCache()
     parent_inverse = xforms.GetLocalToWorldTransform(world).GetInverse()
     for prim in Usd.PrimRange(world):
+        if exclude and prim.GetPath().HasPrefix(exclude.GetPath()):
+            continue
         collision = UsdPhysics.CollisionAPI(prim)
         if not prim.HasAPI(UsdPhysics.CollisionAPI) or not collision.GetCollisionEnabledAttr().Get():
             continue
@@ -178,7 +180,7 @@ def _support_height(world, samples, base_z):
             if np.any(hit):
                 levels[i] = max(levels[i], float(z[hit].max()))
     if not np.all(np.isfinite(levels)) or np.ptp(levels) > 1e-4:
-        raise ValueError("The robot pedestal must fit on one level surface; check position near table edges or holes.")
+        raise ValueError("The mount must fit on one level surface; check position near table edges or holes.")
     return float(levels.max())
 
 
@@ -225,13 +227,73 @@ def _create_pedestal(world, robot):
     robot.CreateRelationship("activeBench:pedestal").SetTargets([collision.GetPath()])
 
 
+def _bind_mount(world, channel, targets):
+    binding = world.CreateRelationship(f"activeBench:cameraMount:{channel}")
+    if binding.GetTargets():
+        raise ValueError(f"{binding.GetPath()} already has a mount in the scene.")
+    binding.SetTargets(targets)
+
+
+def _create_camera_stand(world, profile):
+    """Place the camera's front centre above the midpoint of the arm bases."""
+    import numpy as np
+    from pxr import UsdGeom
+
+    spec = profile.fixed_camera
+    asset = ASSETS / "robot" / "camera_stand" / f"{spec.model}.usda"
+    if not asset.is_file():
+        raise FileNotFoundError(f"Missing camera stand {asset}. Build the Gemini stand with "
+                                "bash scripts/usd_python.sh -m code_assets_gen.camera_stand.")
+    path = world.GetPath().AppendChild("CameraStand")
+    existing = world.GetStage().GetPrimAtPath(path)
+    if existing and existing.IsDefined():
+        raise ValueError(f"{path} already exists in the scene.")
+    stand = UsdGeom.Xform.Define(world.GetStage(), path)
+    root = stand.GetPrim()
+    root.GetReferences().AddReference(str(asset))
+    left, right = (profile.robots[name].position for name in ("left_arm", "right_arm"))
+    x, y, z = np.mean([left, right], axis=0)
+    reach = root.GetAttribute("activeBench:reach").Get()
+    pitch = math.radians(spec.pitch_down)
+    stand.AddTranslateOp().Set((x - reach * math.cos(pitch), y, z))
+
+    # The post stands slightly behind the lens. Check its entire foot on narrow islands.
+    cache = UsdGeom.BBoxCache(0, ["guide"], False, True)
+    foot = cache.ComputeRelativeBound(root.GetChild("FootCollision"), world).ComputeAlignedRange()
+    samples = np.array([(a, b) for a in np.linspace(foot.GetMin()[0], foot.GetMax()[0], 3)
+                        for b in np.linspace(foot.GetMin()[1], foot.GetMax()[1], 3)])
+    if abs(_support_height(world, samples, z, exclude=root) - z) > 1e-4:
+        raise ValueError("The camera stand and arm bases must sit on the same surface.")
+
+    # Scale only the extrusion. The end plates, hinge and factory camera keep their dimensions.
+    post = UsdGeom.Xform(root.GetChild("Post"))
+    head = root.GetChild("Head")
+    pivot = UsdGeom.Xform(head.GetChild("Pivot"))
+    head_z = spec.height + reach * math.sin(pitch) - pivot.GetLocalTransformation().ExtractTranslation()[2]
+    length = head_z - post.GetLocalTransformation().ExtractTranslation()[2]
+    if length <= 0:
+        raise ValueError("fixed_camera.height leaves no room for the stand and bracket.")
+    post.AddScaleOp(UsdGeom.XformOp.PrecisionDouble).Set((1., 1., length))
+    head.GetAttribute("xformOp:translate").Set((0., 0., head_z))
+    pivot.AddRotateYOp().Set(spec.pitch_down)
+    _bind_mount(world, "cam_head", root.GetRelationship("activeBench:mount").GetTargets())
+
+
 class RobotAssembly:
     """A robot profile owns physical cameras even when their image channels are disabled."""
 
     def __init__(self, config=DEFAULT_ROBOT_CONFIG):
-        self.instances = load_config(config).robots if config is not None else {}
+        self.profile = load_config(config) if config is not None else RobotProfile({})
+        self.instances = self.profile.robots
         self.camera_models = {}
         self.camera_brackets = set()
+        fixed = self.profile.fixed_camera
+        if fixed:
+            if set(self.instances) != {"left_arm", "right_arm"}:
+                raise ValueError("fixed_camera requires just left_arm and right_arm, with no camera_arm.")
+            if not math.isfinite(fixed.height) or fixed.height <= 0 or not 0 <= fixed.pitch_down <= 60:
+                raise ValueError("fixed_camera requires a positive height and a bracket pitch_down between 0 and 60°.")
+            self.camera_models["cam_head"] = fixed.model
         for robot in self.instances.values():
             for mount in robot.camera_mounts.values():
                 if mount.channel in self.camera_models:
@@ -284,9 +346,8 @@ class RobotAssembly:
                     frame = UsdGeom.Xformable(stage.GetPrimAtPath(targets[0]))
                     if not frame or not frame.GetPrim().IsDefined() or not frame.GetPrim().IsActive():
                         raise ValueError(f"{path}: missing attachment frame for {slot!r}.")
-                    binding = world.CreateRelationship(f"activeBench:cameraMount:{mount.channel}")
-                    if binding.GetTargets():
-                        raise ValueError(f"{binding.GetPath()} already has a mount in the scene.")
-                    binding.SetTargets(targets)
+                    _bind_mount(world, mount.channel, targets)
+            if self.profile.fixed_camera:
+                _create_camera_stand(world, self.profile)
 
         assemble_camera_housings(world, self.camera_models, brackets=self.camera_brackets)

@@ -1,0 +1,16 @@
+instruction: Pick up just the orange clothes hanger and hold it out for me, clear of the table. Leave the teal one resting on the table.
+max_steps: 1200
+objects:
+  Orange: {asset: child_hanger/orange, position: [-0.116, -0.048, 0.7862]}
+  Teal: {asset: child_hanger/teal, position: [-0.025, 0.048, 0.779], yaw: -90}
+cue:
+  kind: probe
+  description: Does the other hanger ride up when the orange frame is lifted, and will the bar slide clear or stay caught inside the hook?
+success:
+  contact_n: 0.008
+  support_n: 0.055
+  clearance_mm: 70
+  separation_mm: 35
+  linear_mm_s: 9
+  angular_rad_s: 0.25
+  stable_s: 0.55

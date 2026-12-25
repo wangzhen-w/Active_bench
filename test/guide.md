@@ -9,22 +9,25 @@
 | 比较 USD 初态与物理落稳后的刚体位姿 | [layouts/poses.py](layouts/poses.py) |
 | 检查任务、环境、判分与接口 | [unit/](unit/) |
 | 检查场景装配、相机、重置和报告 | [checks/](checks/) |
+| 验证左手持物时右腕能否看到侧面线索 | [固定主相机与双腕观察](#固定主相机与双腕观察) |
 | 检验接触、插拔、摩擦和承重 | [physics/](physics/) |
+| 固定相机臂，检查手部试探与三路相机原图 | [复查命令](../docs/demonstrations.md#固定相机臂复查手部试探)、[结果说明](../docs/task_review.md#只靠手部操作能否获得证据) |
+| 固定摆放，改变支架承重、脚轮故障、CD 顺序、木签干湿或板材分层 | [同位置动作重放](physics/check_probe_pairs.py)、[结果说明](../docs/task_review.md#同一摆放改变隐藏条件) |
 | 录制、回放和检查专家演示 | [demos/](demos/)、[演示说明](../docs/demonstrations.md) |
 | 渲染任务、物体、材料和多轮对照图册 | [gallery/](gallery/) |
 | 查找已经停用的测试和演示 | [deprecated/](deprecated/)，按任务名对应 [tasks/deprecated/](../tasks/deprecated/) |
 
-## 复现原来的 64 个样例
+## 复现小规模开发样例
 
-[开发种子表](layouts/seeds.yaml)按任务名保存有序的整数列表。现有 23 项各 64 个，共 1,472 个样例。新增或调整任务时，在这里维护能覆盖关键组合和反例的种子。运行时根据种子装配物体，每项任务的 YAML 只描述任务本身。定稿后用于跨版本复现的场景文件将单独发布。
+[开发种子表](layouts/seeds.yaml)按任务名保存有序的整数列表。现有 29 项共 168 个样例。每项首个种子用于演示，再保留能覆盖关键分支和反例的少量种子。运行时根据种子装配物体，每项任务的 YAML 只描述任务本身。定稿后用于跨版本复现的场景文件将单独发布。
 
 ```bash
 .venv/bin/python -m test.layouts balance_scale --all-layouts
-.venv/bin/python -m test.layouts insert_usb --seed 0 --rounds 5
+.venv/bin/python -m test.layouts insert_usb --seed 0 --rounds 2
 .venv/bin/python -m test.layouts all --seed 2
 ```
 
-直接查看 YAML 可以看到原始顺序。`test.layouts` 按开发实验的执行顺序打印，默认取 50 个，`--all-layouts` 显示完整的 64 个。开发实验 0、1、2 沿用历史顺序，每组内不重复且同一轮号的摆位不同。任意两组有 36 个共同样例，三组并集仍是 64 个。其他开发实验种子会单独打乱该任务的列表。
+`test.layouts` 默认每项取 2 个。`--seed 0` 保持 YAML 的顺序，其他开发实验种子只打乱保留的样例。`--all-layouts` 列出该项的全部开发样例。
 
 [评测命令](../docs/evaluation.md) `scripts.evaluate plan` 使用独立的轮次计划。两种计划中的同一个实验种子不指向同一组样例。想复现某个开发样例，传入它的布局整数，例如 `env.reset(seed=137)` 或 `scripts.evaluate run balance_scale --seeds 137 --policy my_adapter:Policy`。演示工具的 `--seed` 也直接指布局整数。
 
@@ -58,6 +61,25 @@ bash scripts/usd_python.sh -m test.checks.check_scene_catalog
 bash scripts/usd_python.sh -m test.checks.check_scene_catalog --experiment-seeds 0 1 2
 ```
 
+## 固定主相机与双腕观察
+
+用 [X5 固定主相机](../env_cfg/robot/dual_arm_with_fixed_camera/x5.yaml)跑一条已知动作。左手提起印章并保持夹持，右手移到纸箱侧面露出 `OPEN`，随后退回，左手按已知方向盖章。检查脚本在同一帧核对三路可见性，还检查提起高度、接触、主相机位姿和最终印迹。分割掩码仅供检查，控制器使用预设关节目标。这个例子验证机械臂能取得所需视角，未测量模型能否读字或自主选择动作。
+
+```bash
+bash scripts/usd_python.sh -m test.checks.check_scene_catalog --rig fixed_camera
+GPU=6 bash test/headless.sh -m test.checks.check_initial stamp_carton --rig fixed_camera --seeds 0
+GPU=6 bash test/headless.sh -m test.checks.check_wrist_assist --output /tmp/wrist-assist
+GPU=6 bash test/headless.sh -m test.checks.check_episode_results --rig fixed_camera --robot piper
+```
+
+第三条命令只适用于 X5 的布局 0。省略 `--output` 时只检查，指定目录后额外保存观察时的三路 RGB 和结束时的主相机画面。其余三条命令接受 `--robot x5` 或 `--robot piper`。最后一条给每个任务执行两步保持动作，覆盖重置、状态、指令、报告和续跑流程。现有[专家演示](../docs/demonstrations.md)仍采用两台 X5 加 PiPER 相机臂的轨迹格式。
+
+已有完整 X5 演示的 `episodes/<任务名>/trace.npz` 时，可以重算[安装高度和俯角对画面覆盖的影响](../docs/scenes.md#固定主相机)。这项检查在 CPU 上装配各候选机位，使用实测关节状态计算两臂工具中心，检查它们在画面里的位置。它不检查遮挡。
+
+```bash
+bash scripts/usd_python.sh -m test.checks.check_head_coverage /path/to/gallery/episodes
+```
+
 ## 离线检查和仿真验证
 
 离线测试覆盖配置、采样、观测边界、资产、计分反例、聚合和续跑。机械夹具在独立的 Isaac 进程中检查碰撞、支撑、行程和负载，适合在修改几何或材料后使用。
@@ -66,6 +88,7 @@ bash scripts/usd_python.sh -m test.checks.check_scene_catalog --experiment-seeds
 bash scripts/usd_python.sh -m unittest discover -s test -v
 GPU=6 bash test/headless.sh -m test.checks.check_clean_rounds all --seed 0 --rounds 50
 .venv/bin/python -m test.checks.check_episode_results
+.venv/bin/python -m test.checks.check_camera_sync --rig fixed_camera --robot piper
 .venv/bin/python -m test.physics.check_usb_fit
 .venv/bin/python -m test.physics.check_domino_physics
 .venv/bin/python -m test.physics.check_card_house_physics
@@ -96,7 +119,7 @@ GPU=6 bash test/headless.sh -m test.checks.check_clean_rounds align_dual_monitor
 
 ```bash
 for seed in 0 1 2; do
-    GPU=6 bash test/headless.sh -m test.checks.check_clean_rounds all --seed "$seed" --rounds 50 --output "/tmp/rounds-$seed"
+    GPU=6 bash test/headless.sh -m test.checks.check_clean_rounds all --seed "$seed" --rounds 2 --output "/tmp/rounds-$seed"
 done
 .venv/bin/python -m test.gallery.round_gallery /tmp/rounds-0 --compare /tmp/rounds-1 /tmp/rounds-2
 ```
@@ -107,7 +130,7 @@ done
 
 要对照同一任务的不同录像，将 `--output` 设为[演示图册](../docs/demonstrations.md)下的 `validation/`。页面会从图册和 `takes/<任务名>/<布局编号>/` 查找本轮成功的固定场景录像。只有任务、布局编号和指令都匹配，且头部与四视角视频都存在时，才显示跳转按钮。轮次按钮上的数字与滑块使用相同的轮号。
 
-有关键帧索引时，可以把 A、B 设为同一轮，一侧保留初始观测，另一侧点击“主动观察”，直接查看镜头移到目标后的画面。也可以选两个不同轮次，分别查看操作和完成时的画面。初始图来自本次重置，其余三帧来自对应布局的头部录像，时间以录像起点为准。比较页会核对 `frames.json` 中的帧号顺序和源视频校验值。切换轮次后恢复初始图，位姿表始终比较落稳后的初态。电源线的逐段位姿可以单独展开。
+有关键帧索引时，可以把 A、B 设为同一轮，一侧保留初始观测，另一侧点击“主动观察”，直接查看出现线索时的画面。也可以选两个不同轮次，分别查看操作和完成时的画面。初始图来自本次重置，其余三帧来自对应布局的头部、腕部或旁观相机录像，画面注明来源，时间以录像起点为准。比较页会核对 `frames.json` 中的帧号顺序和源视频校验值。切换轮次后恢复初始图，位姿表始终比较落稳后的初态。电源线的逐段位姿可以单独展开。
 
 复核具体案例时，点击页首“打开当前对照”，可以在新标签页恢复两侧所选的实验、布局和观察阶段。复制该标签页的链接即可再次定位，地址中不含图像或策略状态。打开本地相册时需要保留同一份目录和相对路径。
 

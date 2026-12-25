@@ -1,7 +1,6 @@
 """Check where to look for the information, independent of a policy or renderer."""
 
 from importlib.util import find_spec
-from itertools import product
 import unittest
 
 import numpy as np
@@ -10,6 +9,7 @@ from tasks.core.base_task import local_frame
 from tasks.definitions import serve_tea_tin, stamp_carton
 from tasks.registry import load_task
 from test.layouts.bank import seeds_for
+from test.layouts.factors import assert_factors
 
 
 def layouts(name, module):
@@ -18,10 +18,9 @@ def layouts(name, module):
 
 class CounterbalanceTests(unittest.TestCase):
     def test_label_order_and_object_starts_vary_independently(self):
-        self.assertEqual(set(layouts("serve_tea_tin", serve_tea_tin)),
-                         set(product(serve_tea_tin.BLENDS, (-38, 38))))
-        self.assertSetEqual(set(layouts("stamp_carton", stamp_carton)),
-                            set(product((0, 90, 180, 270), stamp_carton.FACES)))
+        assert_factors(self, layouts("serve_tea_tin", serve_tea_tin),
+                       serve_tea_tin.BLENDS, (-38, 38))
+        assert_factors(self, layouts("stamp_carton", stamp_carton), (0, 90, 180, 270), stamp_carton.FACES)
 
 
 @unittest.skipUnless(find_spec("pxr"), "Run with bash scripts/usd_python.sh")

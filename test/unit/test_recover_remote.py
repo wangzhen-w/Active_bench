@@ -13,6 +13,7 @@ from tasks.core.contact_sensors import ContactState
 from tasks.definitions import recover_remote as recovery
 from tasks.registry import load_task
 from test.layouts.bank import seeds_for
+from test.layouts.factors import assert_factors
 
 
 def pose(x, y=0, z=0, yaw=0):
@@ -26,7 +27,9 @@ class LayoutTests(unittest.TestCase):
     def test_handle_position_does_not_reveal_the_approach(self):
         seeds = seeds_for("recover_remote")
         actual = [recovery.layout(seed) for seed in seeds]
-        self.assertEqual(set(actual), set(product((0, 11), (-64, 0, 64), (-13, 13))))
+        assert_factors(self, actual,
+                       (0, 11), (-64, 0, 64), (-13, 13))
+
 
     def test_whole_case_must_clear_front_and_inside_of_hook(self):
         # The rotated footprint reaches farther forward than the unrotated one.

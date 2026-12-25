@@ -13,14 +13,14 @@ import numpy as np
 from pydantic_core import to_jsonable_python
 
 from env.camera.config import load_config as camera_config
-from env.robot.config import load_config as robot_config
+from env.robot.config import load_config as robot_config, profile_path
 from env.scene.config import load_config as scene_config
 from env.seed import validate_seed
 from env.simulation.config import load_config as simulation_config
 from env.simulation.runtime import application
 from env.task_env import TaskEnv
 from scripts.episode_log import EpisodeLog, read_report
-from scripts.episode_plan import cases, scene_pool, select_layouts, start
+from scripts.episode_plan import add_robot_options, cases, scene_pool, select_layouts, start
 from scripts.episode_report import compare, suite_report
 from tasks.registry import list_tasks, load_task
 from tasks.rounds import DEFAULT_ROUNDS
@@ -31,9 +31,9 @@ class Policy(Protocol):
     def act(self, observation: dict) -> Mapping | list[Mapping] | None: ...
 
 
-def environment_settings(scene_mode="clean", scene_seeds=None):
-    """Record the resolved TaskEnv defaults, independent of where the checkout lives."""
-    settings = to_jsonable_python(dict(camera=camera_config(), robot=robot_config(), scene=scene_config(),
+def environment_settings(scene_mode="clean", scene_seeds=None, *, robot_profile=None):
+    """Record the resolved robot and optics, independent of where the checkout lives."""
+    settings = to_jsonable_python(dict(camera=camera_config(), robot=robot_profile or robot_config(), scene=scene_config(),
                                        simulation=simulation_config()))
     # Omit the local template path. Optical settings are already resolved per channel.
     del settings["camera"]["model_templates"]
@@ -57,7 +57,7 @@ def _evaluate_layouts(env, policy, layouts, experiment_seed, scene_seeds, order_
     """Execute a resolved schedule and retain the original round numbers after shuffling."""
     indices = {layout: index for index, layout in enumerate(layouts)}
     plan = cases(env.task_name, env.scene_mode, layouts, scene_seeds, order_seed)
-    settings = environment_settings(env.scene_mode, scene_seeds)
+    settings = environment_settings(env.scene_mode, scene_seeds, robot_profile=env.robot_profile)
     episodes = progress.episodes(env.task_name, env.dt, plan) if progress else []
     for layout, scene_seed in plan[len(episodes):]:
         obs, _ = start(env, layout, scene_seed)
@@ -155,7 +155,9 @@ def argument_parser():
     run.add_argument("--measure-visibility", action="store_true",
                      help="Collect optional mesh pixel counts for tasks defining cue paths")
     run.add_argument("--policy", required=True, help="Zero-argument policy factory, e.g. my_model:Policy")
-    run.add_argument("--fixed-camera", action="store_true", help="Hold the camera arm at its initial target")
+    add_robot_options(run)
+    run.add_argument("--fixed-camera", action="store_true",
+                     help="Lock the existing camera arm, retaining its action slots. For two arms use --rig fixed_camera.")
     run.add_argument("--order-seed", type=int, help="Shuffle execution order after selecting rounds")
     run.add_argument("--output", type=Path, help="Save results to JSON and checkpoint completed episodes")
     run.add_argument("--resume", action="store_true", help="Resume a matching --output file from its .partial file")
@@ -203,17 +205,20 @@ def main():
         parser.error("--seeds specifies an exact order and cannot be combined with --order-seed")
     if args.resume and not args.output:
         parser.error("--resume requires --output")
+    profile = profile_path(args.rig, args.robot)
     if args.output:
-        settings = dict(policy=args.policy, fixed_camera=args.fixed_camera, **selection,
+        robot = robot_config(profile)
+        settings = dict(policy=args.policy, fixed_camera=args.fixed_camera or robot.fixed_camera is not None, **selection,
                         measure_visibility=args.measure_visibility, scene_order=scene_order,
-                        order_seed=args.order_seed, environment=environment_settings(args.scene_mode, args.scene_seeds),
+                        order_seed=args.order_seed,
+                        environment=environment_settings(args.scene_mode, args.scene_seeds, robot_profile=robot),
                         tasks={name: cfg.model_dump(mode="json") for name, cfg in configs.items()})
         progress = EpisodeLog(args.output, settings, resume=args.resume)
     with application(args.renderer_gpu), _without_evaluation_flags():
         policy = load_policy(args.policy)
         results = {}
         for name in tasks:
-            with TaskEnv(name, fixed_camera=args.fixed_camera,
+            with TaskEnv(name, robot_config=profile, fixed_camera=args.fixed_camera,
                          scene_mode=args.scene_mode,
                          measure_visibility=args.measure_visibility) as env:
                 experiment = (args.seed or 0) if args.seeds is None else None

@@ -5,9 +5,10 @@ import json
 
 import numpy as np
 
+from env.robot.config import profile_path
 from env.simulation.runtime import application
 from env.task_env import TaskEnv
-from scripts.episode_plan import cases, select_layouts, start
+from scripts.episode_plan import add_robot_options, cases, select_layouts, start
 from tasks.registry import list_tasks, load_task
 from test.layouts.bank import DEVELOPMENT_ROUNDS, development_layouts
 from test.layouts.scenes import REFERENCE_SCENES
@@ -36,6 +37,7 @@ def check(env, layouts, scene_seeds=None):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
+    add_robot_options(parser)
     parser.add_argument("task", help="Task ID, core or all")
     parser.add_argument("--seed", type=int, help="Development experiment seed (default 0)")
     count = parser.add_mutually_exclusive_group()
@@ -67,7 +69,8 @@ def main():
         parser.error(str(exc))
     with application(args.renderer_gpu):
         for name, layouts in schedules.items():
-            with TaskEnv(name, scene_mode=args.scene_mode, measure_visibility=args.measure_visibility) as env:
+            with TaskEnv(name, robot_config=profile_path(args.rig, args.robot),
+                         scene_mode=args.scene_mode, measure_visibility=args.measure_visibility) as env:
                 check(env, layouts, scenes)
 
 

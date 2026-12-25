@@ -1,6 +1,6 @@
 # Active Bench 评测接口
 
-使用[任务目录](task_ideas.md)选择任务。[TaskEnv](../env/task_env.py) 按种子装配场景，外部策略读取指令、三路相机与关节状态，同时控制两台操作臂和一台相机臂。[命令行入口](../scripts/evaluate.py)支持单任务、整套运行、断点续跑和配对比较。设计依据和实验边界见[主动感知分析](active_perception.md)。
+使用[任务目录](task_ideas.md)选择任务。[TaskEnv](../env/task_env.py) 按种子装配场景，外部策略读取指令、三路相机与关节状态。两台操作臂各带一台腕相机，头部相机可以安装在相机臂上或固定在立柱上。[命令行入口](../scripts/evaluate.py)支持单任务、整套运行、断点续跑和配对比较。设计依据和实验边界见[主动感知分析](active_perception.md)。
 
 | 需要查看的环节 | 实现位置 |
 | --- | --- |
@@ -22,7 +22,7 @@
 .venv/bin/python -m scripts.evaluate plan insert_usb --seed 0 --rounds 50
 ```
 
-`core` 选取 13 种观察与操作方式有差异的任务，`all` 包含全部 23 项。省略选择时 `list` 列出全部任务。`plan` 和 `run` 接受任务名或任务集。分组依据见[任务目录](task_ideas.md)。
+`core` 选取 13 种观察与操作方式有差异的任务，`all` 包含全部 29 项。省略选择时 `list` 列出全部任务。`plan` 和 `run` 接受任务名或任务集。分组依据见[任务目录](task_ideas.md)。
 
 `list` 每行依次给出任务编号、线索类别、首轮指令示例和供评测者阅读的信息缺口。`describe` 校验配置和物体入口。若缺少任务物体，用 `bash scripts/usd_python.sh -m code_assets_gen.objects.build` 从源码重建。房间、基础材质、灯具与桌面的生成过程见[场景说明](scenes.md)。机器人、相机和 HDR 等原始文件仍需本地准备。
 
@@ -33,6 +33,35 @@
 运行需要 [env/](../env/)、[env_cfg/](../env_cfg/)、[scripts/](../scripts/) 和 [tasks/](../tasks/) 中的现役代码与配置，以及配套的 `assets/` 资产库。物体源文件和生成器位于 [code_assets_gen/](../code_assets_gen/)。在目标机器上重建 Python 环境。开发工具和停用任务可整体省略。
 
 本版使用 Isaac Lab `3c6e67bb5c7ada942a6d1884ab69338f57596f77` 和 cuRobo `42498cf4e7d0d6fbd4ef9fbcec1243c00c888a83`，路径见 [Git 子模块配置](../.gitmodules)。在有 Git 历史的仓库中可运行 `git submodule update --init --recursive`。若使用已附带两个子模块源码的本地快照，可直接使用其中的目录。无 Git 元数据的快照在安装时可以设置 `SETUPTOOLS_SCM_PRETEND_VERSION_FOR_NVIDIA_CUROBO=0.9.0`，以便构建工具识别 cuRobo 的版本。详见 [setuptools-scm 的版本覆盖说明](https://setuptools-scm.readthedocs.io/en/latest/overrides/)。依赖安装需要兼容的 Python 3.11、Linux、CUDA 驱动和 Isaac Sim 运行条件。可从本页开头的命令检查环境和任务配置。
+
+## 选择机器人
+
+| 运行参数 | 主相机 | 策略提交的动作 |
+| --- | --- | --- |
+| 默认，等价于 `--rig camera_arm --robot x5` | [PiPER 相机臂](../env_cfg/robot/dual_arm_with_camera_arm/x5.yaml)随策略移动 | 左、右臂各 7 维，相机臂 6 维 |
+| `--rig camera_arm --fixed-camera` | 同一台相机臂，保持初始关节目标 | 仍需提交 20 维，忽略相机臂目标 |
+| `--rig fixed_camera` | [双臂中间的固定主相机](../env_cfg/robot/dual_arm_with_fixed_camera/x5.yaml) | 仅左、右臂各 7 维，共 14 维 |
+
+`--robot` 指定两台操作臂的型号。两种安装方式都默认用 X5，都可以换成 `--robot piper`。相机臂始终用 PiPER。两种装配共用任务、布局和判分。换臂后关节限制、夹爪和可达范围会变，策略需要匹配本体。[人形机器人目录](../env_cfg/robot/humanoid)仅作预留。
+
+```bash
+.venv/bin/python -m scripts.evaluate run stamp_carton --rig fixed_camera --seeds 0 --policy my_adapter:Policy
+.venv/bin/python -m scripts.evaluate run stamp_carton --rig fixed_camera --robot piper --seeds 0 --policy my_adapter:Policy
+```
+
+在已启动的 Isaac 进程中可用以下方式创建同一配置。低层 `Environment` 也接受相同的 `robot_config` 路径。
+
+```python
+from env.robot.config import profile_path
+from env.task_env import TaskEnv
+
+with TaskEnv("stamp_carton", robot_config=profile_path("fixed_camera", "x5")) as env:
+    obs, _ = env.reset(seed=0)
+    assert set(obs["state"]) == {"left_arm", "right_arm"}
+    assert set(obs["vision"]) == {"cam_head", "cam_left_wrist", "cam_right_wrist"}
+```
+
+固定主相机负责总览。比如左手提着印章时，右手可以移到纸箱侧面，从 `cam_right_wrist` 读取字样，左手保持夹持。动作始终同时发给两臂。安装尺寸和选择依据见[场景说明](scenes.md#固定主相机)，复现这个动作见[腕相机检查](../test/guide.md#固定主相机与双腕观察)。
 
 ## 接入 VLA
 
@@ -66,7 +95,7 @@ class Policy:
 | `vision[name]["rgb"]` | `uint8[480,640,3]`，原始方向的 RGB |
 | `vision[name]["intrinsics"]` | `float32[3,3]`，像素单位的相机内参 |
 | `state["left_arm"]`、`state["right_arm"]` | 各 `float32[7]`，实测 joint1 至 joint6 的角度和归一化夹爪开度 |
-| `state["camera_arm"]` | `float32[6]`，相机臂实测 joint1 至 joint6 的角度 |
+| `state["camera_arm"]` | 仅 `camera_arm` 配置提供，`float32[6]`，相机臂实测 joint1 至 joint6 的角度 |
 
 相机名为 `cam_head`、`cam_left_wrist` 和 `cam_right_wrist`。数组均为独立的 NumPy 数据。默认启用 RGB，在相机配置中显式启用深度才增加米制 `depth`。比较时要固定模态设置。仿真器读出的相机世界位姿只用于评测端的运动统计，不随图像发给模型。模型可以使用公开的机器人结构和固定标定参数。
 
@@ -76,7 +105,7 @@ class Policy:
 
 ### 动作与步长
 
-动作字典和 `state` 同名同形。关节命令是绝对目标角，单位弧度。两只夹爪最后一个分量为开度，0 闭合，1 全开。范围由 `env.action_space` 给出。所有组必须同时提交，即使固定相机臂也保留相同输入形状。控制器先验证整个动作，再限制各关节单帧行程并插值。缺键、形状错误、非有限数或越界目标会报错。接触和负载可能使实测关节角偏离目标。
+动作字典和 `state` 同名同形。关节命令是绝对目标角，单位弧度。两只夹爪最后一个分量为开度，0 闭合，1 全开。范围由 `env.action_space` 给出。所有组必须同时提交。固定立柱配置中多传 `camera_arm` 也会报错。控制器先验证整个动作，再限制各关节单帧行程并插值。缺键、形状错误、非有限数或越界目标会报错。接触和负载可能使实测关节角偏离目标。
 
 每步 40 ms 仿真时间，包含 10 个 4 ms 物理步。任务在各控制步采样，环境在决策帧末返回最新结果。初始化时先让物体落稳 0.4 s。模型推理的墙钟耗时不计入任务预算。动作块内部照常推进物理和相机，下一次 `act` 只能看到块结束时的图像。建议记录实际输出的动作块长度，尤其是按下快门或放开游码后等待指针稳定时。
 
@@ -105,10 +134,10 @@ class Policy:
 
 默认 `clean` 固定房间与表面，每轮改变任务布局。`random` 默认按该轮的布局种子独立抽取背景。显式传入 `--scene-seeds` 时才将每个布局与指定的所有背景交叉组合。每种模式都保留任务所需的桌型和照明。参考房间见[场景说明](scenes.md)。
 
-| 单个实验种子的运行方式 | 每项回合数 | 全部 23 项 | 核心 13 项 |
+| 单个实验种子的运行方式 | 每项回合数 | 全部 29 项 | 核心 13 项 |
 | --- | ---: | ---: | ---: |
-| `clean` 或 `random` | 50 | 1,150 | 650 |
-| `--scene-mode random --scene-seeds 7 22` | 100 | 2,300 | 1,300 |
+| `clean` 或 `random` | 50 | 1,450 | 650 |
+| `--scene-mode random --scene-seeds 7 22` | 100 | 2,900 | 1,300 |
 
 手动重现指定背景可用 `TaskEnv("insert_usb", scene_mode="random")` 和 `env.reset(seed=0, options={"scene_seed": 24})`。`clean` 不接受场景种子。
 
@@ -177,7 +206,7 @@ with application(renderer_gpu=0):
 | 单任务 `environment` | 解析后的相机与曝光、机器人、场景和仿真配置，以及 `scoring=submit_or_final_frame` 结算协议。记录各路实际配置的模态、分辨率和视场，不保存模板绝对路径 |
 | 单任务 `summary.success_rate` | 该任务实际成功回合比例，范围 0 到 1 |
 | 全套 `summary.macro_success_rate` | 先算每项成功率，再把任务等权平均 |
-| 全套 `by_cue.hidden`、`by_cue.viewpoint`、`by_cue.glare` | 按主要成像困难分组的任务数、回合数和组内等权平均 |
+| 全套 `by_cue.hidden`、`by_cue.viewpoint`、`by_cue.glare`、`by_cue.probe` | 按主要信息获取方式分组的任务数、回合数和组内等权平均 |
 | 全套 `tasks[任务名]` | 完整单任务结果，含配置、策略标识、相机模式、预算、洗牌参数 `order_seed` 与每个回合的记录 |
 | 单任务 `summary.mean_steps`、`mean_policy_calls` | 每回合的平均环境步数与模型调用次数。两者允许不同 |
 | 单任务 `summary.mean_head_travel_m`、`mean_head_rotation_rad` | 每回合主相机累计平移距离和累计相对旋转角的平均值。往返移动也计入 |
@@ -187,6 +216,8 @@ with application(renderer_gpu=0):
 同一套输出格式也适用于单任务对照。`compare` 在 CPU 上配对，要求输入顺序为主动、固定，检查任务集合、任务与环境配置、策略标识、步长、步数上限、布局与场景种子对、实际场景和逐回合指令。固定场景仍按整数布局种子列出结果，随机场景返回 `{seed, scene_seed}` 组合。例如，仅固定组加了深度通道时会拒绝比较。单任务 `success_delta_pp` 是主动减固定的百分点差。`seeds` 分列仅主动成功、仅固定成功、均成功、均失败。全套 `summary.macro_success_delta_pp` 对任务差值等权平均，同时给出两组各自的平均成功率。进度文件不参与比较。
 
 `--fixed-camera` 维持相机臂的初始目标，腕相机仍随操作臂运动。这个对照估计的是允许控制相机臂带来的差异。手腕观察、开盒、转动物体、碰触和重试都可能帮助固定组。不要把相机运动、看到某种颜色或访问某个机位直接计为成功。
+
+固定立柱和锁定相机臂都记作 `camera="fixed"`。前者在 `environment.robot.fixed_camera` 中记录型号、高度与俯角，且 `environment.robot.robots` 只有两臂。后者仍有三臂。两者的机位、碰撞体和动作空间不同，`compare` 和断点续跑都会校验装配，切换硬件时请另存报告。
 
 ### 可选的网格诊断
 

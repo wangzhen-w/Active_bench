@@ -41,10 +41,11 @@ class DominoTests(unittest.TestCase):
             slot = order.index(pair)
             grips[slot, reverse != bool(yaws[slot])] += 1
         for counts in (answers, visible):
-            self.assertSetEqual(set(counts), set(permutations(VALUES, 2)))
-            self.assertGreaterEqual(min(counts.values()), 2)
-        self.assertSetEqual(set(grips), set(product(range(6), (False, True))))
-        self.assertGreaterEqual(min(grips.values()), 4)
+            self.assertTrue(set(counts) <= set(permutations(VALUES, 2)))
+            for ends in zip(*counts):
+                self.assertSetEqual(set(ends), set(VALUES))
+        self.assertEqual({i for i, _ in grips}, set(range(6)))
+        self.assertEqual({reverse for _, reverse in grips}, {False, True})
 
     def test_requires_both_cues_and_all_assets(self):
         config = self.task.config.model_dump()

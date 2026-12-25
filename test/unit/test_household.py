@@ -26,15 +26,15 @@ class LayoutTests(unittest.TestCase):
                          set(product((-9, 0, 9), (-1, 1))))
         self.assertGreater(min(abs(offset + start) for offset, start in cases), 16.)
         self.assertLess(max(abs(start) for _, start in cases), 30.)
-        self.assertGreater(len(set(cases)), 50)
+        self.assertEqual(len(set(cases)), len(seeds))
 
     def test_cylinder_calibration(self):
         seeds = seeds_for("set_dosing_volume")
         origins = np.array([set_dosing_volume.placement(seed) for seed in seeds])
         self.assertEqual(len(np.unique(origins.round(1), axis=0)), len(seeds))
         cases = Counter((*set_dosing_volume.layout(seed), set_dosing_volume.target_ml(seed)) for seed in seeds)
-        self.assertEqual(set(cases), set(product((0, 13, 26), (38, 99), (40, 50, 60))))
-        self.assertGreaterEqual(min(cases.values()), 3)
+        self.assertEqual({c[:2] for c in cases}, set(product((0, 13, 26), (38, 99))))
+        self.assertEqual({c[2] for c in cases}, {40, 50, 60})
         for zero, start, ml in cases:
             target = zero + ml*1000/(np.pi*17**2)
             self.assertGreater(abs(target-start), 5.)

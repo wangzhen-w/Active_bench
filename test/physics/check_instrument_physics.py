@@ -138,7 +138,8 @@ def trial(ctx, index, wrong):
     tasks = {}
     for name, (x, y) in DEVICES.items():
         task = tasks[name] = load_task(name)
-        seed = seeds_for(name)[index]
+        seeds = seeds_for(name)
+        seed = seeds[index % len(seeds)]
         # The two independent fixtures share a stage in this test. Move
         # each stand with its device and give it a distinct prim path.
         objects = task.config.objects
@@ -195,12 +196,11 @@ def trial(ctx, index, wrong):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--renderer-gpu", type=int, default=0)
-    # Cases 39 and 42 exercise the longest strokes with two 5 g and two 50 g weights.
-    parser.add_argument("--cases", nargs="+", type=int, default=[*range(6), 39, 42])
+    parser.add_argument("--cases", nargs="+", type=int, default=None)
     args = parser.parse_args()
     with application(args.renderer_gpu):
         import omni.usd
 
-        for index in args.cases:
+        for index in args.cases or range(max(len(seeds_for(name)) for name in DEVICES)):
             trial(omni.usd.get_context(), index, False)
         trial(omni.usd.get_context(), 0, True)

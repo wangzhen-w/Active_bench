@@ -10,6 +10,7 @@ import numpy as np
 from tasks.definitions.clear_spray_arm import BLADE_RADIUS_MM, BOWLS, TOOLS, layout, sweep_clearance
 from tasks.registry import load_task
 from test.layouts.bank import seeds_for
+from test.layouts.factors import assert_factors
 from test.physics.fixtures import Episode, pose
 
 NAME = "clear_spray_arm"
@@ -38,10 +39,10 @@ class SweepTests(unittest.TestCase):
             np.testing.assert_allclose(offset[:2], 0., atol=1e-8)
             self.assertTrue(6. < offset[2] < 10.)
 
-    def test_paired_layouts_span_the_whole_factorial_design(self):
+    def test_paired_layouts_only_swap_the_lower_blades(self):
         cfg = load_task(NAME, check_assets=False).config
-        self.assertCountEqual(map(layout, seeds_for(NAME)),
-                              product((-1, 1), (-1, 1), ("Medium", "Long"), (-8, 8), (206, 212, 218, 224)))
+        assert_factors(self, map(layout, seeds_for(NAME)),
+                       (-1, 1), (-1, 1), ("Medium", "Long"), (-8, 8), (206, 212, 218, 224))
         self.assertEqual(cfg.table, "robot_island")
         for seed in seeds_for(NAME):
             self.assertIn(seed ^ 1, seeds_for(NAME))

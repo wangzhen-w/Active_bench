@@ -1,6 +1,5 @@
 """Balanced layouts, USD assemblies and scoring boundaries of the stockroom tasks."""
 
-from collections import Counter
 from importlib.util import find_spec
 from itertools import product
 import json
@@ -18,6 +17,7 @@ from tasks.core.contact_sensors import ContactState
 from tasks.definitions import shelve_tray, stamp_carton
 from tasks.registry import load_task
 from test.layouts.bank import seeds_for
+from test.layouts.factors import assert_factors
 from test.physics.fixtures import Body, pose
 
 TASKS = ("shelve_tray", "stamp_carton")
@@ -25,13 +25,11 @@ USD = unittest.skipUnless(find_spec("pxr"), "Run with bash scripts/usd_python.sh
 
 
 class LayoutTests(unittest.TestCase):
-    def test_cartesian_evaluation_sets(self):
+    def test_transfer_and_stamp_choices(self):
         orientations = (0, 90, 180, 270)
-        combinations = product(orientations, stamp_carton.FACES)
-        self.assertEqual(Counter(stamp_carton.layout(s) for s in seeds_for("stamp_carton")),
-                         Counter({choice: 4 for choice in combinations}))
-        self.assertEqual({shelve_tray.layout(s) for s in seeds_for("shelve_tray")},
-                         set(product((0, 1, 2), (-22, 0, 22))))
+        assert_factors(self, map(stamp_carton.layout, seeds_for("stamp_carton")),
+                       orientations, stamp_carton.FACES)
+        assert_factors(self, map(shelve_tray.layout, seeds_for("shelve_tray")), (0, 1, 2), (-22, 0, 22))
 
     def test_require_the_right_parts_and_physical_limits(self):
         for name in TASKS:

@@ -95,7 +95,7 @@ tasks/
 | `max_steps` | 本回合允许的环境步数 |
 | `table` | 普通任务默认用矩形桌。落地设备或沙发前方用 `robot_island`。只有物件确实需要沿半环分布时才选 `annular_table`，尺寸见[工作台说明](scenes.md)，可选桌型见[场景配置测试](../test/unit/test_environment_config.py)。 |
 | `objects` | 物体名到初始配置的映射。`asset` 指向资产目录，`position` 为世界坐标，单位米，`yaw` 为绕 Z 轴的角度，单位度 |
-| `cue.kind` | `hidden` 表示关键信息隐藏或须交互才能取得。`viewpoint` 表示分辨、读数或几何对准依赖视角。`glare` 表示与反射方向相关的遮蔽或显现 |
+| `cue.kind` | `hidden` 表示关键信息被遮挡。`viewpoint` 表示分辨、读数或几何对准依赖视角。`glare` 表示与反射方向相关的遮蔽或显现。`probe` 表示操作物体或施加试探，后续动作取决于这次交互得到的证据 |
 | `cue.lamps` | 可选。光学机制依赖灯型时列出可用灯具。例如调音台用 `[bench_key, inspection_bars]`，拼搭板用 `[card_spot]` |
 | `cue.description` | 供设计者查重和分析的信息缺口，不发送给策略 |
 | `success` 等自定义字段 | 接触力、误差、动作限值和稳定时间等，字段名注明单位 |
@@ -113,6 +113,8 @@ tasks/
 
 `setup(stage, *, seed)` 在启动物理前放置物体、选择变体、读取功能基准并为需要受力证据的刚体启用 `report_contacts`。基类 `reset(simulation)` 在 0.4 s 落稳后清空判分结果，调用 `_reset(simulation)` 绑定刚体并重置历史。任务用 `_evaluate()` 返回 `Outcome(success, metrics, failure=None)`。基类 `evaluate()` 每个控制步保存一次结果。`check_success()` 可重复读取最近判定，无需触发物理步。默认每个决策帧有 10 次控制步，环境采用帧末结果。到达成功状态不会通知模型，提交或用完预算时才确认当时是否成功。应保存瞬时事件和不可恢复的失败，诊断只使用可写入 JSON 的值。
 
+需要颗粒或流体等附加物理特性时，任务可在 `simulation_options(stage)` 中提供上下文管理器。环境在创建物理场景后、初始化前进入，在停止仿真后退出。参考[罗勒浇水](../tasks/definitions/water_basil.py)和[粒子设置](../env/simulation/liquid.py)。场景的变体、隐藏答案和物体质量等始终留在任务内部。
+
 判分函数不能推进时间、改变物体动力学状态或根据得分给出视觉提示。若真实操作会留下可见结果，如[方向章的纸面印迹](../tasks/definitions/stamp_carton.py)，应由实际接触位置和朝向决定，即使方向错误也会留下印迹。
 
 在活动目标的当前局部坐标中判定几何关系。[Contacts](../tasks/core/contact_sensors.py) 区分手指触碰、同一夹爪两指同时接触和机器人连杆释放。检查支撑的方向和承重面。物体休眠后可能停止报告接触力，只有先前测到支撑且仍处于正确放置关系时才能沿用证据。更换邻接物体、拿起或离座时清除旧状态。可用 [StableRelease](../tasks/core/base_task.py) 计连续静止时间。
@@ -121,7 +123,7 @@ tasks/
 
 ### 选择开发样例
 
-把用于覆盖分支和反例的布局种子按任务名加入 [test/layouts/seeds.yaml](../test/layouts/seeds.yaml)，任务配置无需增加测试字段。当前每项有 64 个样例。先确定需要覆盖的条件，例如前后两枚砝码各自的质量和游码初位，再选出能覆盖这些组合的布局。只有测试工具读取这份表。已有演示所用的种子也应在表内，变动时同步核对镜头与指令。详见[开发检查](../test/guide.md)。
+把用于覆盖分支和反例的布局种子按任务名加入 [test/layouts/seeds.yaml](../test/layouts/seeds.yaml)，任务配置无需增加测试字段。开发阶段每项只保留少量样例。先挑出要求采取不同动作的分支，再加上最容易误判的反例。多因素任务分别覆盖各因素的取值，暂缓生成完整的组合。只有测试工具读取这份表。已有演示所用的种子也应在表内，变动时同步核对镜头与指令。详见[开发检查](../test/guide.md)。
 
 ### 编写专家动作
 

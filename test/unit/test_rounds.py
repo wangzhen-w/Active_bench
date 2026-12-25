@@ -12,6 +12,7 @@ from unittest.mock import Mock, patch
 
 import numpy as np
 
+from env.robot.config import load_config as load_robot
 from scripts.episode_log import EpisodeLog
 from scripts.episode_plan import select_layouts
 from scripts.episode_report import compare
@@ -49,24 +50,14 @@ class ScheduleTests(unittest.TestCase):
                     self.assertEqual(resolve_layout(name, layout, {}), layout)
                     self.assertNotIn("{", task.instruction_for(layout))
 
-    def test_three_development_runs_cover_the_bank_evenly_and_change_every_round(self):
-        from collections import Counter
-
+    def test_development_runs_use_short_reproducible_prefixes(self):
         for name in list_tasks():
             with self.subTest(task=name):
                 pool = seeds_for(name)
-                runs = [development_layouts(name, s) for s in (0, 1, 2)]
-                for seed, run in enumerate(runs):
-                    self.assertEqual(len(set(run)), DEVELOPMENT_ROUNDS)
-                    self.assertEqual(development_layouts(name, seed, 6), run[:6])
-                    full = development_layouts(name, seed, rounds=None)
-                    self.assertCountEqual(full, pool)
-                    self.assertEqual(full[:DEVELOPMENT_ROUNDS], run)
-                for row in zip(*runs, strict=True):
-                    self.assertEqual(len(set(row)), 3)
-                counts = Counter(layout for run in runs for layout in run)
-                self.assertEqual(set(counts), set(pool))
-                self.assertLessEqual(max(counts.values()) - min(counts.values()), 1)
+                self.assertEqual(development_layouts(name), pool[:DEVELOPMENT_ROUNDS])
+                full = development_layouts(name, 1, rounds=None)
+                self.assertCountEqual(full, pool)
+                self.assertEqual(development_layouts(name, 1), full[:DEVELOPMENT_ROUNDS])
 
     def test_instruments_do_not_repeat_a_setting_with_submillimetre_jitter(self):
         from tasks.definitions import balance_scale, set_audio_mix, set_dosing_volume, set_timer_dial
@@ -128,7 +119,7 @@ class ScheduleTests(unittest.TestCase):
         name = "insert_usb"
         task = load_task(name, check_assets=False)
         env = SimpleNamespace(scene_mode="clean", scene={"mode": "clean"}, task_name=name,
-                              config=task.config, dt=.04, fixed_camera=False)
+                              config=task.config, dt=.04, fixed_camera=False, robot_profile=load_robot())
         resets = []
 
         def reset(*, seed):

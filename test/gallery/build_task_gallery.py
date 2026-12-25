@@ -13,6 +13,7 @@ LABELS = {
     "hidden": "信息隐藏",
     "viewpoint": "视角影响判断",
     "glare": "镜面反射",
+    "probe": "主动试探",
 }
 STATES = {
     None: "仅换视角",

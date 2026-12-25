@@ -2,7 +2,6 @@
 
 from collections import Counter
 from importlib.util import find_spec
-from itertools import product
 import json
 from types import SimpleNamespace
 import unittest
@@ -15,6 +14,7 @@ from tasks.core.contact_sensors import ContactState
 from tasks.definitions.pack_spare_battery import BAYS, PACKS, fit, layout
 from tasks.registry import load_task
 from test.layouts.bank import seeds_for
+from test.layouts.factors import assert_factors
 from test.physics.fixtures import Body, pose
 
 USD = unittest.skipUnless(find_spec("pxr"), "Run via bash scripts/usd_python.sh")
@@ -25,7 +25,8 @@ class LayoutTests(unittest.TestCase):
     def test_balanced_placements(self):
         task = load_task(TASK)
         actual = Counter(layout(seed) for seed in seeds_for(TASK))
-        self.assertEqual(set(actual), set(product(BAYS, (-194, 194), (-90, 90))))
+        assert_factors(self, actual,
+                       BAYS, (-194, 194), (-90, 90))
         self.assertLessEqual(max(actual.values()) - min(actual.values()), 1)
         self.assertEqual(task.config.cue.kind, "glare")
         self.assertFalse(task.config.cue.paths)
