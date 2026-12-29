@@ -1,0 +1,14 @@
+tray_rack:
+  name: [tray rack, document cabinet]
+  color: [grey, slate grey]
+  material: [metal shelves, rubber feet]
+  size: [desktop]
+  shape: [stacked slots, open front]
+  function: [sorting document trays]
+handled_tray:
+  name: [parts tray, pull-out tray]
+  color: [orange, bright orange]
+  material: [a moulded plastic grip, plastic tray walls]
+  size: [handheld]
+  shape: [shallow rectangle, protruding handle]
+  function: [carrying small items]

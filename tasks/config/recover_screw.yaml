@@ -1,0 +1,18 @@
+instruction: I dropped a little screw on the metal work mat. Find it and put it in the orange dish.
+max_steps: 1250
+room: maker_workshop
+objects:
+  Mat: {asset: steel_work_pad, position: [-0.020, 0.035, 0.76504]}
+  Screw: {asset: cap_screw, position: [-0.035, -0.021, 0.77220]}
+  Torch: {asset: inspection_torch, position: [-0.162, 0.192, 0.78433]}
+  Dish: {asset: parts_cup, position: [-0.119, -0.261, 0.76504]}
+cue:
+  kind: probe
+  lamps: [rear_fill]
+  description: Light grazing the steel makes a small fastener cast a long, moving shadow.
+success:
+  contact_n: 0.00035
+  support_n: 0.0018
+  linear_mm_s: 4
+  angular_rad_s: 0.8
+  stable_s: 0.55

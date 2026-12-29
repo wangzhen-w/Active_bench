@@ -1,0 +1,6 @@
+find_album:
+  seed: 8
+  note: 从中段拨开 CD，读到 PIER 就往前找。读到 ECHO 后改向后翻，找到 MIRA，夹住碟片边缘，标签朝上放入托盘后松手。
+  moments:
+    - ["read 0",0,"PIER 在 MIRA 之后"]
+    - ["seat disc",0,"找到 MIRA，标签朝上放进 CD 机"]

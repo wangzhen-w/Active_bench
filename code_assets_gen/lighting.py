@@ -9,6 +9,7 @@ from env.paths import ASSETS
 from code_assets_gen.objects.craft import lathe
 from code_assets_gen.objects.model import box, plate, union
 from code_assets_gen.scene_models import StaticModel, cylinder
+from code_assets_gen.rooms.placement import ARCADE
 
 
 @dataclass(frozen=True)
@@ -23,6 +24,11 @@ class Panorama:
 # Select the view through the actual apertures. Use separate gains because the
 # maps have different radiance scales. Each orientation is fixed across tasks.
 DAYLIGHT = {
+    "arcade_hall": {
+        "overcast": Panorama("schadowplatz_2k.hdr", 620, 145+ARCADE.yaw),
+        "cloudy": Panorama("modern_buildings_2k.hdr", 705, 52+ARCADE.yaw),
+        "sunny": Panorama("wide_street_02_2k.hdr", 2140, 139+ARCADE.yaw),
+    },
     "maker_workshop": {
         "overcast": Panorama("overcast_industrial_courtyard_4k.hdr", 1960, 134),
         "cloudy": Panorama("factory_yard_2k.hdr", 1840, 292),
@@ -56,6 +62,11 @@ class WindowLight:
 # from the work area towards an open pane. These are lighting estimates, without
 # photometric calibration of the camera or an attempt to reconstruct an HDR's sun.
 WINDOWS = {
+    # The shopfront is behind the player. Its opposite wall is reserved for cabinets.
+    "arcade_hall": (
+        WindowLight((-3.265, .85, 1.425), (0, -90, 0), 2.36, 3.30, 520),
+        WindowLight((-.56, 2.975, 2.415), (-90, 0, 0), 3.02, .56, 810),
+    ),
     "maker_workshop": (
         WindowLight((0, 2.995, 2.64), (-90, 0, 0), 3.80, .86, 1430),
         WindowLight((2.375, -1.36, 2.145), (0, 90, 0), 1.49, 2.44, 960),
@@ -71,6 +82,7 @@ WINDOWS = {
 }
 
 KEYS = {
+    "arcade_hall": ((-3.34, 1.62, 1.19), 1110),
     "maker_workshop": ((2.46, -1.56, 1.32), 1990),
     "inspection_lab": ((.81, 2.29, .76), 2040),
     "pantry_studio": ((.68, -2.45, 1.06), 2420),
@@ -81,6 +93,8 @@ def window_sources(stage, room, weather):
     # Inherit the selected environment but never the rotation used to frame its panorama.
     group = UsdGeom.Xform.Define(stage, "/Environment/Daylight")
     group.SetResetXformStack(True)
+    if room == "arcade_hall":
+        ARCADE.place(group)
     key_scale, angle, kelvin, sky_scale = {
         "overcast": (.88, 7.5, 5900, 1.12),
         "cloudy": (1., 5., 5400, 1.),
@@ -162,6 +176,7 @@ RIGS = {
 
 
 ROOM_FILLS = {
+    "arcade_hall": Panel("Panel", 0, 480, 1180, 4110, 4100),
     "maker_workshop": Panel("Panel", 0, 320, 1280, 8510, 4670),
     "inspection_lab": Panel("Panel", 0, 560, 1120, 4820, 5610),
     "pantry_studio": Panel("Panel", 0, 390, 820, 4260, 3960),

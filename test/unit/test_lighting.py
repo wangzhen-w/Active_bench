@@ -233,7 +233,7 @@ class LightingTests(unittest.TestCase):
             accents = [(p.GetTypeName(), p.GetAttribute("inputs:intensity").Get(),
                         p.GetAttribute("inputs:exposure").Get())
                        for p in lights.GetChildren() if p.IsA(UsdLux.RectLight)]
-            self.assertEqual(len(accents), 2 if room == "pantry_studio" else 1)
+            self.assertEqual(len(accents), {"pantry_studio": 2, "arcade_hall": 34}.get(room, 1))
             fills += accents
             for lamp, fixture in profile["lamps"]["choices"].items():
                 lamps = light_settings(Usd.Stage.Open(str(fixture)))

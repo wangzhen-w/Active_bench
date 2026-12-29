@@ -41,7 +41,9 @@ class Rehearsal(TaskEnv):
 
 
 def run_one(root, name, seed=None, mode="probe", verbose=True, check_contacts=False,
-            video_fps=DEFAULT_VIDEO_FPS, *, fixed_camera=False):
+            video_fps=DEFAULT_VIDEO_FPS, *, fixed_camera=False, extra_renders=0):
+    if extra_renders < 0 or (extra_renders and mode != "record"):
+        raise ValueError("Extra renders must be nonnegative and are only available for recordings")
     if fixed_camera and mode == "record":
         raise ValueError("A published recording must follow its camera path")
     seed = CATALOG[name]["seed"] if seed is None else seed
@@ -55,6 +57,8 @@ def run_one(root, name, seed=None, mode="probe", verbose=True, check_contacts=Fa
             raise ValueError("Use a registered layout for the demonstration")
         if check_contacts:
             enable_arm_reports(env)
+        if mode == "record":
+            env.extra_renders = extra_renders
         obs, _ = env.reset(seed=seed)
         if env._task.check_success():
             raise RuntimeError(f"{name} seed {seed} was already solved at reset")
@@ -88,6 +92,7 @@ def run_one(root, name, seed=None, mode="probe", verbose=True, check_contacts=Fa
                 instruction=obs["instruction"],
                 time_step=env.dt,
                 antialiasing=env._env.simulation_settings.antialiasing,
+                extra_renders=extra_renders,
                 phases=p.notes,
                 views=p.view_starts,
                 result=result,
@@ -139,7 +144,7 @@ def take_dir(folder, task, seed):
     return folder / "takes" / task / str(seed)
 
 
-def jobs(folder, cases, *, resume, standalone, check_contacts=False, video_fps=DEFAULT_VIDEO_FPS):
+def jobs(folder, cases, *, resume, standalone, check_contacts=False, video_fps=DEFAULT_VIDEO_FPS, extra_renders=0):
     """Only skip matching, verified movies when resuming an interrupted run."""
     from test.demos.check import check
 
@@ -162,17 +167,17 @@ def jobs(folder, cases, *, resume, standalone, check_contacts=False, video_fps=D
                 raise ValueError(f"Wrong capture in {target}")
             if record["fps"] != video_fps:
                 raise ValueError(f"Expected {video_fps} fps in {target}. Use a fresh recording directory.")
+            if record.get("extra_renders", 0) != extra_renders:
+                raise ValueError(f"Expected {extra_renders} extra renders per frame in {target}.")
             if record.get("antialiasing") != antialiasing:
                 raise ValueError(f"Expected antialiasing {antialiasing} in {target}. Use a fresh recording directory.")
-            if check_contacts:
-                contacts = record.get("arm_contacts")
-                if not contacts or not all(entry["allowed"] for entry in contacts.values()):
-                    raise ValueError(f"No passing contact report in {target}. Use a fresh recording directory.")
+            if check_contacts and not record.get("arm_contacts"):
+                raise ValueError(f"No contact report in {target}. Use a fresh recording directory.")
     return todo
 
 
 def render(folder, cases, *, mode, verbose, standalone, suite, check_contacts=False,
-           video_fps=DEFAULT_VIDEO_FPS, fixed_camera=False):
+           video_fps=DEFAULT_VIDEO_FPS, fixed_camera=False, extra_renders=0):
     import shutil
     import tempfile
 
@@ -184,7 +189,7 @@ def render(folder, cases, *, mode, verbose, standalone, suite, check_contacts=Fa
         take = Path(tempfile.mkdtemp(prefix=f"{task}-{seed}-", dir=folder))
         print(f"Running {task} seed {seed} in {take}", flush=True)
         result = run_one(take, task, seed=seed, mode=mode, verbose=verbose, check_contacts=check_contacts,
-                         video_fps=video_fps, fixed_camera=fixed_camera)
+                         video_fps=video_fps, fixed_camera=fixed_camera, extra_renders=extra_renders)
         if not result["success"]:
             # Keep evidence for diagnosis. Never put a failed take in the index.
             failed.append(f"{task} seed {seed}")
@@ -210,7 +215,7 @@ def render(folder, cases, *, mode, verbose, standalone, suite, check_contacts=Fa
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("output", type=Path)
-    parser.add_argument("tasks", nargs="*", help="Task names, core, probes or all (default)")
+    parser.add_argument("tasks", nargs="*", help="Task names, core or all (default)")
     parser.add_argument(
         "--mode",
         choices=["record", "sample", "probe"],
@@ -223,6 +228,8 @@ def main():
     parser.add_argument("--resume", action="store_true", help="Verify and reuse existing published movies")
     parser.add_argument("--video-fps", type=int, choices=VIDEO_RATES, default=DEFAULT_VIDEO_FPS,
                         help="Record at 25 or 50 fps (default). Commands always run at 25 Hz.")
+    parser.add_argument("--extra-renders", type=int, default=0,
+                        help="Additional RTX passes at the same physical pose before saving each video frame")
     parser.add_argument("--log-phases", action="store_true", help="Log privileged waypoint diagnostics")
     parser.add_argument("--check-contacts", action="store_true",
                         help="Report gripper loads and fail on other robot contacts during execution")
@@ -233,6 +240,8 @@ def main():
     suite = args.tasks[0] if len(args.tasks) == 1 and args.tasks[0] in DEMO_SUITES else "all"
     if args.resume and args.mode != "record":
         parser.error("--resume requires --mode record")
+    if args.extra_renders < 0 or (args.extra_renders and args.mode != "record"):
+        parser.error("--extra-renders requires a nonnegative count and --mode record")
     if args.fixed_camera and args.mode == "record":
         parser.error("--fixed-camera is for --mode probe or --mode sample")
     standalone = args.seed is not None or args.all_layouts
@@ -245,11 +254,12 @@ def main():
     folder.mkdir(parents=True, exist_ok=True)
     if args.mode == "record":
         cases = jobs(folder, cases, resume=args.resume, standalone=standalone,
-                     check_contacts=args.check_contacts, video_fps=args.video_fps)
+                     check_contacts=args.check_contacts, video_fps=args.video_fps, extra_renders=args.extra_renders)
     if cases:
         with application(args.renderer_gpu):
             render(folder, cases, mode=args.mode, verbose=args.log_phases, standalone=standalone, suite=suite,
-                   check_contacts=args.check_contacts, video_fps=args.video_fps, fixed_camera=args.fixed_camera)
+                   check_contacts=args.check_contacts, video_fps=args.video_fps, fixed_camera=args.fixed_camera,
+                   extra_renders=args.extra_renders)
     elif not standalone:
         from test.demos.gallery import build
 

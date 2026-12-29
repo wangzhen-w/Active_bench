@@ -1,4 +1,4 @@
-"""Offline USD and geometry checks for the three editable interiors."""
+"""Offline USD and geometry checks for the editable interiors."""
 
 from importlib import import_module
 import unittest
@@ -52,8 +52,9 @@ class RoomTests(unittest.TestCase):
                 lights = root.GetChild("Lights")
                 self.assertTrue(lights.GetChild("Studio").IsA(UsdLux.DomeLight))
                 x, z = np.array(room.fill_mount) / 1000
-                for name, xyz in (("CeilingMount", (0., 0., 2.6)), ("RoomFillEast", (x, 0., z)),
-                                  ("RoomFillWest", (-x, 0., z))):
+                for name, xyz in (("CeilingMount", (0., 0., 2.6)),
+                                  ("RoomFillEast", room.placement.point(x, 0., z)),
+                                  ("RoomFillWest", room.placement.point(-x, 0., z))):
                     support = lights.GetChild(name)
                     world = UsdGeom.Xformable(support).ComputeLocalToWorldTransform(0)
                     np.testing.assert_allclose(world.ExtractTranslation(), xyz, atol=1e-7)
@@ -65,7 +66,7 @@ class RoomTests(unittest.TestCase):
                     light = UsdLux.RectLight(lights.GetChild(name))
                     self.assertTrue(light)
                     pos = light.ComputeLocalToWorldTransform(0).ExtractTranslation()
-                    np.testing.assert_allclose(pos, np.array([x, y, z])*.001, atol=1e-7)
+                    np.testing.assert_allclose(pos, room.placement.point(x/1000, y/1000, z/1000), atol=1e-7)
                     self.assertAlmostEqual(light.GetWidthAttr().Get(), width*.001, places=6)
                     self.assertAlmostEqual(light.GetHeightAttr().Get(), height*.001, places=6)
                     self.assertTrue(light.GetEnableColorTemperatureAttr().Get())
@@ -147,6 +148,104 @@ class RoomTests(unittest.TestCase):
                     self.assertTrue(np.all(hi[:2] < (1., 1.15)))
                     np.testing.assert_allclose([lo[2], hi[2]], [0., .765], atol=1e-6)
 
+    def test_arcade_is_only_loaded_on_request(self):
+        from pxr import Usd
+        from env.scene.composition import compose_scene
+        from env.scene.layout import load_scene_preset, select_layout
+        from env.seed import sample_choice
+
+        preset = load_scene_preset()
+        general = ("maker_workshop", "inspection_lab", "pantry_studio")
+        # Adding the arcade must leave every ordinary room draw paired with
+        # the same setting as before, including tasks which request an island.
+        for seed in range(18):
+            room, *_ = select_layout("random", "random", seed, {}, {"table": ["robot_island"]}, preset=preset)
+            self.assertEqual(room, sample_choice(seed, "room", general))
+        stage = Usd.Stage.CreateInMemory()
+        for options in ({"room": "arcade_hall"}, {"limits": {"room": ["arcade_hall"]}},
+                        {"mode": "random", "seed": 23, "limits": {"room": ["arcade_hall"]}}):
+            with self.subTest(options=options):
+                compose_scene(stage, **options)
+                world = stage.GetDefaultPrim()
+                self.assertEqual(world.GetCustomDataByKey("activeBench:room"), "arcade_hall")
+                self.assertEqual(world.GetVariantSet("table").GetVariantSelection(), "robot_island")
+                settings = world.GetCustomDataByKey("activeBench:environment")
+                self.assertIn(settings["finish"], ("warm_gray_metal", "satin_metal"))
+                self.assertTrue(stage.GetPrimAtPath("/World/Table/island"))
+                self.assertFalse(stage.GetPrimAtPath("/World/Table/tabletop"))
+        compose_scene(stage)
+        self.assertFalse(stage.GetPrimAtPath("/World/Room/Bay01"))
+        self.assertEqual(stage.GetDefaultPrim().GetVariantSet("table").GetVariantSelection(), "rectangular_table")
+
+    def test_arcade_display_stock_is_supported(self):
+        """Each sewn prize rests on a physical shelf, with no extra dynamic bodies in the scene."""
+        from pxr import Usd, UsdGeom, UsdPhysics
+
+        room = next(r for r in self.rooms if r.name == "arcade_hall")
+        stage = Usd.Stage.Open(str(ASSETS / "room" / room.name / "room.usda"))
+        home = stage.GetDefaultPrim().GetChild("Room")
+        cache = UsdGeom.BBoxCache(0, ["default", "render"])
+        shelves = {}
+        for group, label, solid in contact_parts(room):
+            if group.startswith(("Bay", "Capsule")) and "/PlushContact/" not in label:
+                shelves.setdefault(group, []).append(solid)
+        self.assertGreater(len(room.displays), 1)
+        for path, _, colour, centre, _, _ in room.displays:
+            with self.subTest(prize=path):
+                group, name = path.split("/")
+                prize = home.GetChild(group).GetChild(name)
+                self.assertEqual(prize.GetVariantSet("coat").GetVariantSelection(), colour)
+                self.assertFalse(any(p.HasAPI(UsdPhysics.RigidBodyAPI) for p in Usd.PrimRange(prize)))
+                bounds = cache.ComputeWorldBound(prize).ComputeAlignedRange()
+                self.assertAlmostEqual(bounds.GetMin()[2], centre[2]*.001, places=5)
+                delta = np.array([0., 0., .1])
+                self.assertTrue(any(s.ray_cast(centre+delta, centre-delta) for s in shelves[group]))
+
+    def test_arcade_cases_are_glazed_and_lit_from_inside(self):
+        from pxr import Gf, Usd, UsdGeom, UsdLux, UsdPhysics
+
+        stage = Usd.Stage.Open(str(ASSETS / "room" / "arcade_hall" / "room.usda"))
+        root = stage.GetDefaultPrim()
+        panes = [p for p in stage.Traverse() if p.GetName() == "CaseGlass" and p.IsA(UsdGeom.Mesh)]
+        self.assertGreater(len(panes), 1)
+        for glass in panes:
+            group = glass.GetParent()
+            self.assertTrue(glass.HasAPI(UsdPhysics.CollisionAPI))
+            self.assertTrue(glass.GetAttribute("primvars:doNotCastShadows").Get())
+            if not group.GetName().startswith("Bay"):
+                continue
+            centre = np.mean(UsdGeom.Mesh(glass).GetExtentAttr().Get(), axis=0)
+            world_to_case = UsdGeom.Xformable(glass).ComputeLocalToWorldTransform(0).GetInverse()
+            for side in ("LeftStrip", "RightStrip"):
+                strip = UsdLux.RectLight(root.GetChild("Lights").GetChild(group.GetName()+side))
+                transform = strip.ComputeLocalToWorldTransform(0)*world_to_case
+                beam = np.asarray(transform.TransformDir(Gf.Vec3d(0., 0., -1.)))
+                target = centre-np.asarray(transform.ExtractTranslation())
+                self.assertGreater(np.dot(beam, target), .8*np.linalg.norm(target))
+
+    def test_arcade_window_lights_fit_the_glazing(self):
+        """Daylight panels sit just inside the glazed storefront and high windows, facing into the shop."""
+        from pxr import Gf, Usd, UsdGeom, UsdLux
+
+        stage = Usd.Stage.Open(str(ASSETS / "room" / "arcade_hall" / "room.usda"))
+        root = stage.GetDefaultPrim().GetPath()
+        for number, wall in enumerate(("RearWall", "LeftWall"), 1):
+            with self.subTest(wall=wall):
+                glass = UsdGeom.Mesh.Get(stage, root.AppendPath(f"Room/{wall}/thin_window_glass"))
+                lo, hi = np.asarray(glass.GetExtentAttr().Get())
+                light = UsdLux.RectLight.Get(stage, root.AppendPath(f"Lights/Studio/Daylight/Window{number}"))
+                transform = light.ComputeLocalToWorldTransform(0)*glass.ComputeLocalToWorldTransform(0).GetInverse()
+                centre = np.asarray(transform.ExtractTranslation())
+                inward = np.asarray(transform.TransformDir(Gf.Vec3d(0., 0., -1.)))
+                # Glass is recessed into the wall, the emitter clears the window fittings.
+                gap = np.dot(centre - (lo+hi)/2, inward)
+                self.assertTrue(0 < gap < .2)
+                self.assertLess(np.dot(centre, inward), 0.)
+                for side in (-.5, .5):
+                    corner = Gf.Vec3d(light.GetWidthAttr().Get()*side, light.GetHeightAttr().Get()*side, 0.)
+                    projected = np.asarray(transform.Transform(corner)) - gap*inward
+                    self.assertTrue(np.all((lo <= projected) & (projected <= hi)))
+
     def test_island_keeps_the_space_ahead_clear(self):
         from pxr import Usd, UsdGeom, UsdPhysics
         from env.environment import Environment
@@ -201,9 +300,11 @@ class RoomTests(unittest.TestCase):
 
         # Allow 0.1 mm for tessellation and float export. One cubic millimetre admits weld seams.
         tolerance = .1
-        work_area = Manifold.cube((2000, 2300, 2300)).translate((-1000, -1150, 1))
+        envelope = Manifold.cube((2000, 2300, 2300)).translate((-1000, -1150, 1))
         for room in self.rooms:
             with self.subTest(room=room.name):
+                offset = room.placement.offset_y * 1000
+                work_area = envelope.translate((0, -offset, 0)).rotate((0, 0, -room.placement.yaw))
                 groups, labels, shapes = zip(*contact_parts(room))
                 bounds = np.asarray([shape.bounding_box() for shape in shapes])
                 low, high = bounds[:, :3], bounds[:, 3:]

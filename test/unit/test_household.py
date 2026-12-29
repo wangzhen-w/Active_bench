@@ -10,7 +10,7 @@ import numpy as np
 import torch
 
 from tasks.core.contact_sensors import Contacts
-from tasks.definitions import fit_clevis_pin, serve_tea_tin, set_dosing_volume
+from tasks.definitions import fit_clevis_pin
 from tasks.registry import load_task
 from test.layouts.bank import seeds_for
 from test.physics.fixtures import Episode, pose
@@ -28,18 +28,6 @@ class LayoutTests(unittest.TestCase):
         self.assertLess(max(abs(start) for _, start in cases), 30.)
         self.assertEqual(len(set(cases)), len(seeds))
 
-    def test_cylinder_calibration(self):
-        seeds = seeds_for("set_dosing_volume")
-        origins = np.array([set_dosing_volume.placement(seed) for seed in seeds])
-        self.assertEqual(len(np.unique(origins.round(1), axis=0)), len(seeds))
-        cases = Counter((*set_dosing_volume.layout(seed), set_dosing_volume.target_ml(seed)) for seed in seeds)
-        self.assertEqual({c[:2] for c in cases}, set(product((0, 13, 26), (38, 99))))
-        self.assertEqual({c[2] for c in cases}, {40, 50, 60})
-        for zero, start, ml in cases:
-            target = zero + ml*1000/(np.pi*17**2)
-            self.assertGreater(abs(target-start), 5.)
-            self.assertAlmostEqual(set_dosing_volume.capacity_ml(target, zero-113), ml)
-            self.assertGreater(set_dosing_volume.capacity_ml(target+2, zero-113), ml+1.5)
 
     def test_distant_arm_links_cannot_form_a_grasp(self):
         sensor = Contacts.__new__(Contacts)
@@ -60,24 +48,6 @@ class LayoutTests(unittest.TestCase):
         self.assertFalse(sensor.read(.02).pinched)
         force[0, 3, 0] = -1.
         self.assertTrue(sensor.read(.02).pinched)
-
-    @USD
-    def test_slide_rounding_at_limits(self):
-        from pxr import Usd
-
-        from tasks.core.instrument_task import set_slide_start
-
-        for end in (34, 109, 109.01):
-            stage = Usd.Stage.CreateInMemory()
-            task = load_task("set_dosing_volume")
-            task.setup(stage, seed=0)
-            plunger = task.device.GetChild("Plunger")
-            if end > 109:
-                with self.assertRaises(ValueError):
-                    set_slide_start(plunger, end)
-            else:
-                set_slide_start(plunger, end)
-                self.assertAlmostEqual(plunger.GetAttribute("xformOp:translate").Get()[0], end*.001)
 
 
 @USD
@@ -101,66 +71,3 @@ class ScoringTests(unittest.TestCase):
             self.assertFalse(e.wait().success)
             e.bodies["Clevis/Pin"].set(base @ pose(0, 36, axis_z))
             self.assertTrue(e.wait().success)
-
-    def test_measuring_volume_uses_selected_zero_and_requires_release(self):
-        for seed in seeds_for("set_dosing_volume"):
-            e = Episode("set_dosing_volume", seed)
-            zero, _ = set_dosing_volume.layout(seed)
-            base = e.start["Measure/Frame"]
-            ml = set_dosing_volume.target_ml(seed)
-            self.assertIn(f" {ml} mL", e.task.instruction)
-            self.assertNotIn("{", e.task.instruction)
-            x = zero + ml*1000/(np.pi*17**2)
-            e.bodies["Measure/Plunger"].set(base @ pose(x, 0, 64))
-            self.assertFalse(e.wait().success)
-            e.fingers["Measure/Plunger"] = 1
-            self.assertFalse(e.wait().success)
-            e.fingers.clear()
-            e.bodies["Measure/Plunger"].set(base @ pose(x + 2., 0, 64))
-            self.assertFalse(e.wait().success)
-            e.bodies["Measure/Plunger"].set(base @ pose(x, 0, 64))
-            result = e.wait()
-            self.assertTrue(result.success, result)
-            self.assertAlmostEqual(result.metrics["capacity_ml"], ml, places=4)
-
-    def test_serve_correct_blend_then_close_drawer(self):
-        for seed in seeds_for("serve_tea_tin"):
-            e = Episode("serve_tea_tin", seed)
-            drawer = e.task.objects["Chest"].GetChild("Drawer")
-            order = drawer.GetVariantSet("Order").GetVariantSelection().split("_")
-            key = serve_tea_tin.TINS[order.index("MINT")]
-            for tin in serve_tea_tin.TINS:
-                self.assertFalse(e.task.objects[tin].GetVariantSets().GetNames())
-            e.fingers["Chest/Drawer"] = 1
-            for name in ("Chest/Drawer", *serve_tea_tin.TINS):
-                e.bodies[name].set(pose(x=-116) @ e.start[name])
-            self.assertTrue(e.tick().metrics["opened"])
-            e.fingers = {key: 2}
-            e.bodies[key].set(pose(x=-116, z=75) @ e.start[key])
-            self.assertTrue(e.tick().metrics["lifted"])
-            e.fingers.clear()
-            e.bodies[key].set(e.start["Saucer"] @ e.task._centre)
-            e.loads[key, "Saucer"] = 1.
-            status = e.wait()
-            self.assertFalse(status.success)
-            self.assertTrue(status.metrics["served"])
-            e.loads.clear()
-            e.bodies["Chest/Drawer"].set(e.start["Chest/Drawer"])
-            self.assertFalse(e.tick().metrics["others_in_place"])
-            for other in set(serve_tea_tin.TINS)-{key}:
-                e.bodies[other].set(e.start[other])
-            self.assertTrue(e.wait().success)
-
-    def test_tea_rejects_overhang_wrong_tin_and_unopened_drawer(self):
-        e = Episode("serve_tea_tin")
-        plate = e.start["Saucer"] @ e.task._centre
-        item = e.task._item
-        other = next(k for k in serve_tea_tin.TINS if k != item)
-        e.bodies[other].set(plate)
-        self.assertFalse(e.tick().metrics["served"])
-        e.bodies[other].set(e.start[other])
-        e.bodies[item].set(plate @ pose(x=17))
-        self.assertFalse(e.tick().metrics["served"])
-        e.bodies[item].set(plate)
-        e.loads[item, "Saucer"] = 1.
-        self.assertFalse(e.wait().success)

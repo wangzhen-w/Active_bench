@@ -13,7 +13,7 @@ LABELS = {
     "hidden": "信息隐藏",
     "viewpoint": "视角影响判断",
     "glare": "镜面反射",
-    "probe": "主动试探",
+    "probe": "主动试探与借物观察",
 }
 STATES = {
     None: "仅换视角",
@@ -106,7 +106,8 @@ def build(directory, archive=False, *, studio=False):
 
     html = Path(__file__).with_name("task_gallery.html").read_text(encoding="utf-8")
     html = html.replace("<!--OPTIONS-->", "".join(options)).replace("<!--PAGES-->", "\n".join(pages))
-    html = html.replace("{{COUNT}}", str(len(pages))).replace("{{SHOTS}}", str(len(files)-4*len(pages)))
+    summary = f"{len(pages)} 项评测任务"
+    html = html.replace("{{COUNT}}", summary).replace("{{SHOTS}}", str(len(files)-4*len(pages)))
     filters = [f'<button data-kind="all" aria-pressed="true">全部 {len(pages)}</button>']
     filters.extend(f'<button data-kind="{k}" aria-pressed="false">{v} {counts[k]}</button>'
                    for k, v in LABELS.items() if counts[k])

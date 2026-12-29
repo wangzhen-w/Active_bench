@@ -1,0 +1,28 @@
+basil_planter/sweet:
+  name: ["basil plant","potted herb"]
+  color: ["green","leafy green"]
+  material: ["a terracotta planter","saucer","potting mix"]
+  size: ["small"]
+  shape: ["tapered pot"]
+  function: ["growing basil"]
+basil_planter/genovese:
+  name: ["basil plant","potted herb"]
+  color: ["green","leafy green"]
+  material: ["a terracotta planter","saucer","potting mix"]
+  size: ["small"]
+  shape: ["tapered pot"]
+  function: ["growing basil"]
+basil_stake:
+  name: ["wooden stake","plant marker"]
+  color: ["pale","light brown"]
+  material: ["a rounded wooden end","birch"]
+  size: ["short"]
+  shape: ["flat stick"]
+  function: ["checking potting mix"]
+celadon_cup:
+  name: ["porcelain cup","water cup"]
+  color: ["celadon","pale green"]
+  material: ["a pair of dark green bands","glazed stoneware"]
+  size: ["small"]
+  shape: ["cylindrical"]
+  function: ["watering plants"]

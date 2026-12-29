@@ -7,16 +7,33 @@ import numpy as np
 import torch
 import yaml
 
-from env.paths import ASSETS
 from env.scene.composition import compose_scene
 from env.simulation.runtime import application
 from test.layouts.scenes import wide_preset
-from test.physics.fixtures import add, physics
+from test.physics.fixtures import physics
 
 
-def material(asset, name):
-    path = ASSETS / "object" / asset / "properties.yaml"
-    return yaml.safe_load(path.read_text())["materials"][name]
+def slide_probes(stage, names):
+    """Use fixed 48 × 24 × 8 mm polymer coupons independent of task assets."""
+    from pxr import Gf, PhysxSchema, UsdGeom, UsdPhysics, UsdShade
+
+    stock = UsdShade.Material.Define(stage, "/World/SliderMaterial")
+    material = UsdPhysics.MaterialAPI.Apply(stock.GetPrim())
+    material.CreateStaticFrictionAttr(.43)
+    material.CreateDynamicFrictionAttr(.31)
+    material.CreateRestitutionAttr(.18)
+    for i, name in enumerate(names):
+        tile = UsdGeom.Cube.Define(stage, "/World/"+name)
+        tile.CreateSizeAttr(1.)
+        tile.AddTranslateOp().Set(Gf.Vec3d(-.090, i*.090, .76904))
+        tile.AddScaleOp().Set(Gf.Vec3f(.048, .024, .008))
+        prim = tile.GetPrim()
+        UsdPhysics.RigidBodyAPI.Apply(prim)
+        UsdPhysics.MassAPI.Apply(prim).CreateDensityAttr(1190.)
+        UsdPhysics.CollisionAPI.Apply(prim)
+        PhysxSchema.PhysxCollisionAPI.Apply(prim).CreateContactOffsetAttr(.00004)
+        UsdShade.MaterialBindingAPI.Apply(prim).Bind(stock, materialPurpose="physics")
+    return material.GetStaticFrictionAttr().Get()
 
 
 def drop_probe(stage):
@@ -47,11 +64,10 @@ def trial(ctx, preset, finish):
                   table="rectangular_table", finish=finish)
     rebound = drop_probe(stage)
     tile_ids = ("Light", "Probe", "Heavy")
-    for i, name in enumerate(tile_ids):
-        add(stage, name, "domino_tile", -90, i * 90, 8)
+    friction = slide_probes(stage, tile_ids)
 
     surface = SURFACES[finish]
-    mu = (surface.static + material("domino_tile", "Ivory")["static"]) / 2
+    mu = (surface.static + friction) / 2
     expected_bounce = (surface.restitution + rebound) / 2
     # A distributed friction patch can slip before the nominal static limit.
     # Bracket that limit and also use an identical force across all finishes.

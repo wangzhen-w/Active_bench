@@ -57,6 +57,8 @@ def plaster(name):
         "plaster": ((.674, .649, .597), 1.1),
         "warm_plaster": ((.824, .788, .727), .37),
         "ivory_paint": ((.869, .861, .825), .35),
+        "rose_plaster": ((.963, .773, .751), .34),
+        "peach_plaster": ((.981, .789, .723), .32),
     }[name]
     base = scan("painted_plaster_wall", 2048)
     grain = scan("white_plaster_02", 2048, quarter_turn=True)

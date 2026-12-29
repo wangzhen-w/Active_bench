@@ -106,9 +106,16 @@ def configure_robot_dynamics(robot):
 def _scene_config(stage):
     """Bind Lab assets to the assembled USD, retaining its poses and drive settings."""
     from isaaclab.actuators import ImplicitActuatorCfg
-    from isaaclab.assets import ArticulationCfg, RigidObjectCfg
+    from isaaclab.assets import ArticulationCfg, RigidObject, RigidObjectCfg
     from isaaclab.scene import InteractiveSceneCfg
     from pxr import Usd, UsdGeom, UsdPhysics
+
+    class KinematicFixture(RigidObject):
+        # Lab 2.3 resets every rigid object's velocity. PhysX rejects even a
+        # zero velocity write on kinematic fixtures. Their pose sets the state.
+        def write_root_velocity_to_sim(self, root_velocity, env_ids=None):
+            if root_velocity.any():
+                raise ValueError("A kinematic fixture cannot be given a reset velocity.")
 
     cfg = InteractiveSceneCfg(num_envs=1, env_spacing=0., replicate_physics=False,
                               filter_collisions=False)
@@ -144,6 +151,7 @@ def _scene_config(stage):
             rotation = pose.ExtractRotationQuat().GetNormalized()
             body = UsdPhysics.RigidBodyAPI(prim)
             asset = RigidObjectCfg(
+                class_type=KinematicFixture if body.GetKinematicEnabledAttr().Get() else RigidObject,
                 prim_path=str(path), spawn=None,
                 init_state=RigidObjectCfg.InitialStateCfg(
                     pos=tuple(pose.ExtractTranslation()), rot=(rotation.GetReal(), *rotation.GetImaginary()),

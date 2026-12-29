@@ -12,9 +12,9 @@ from tasks.core.transfer_task import WorkstationConfig, arrange, tilt_deg
 
 
 def layout(seed):
-    return (sample_choice(seed, "photo.page", (-62, -40)),
-            sample_choice(seed, "photo.side", (-14, 14)),
-            sample_choice(seed, "photo.skew", (-8, 8)))
+    return (sample_choice(seed, "photo.page", (-69, -48)),
+            sample_choice(seed, "photo.side", (-20, 20)),
+            sample_choice(seed, "photo.skew", (-10, 10)))
 
 
 def stand(seed):
@@ -65,8 +65,8 @@ class PhotographHomework(BaseTask):
         # The screen is offset from the rear camera in both dimensions.
         a = np.radians(turn)
         dx, dy = 1 - np.cos(a), np.sin(a)
-        # Centre on the live window while composing, then pull back to see
-        # the whole display, including the last-exposure thumbnail.
+        # Keep the live preview and shutter in frame. Shift the final
+        # view slightly to include the last-exposure thumbnail.
         return {tag: (x + offset*dx + 25*dy, y - offset*dy + 25*dx, 0.)
                 for tag, offset in (("viewfinder", 58.), ("review", 63.))}
 
@@ -123,7 +123,6 @@ class PhotographHomework(BaseTask):
         self._photo = {}
 
     def play_once(self, p):
-        p.look("viewfinder")
         # Hold the returned clip, keeping the page on the desk. First square
         # the long edges in the preview, then centre the top and bottom margins.
         board = p.pose("Board")
@@ -140,6 +139,8 @@ class PhotographHomework(BaseTask):
         p.move("R", grip, rot=rot, linear=True, t=1.04, tag="straddle clip")
         # Hold the 52 mm clip just firmly enough to overcome desk friction.
         p.grip("R", 49.4, t=.5, tag="hold clip")
+        # Look down at the live preview once the hand has a secure hold.
+        p.look("viewfinder")
         target = board.copy()
         target[:3, :3] = p.pose("Phone")[:3, :3]
         target[1, 3] = lens[1, 3]
@@ -150,20 +151,20 @@ class PhotographHomework(BaseTask):
         # Release both rubber pads before opening wider for withdrawal.
         p.grip("R", 53., t=.36, tag="relax grip")
         p.grip("R", 70., t=.4, tag="release clip")
+        p.hold(.64, "framed")
+        p.look("shutter")
         hand = p.tcp("R")
         p.move("R", hand[:3, 3]+high, rot=hand[:3, :3], linear=True, t=1.08, tag="back away")
-        # Withdraw past the end of the phone before the wrist swings up to park.
+        # Clear the phone, then close the fingers together to press the button.
         p.move("R", approach, rot=hand[:3, :3], linear=True, t=1.24, tag="clear phone")
-        p.home("R", t=2.04)
-        p.hold(.8, "framed")
-        p.look("shutter")
         button = p.pose("Remote/Button")[:3, 3]
-        p.move("R", button+[0, 0, 64], t=2.32, tag="over shutter")
+        p.move("R", button+[0, 0, 64], gap=0., t=2.32, tag="over shutter")
         p.move("R", button+[0, 0, 17], t=.88, linear=True, tag="ready")
         p.move("R", button+[0, 0, 12.7], t=.36, wait=.28, linear=True, tag="take photo")
         p.move("R", button+[0, 0, 54], t=.76, linear=True, tag="release shutter")
-        p.home("R", t=2.12)
         p.look("review")
+        p.home("R", t=2.12)
+        p.hold(.92, "review photo")
 
     def _expose(self, poses):
         """Evaluate the most recent exposure, never a subsequent, better view."""

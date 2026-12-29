@@ -53,7 +53,7 @@ class DesignTests(unittest.TestCase):
                 np.testing.assert_allclose([span.min(), span.max()], limits, atol=.001)
 
     @USD
-    def test_close_read_clears_the_glare_on_both_storeys(self):
+    def test_side_glance_clears_the_glare_on_both_storeys(self):
         from pxr import Usd
 
         from env.camera.config import load_config
@@ -72,7 +72,13 @@ class DesignTests(unittest.TestCase):
         radius = 1000 * stage.GetPrimAtPath("/World/" + lamp).GetAttribute("inputs:radius").Get()
         card_z = frame(stage, "Board/Card")[2, 3]
         head = offline_chains()["C"]
-        shot = load_views("build_card_house")["build plan"]
+        views = load_views("build_card_house")
+        # The workbench has another broad light beyond the card spotlight.
+        # It can wash out the drawing again when the robot starts building.
+        path = "Lights/RoomFillEast/Lights/Panel"
+        panel = frame(stage, path)
+        fixture = stage.GetPrimAtPath("/World/" + path)
+        extent = 500 * np.array([fixture.GetAttribute("inputs:" + dim).Get() for dim in ("width", "height")])
         cfg = load_config().cameras["cam_head"]
         half = np.asarray(cfg.resolution) / 2
         focal = half / np.tan(np.radians(cfg.fov) / 2)
@@ -80,7 +86,7 @@ class DesignTests(unittest.TestCase):
         # Reflect the eye through the top of the laminate. For a direct
         # reflection, the ray through a pigment must hit the emitter disc.
         design = task.objects["Board"].GetVariantSet("Design")
-        stops = ((True, head.home), (False, shot["q"][-1]))
+        stops = ((True, head.home), (False, views["build plan"]["q"][-1]), (False, views["work area"]["q"][-1]))
         for name, (home, q) in product(design.GetVariantNames(), stops):
             self.assertTrue(design.SetVariantSelection(name))
             eye = head.fk(q)
@@ -98,10 +104,23 @@ class DesignTests(unittest.TestCase):
                     self.assertLess(distances.max(), radius - 30.)
                 else:
                     self.assertGreater(distances.min(), radius + 30.)
+                    # Project each printed patch onto the panel in emitter
+                    # coordinates. Its bounds must clear at least one edge.
+                    side = panel[:3, 2]
+                    t = ((panel[:3, 3] - mirror) @ side) / (rays @ side)
+                    hits = (mirror + rays * t[:, None] - panel[:3, 3]) @ panel[:3, :2]
+                    gap = np.maximum(hits.min(axis=0), -hits.max(axis=0)) - extent
+                    self.assertGreater(gap.max(), 20.)
                     camera = (points - eye[:3, 3]) @ eye[:3, :3]
                     pixels = focal * camera[:, :2] / -camera[:, 2:]
                     self.assertTrue((np.abs(pixels) < half - 10).all())
-                    self.assertTrue((np.ptp(pixels, axis=0) >= [70, 44]).all())
+                    # At working distance each of the four colour fields
+                    # must still cover several rows and columns at 640 x 480.
+                    self.assertTrue((np.ptp(pixels, axis=0) >= [10, 6]).all())
+                    if part == "White":
+                        # Project the chimney cap itself, excluding the windows.
+                        cap = pixels[points[:, 0] > -52.]
+                        self.assertTrue((np.ptp(cap, axis=0) >= [3, 1]).all())
 
     @USD
     def test_card_matches_each_storey_and_chimney_independently(self):
@@ -172,7 +191,7 @@ def assembled(seed=2, skip=None):
 
 @USD
 class AssemblyTests(unittest.TestCase):
-    def test_both_final_views_frame_all_the_windows_and_the_chimney(self):
+    def test_work_view_frames_the_finished_house_and_its_front_details(self):
         from pxr import UsdGeom
 
         from env.camera.config import load_config
@@ -188,26 +207,25 @@ class AssemblyTests(unittest.TestCase):
         designs = {layout(s)[:3]: s for s in seeds_for("build_card_house")}
         for seed in designs.values():
             episode = assembled(seed)
-            for tag in ("verify left", "verify right"):
-                eye = head.fk(views[tag]["q"][-1])
-                projected = []
-                for name in (*WALLS, "Roof"):
-                    pose = table(body_pose(episode.bodies[name]))
-                    visuals = episode.task.objects[name].GetChild("Visuals")
-                    for mesh in visuals.GetChildren():
-                        local = np.asarray(UsdGeom.Mesh(mesh).GetPointsAttr().Get()) * 1000
-                        points = local @ pose[:3, :3].T + pose[:3, 3]
-                        camera = (points - eye[:3, 3]) @ eye[:3, :3]
-                        self.assertTrue((camera[:, 2] < 0).all())
-                        pixels = focal * camera[:, :2] / -camera[:, 2:]
-                        self.assertTrue((np.abs(pixels) < half - 20).all())
-                        projected.append(pixels)
-                        if mesh.GetName() == "Detail" and name in WALLS:
-                            front = pixels[local[:, 0] < -17.9]
-                            self.assertTrue((np.ptp(front, axis=0) >= [19, 22]).all())
-                        if mesh.GetName() == "Cap":
-                            self.assertTrue((np.ptp(pixels, axis=0) >= [39, 16]).all())
-                self.assertTrue((np.ptp(np.vstack(projected), axis=0) >= [190, 195]).all())
+            eye = head.fk(views["work area"]["q"][-1])
+            projected = []
+            for name in (*WALLS, "Roof"):
+                pose = table(body_pose(episode.bodies[name]))
+                visuals = episode.task.objects[name].GetChild("Visuals")
+                for mesh in visuals.GetChildren():
+                    local = np.asarray(UsdGeom.Mesh(mesh).GetPointsAttr().Get()) * 1000
+                    points = local @ pose[:3, :3].T + pose[:3, 3]
+                    camera = (points - eye[:3, 3]) @ eye[:3, :3]
+                    self.assertTrue((camera[:, 2] < 0).all())
+                    pixels = focal * camera[:, :2] / -camera[:, 2:]
+                    self.assertTrue((np.abs(pixels) < half - 20).all())
+                    projected.append(pixels)
+                    if mesh.GetName() == "Detail" and name in WALLS:
+                        front = pixels[local[:, 0] < -17.9]
+                        self.assertTrue((np.ptp(front, axis=0) >= [11, 4]).all())
+                    if mesh.GetName() == "Cap":
+                        self.assertTrue((np.ptp(pixels, axis=0) >= [12, 12]).all())
+            self.assertTrue((np.ptp(np.vstack(projected), axis=0) >= [84, 68]).all())
 
     def test_all_designs_pass_after_stable_release_including_sleeping_supports(self):
         designs = {}

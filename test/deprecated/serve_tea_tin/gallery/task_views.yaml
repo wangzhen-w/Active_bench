@@ -1,0 +1,15 @@
+serve_tea_tin:
+  title: 从抽屉取薄荷茶
+  seed: 0
+  goal: 根据抽屉正面的名牌取出 MINT 格的茶罐，直立放在茶碟上，关好抽屉。
+  initial: 把手上方的三块白色名牌分别对应一个格子，从高处很难分清文字。
+  shots:
+    - anchor: Chest/Drawer
+      target: [0, -58, 82]
+      offset: [0, -229, 66]
+      caption: 名牌固定在抽屉正面，这一轮 MINT 在左侧。
+    - anchor: Chest/Drawer
+      target: [0, -16, 68]
+      offset: [4, -168, 190]
+      event: drawer
+      caption: 抽屉拉开后，按格取罐。三只茶罐的外观完全相同。

@@ -1,0 +1,7 @@
+water_basil:
+  panels: {cue: left, action: right}
+  seed: 9
+  note: 把木签提起一点，查看靠近根部的木头是否变深、带泥。发现干土后，把杯里的水浇到那盆，若两盆都湿则留着杯里的水。
+  moments:
+    - ["read Left",0,"左盆的木签沾着湿土"]
+    - ["read Right",0,"右盆的木签仍是干的"]

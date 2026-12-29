@@ -133,8 +133,7 @@ class TaskEnv(gym.Env):
             # A late camera's first RGB buffer can precede the table and room textures.
             for _ in range(24):
                 sim.render()
-            for _ in range(round(.4 / self.dt) * self._ticks):
-                sim.step()
+            self._task.settle(sim, round(.4 / self.dt) * self._ticks)
             self._task.reset(sim)
             self._steps = 0
             self._head_travel = 0.
@@ -165,6 +164,7 @@ class TaskEnv(gym.Env):
         """Interpolate joint targets and evaluate contacts at the control rate."""
         for arm, start, delta, velocity in plans:
             arm.command(start + (tick / self._ticks) * delta, velocity)
+        self._task.before_step()
         self._sim.step()
         self._task.evaluate()
 

@@ -1,0 +1,11 @@
+set_audio_mix:
+  title: 按提示卡调节双路音量
+  seed: 0
+  goal: 根据提示卡调好麦克风和音乐推子，用黑色标线对齐刻度后松手。
+  initial: 两个推子都在 5，窄条灯的亮斑恰好覆盖了提示卡上的两项目标。
+  shots:
+    - anchor: Mixer/Frame
+      target: [-25, 0, 64]
+      offset: [85, 45, 161]
+      up: [1, 0, 0]
+      caption: 绕开镜面高光后，提示卡显示麦克风调到 2，音乐调到 8。

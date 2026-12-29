@@ -1,0 +1,6 @@
+set_dosing_volume:
+  seed: 3
+  note: 正对刻度面，找到 50 mL 刻线。推动橙色活塞，让凹槽里的指针与刻线对齐。
+  moments:
+    - ["millilitre scale",-10,"读初始刻度"]
+    - ["plunger push",-5,"推到 50 mL"]

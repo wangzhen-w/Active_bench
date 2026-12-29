@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Active Bench · 主动感知任务与场景</title>
+<title>Active Bench · 主动视角任务与场景</title>
 <style>
 :root{color-scheme:light;--dark:#161f2d;--blue:#244c7e;--text:#192434;--muted:#566175;--line:#d9dce1;
  --paper:#f5f4f1;--sand:#ffbb75;--pale:#e7edf6;--mono:"SFMono-Regular",Consolas,"Liberation Mono",monospace;
@@ -187,7 +187,9 @@ dialog a{font-size:14px;color:var(--sand)}
 const data=/*DATA*/;
 const $=id=>document.getElementById(id);
 const names={
- maker_workshop:'装配车间',inspection_lab:'检验室',pantry_studio:'茶水间',
+ maker_workshop:'装配车间',inspection_lab:'检验室',pantry_studio:'茶水间',arcade_hall:'娃娃机厅',
+ warm_gray_metal:'暖灰金属',satin_metal:'缎面金属',lacquered_oak:'漆面橡木',amber_oak:'琥珀色橡木',
+ rose_plaster:'玫瑰粉灰泥',peach_plaster:'桃色灰泥',
  rectangular_table:'矩形桌',circular_table:'圆桌',annular_table:'半环形工作台',semicircular_table:'半圆桌',robot_island:'独立机械臂底座',
  white_oak:'白橡木',ash:'白蜡木',walnut:'胡桃木',basalt_laminate:'玄武岩纹层压板',linen_laminate:'亚麻纹层压板',
  overcast:'阴天',cloudy:'多云',night:'夜间',sunny:'晴天',bench_key:'主灯与补光',inspection_bars:'三条检验灯',softbox:'大面积柔光灯',card_spot:'偏轴圆灯与补光',rear_fill:'后方补光与桌灯',
@@ -195,12 +197,12 @@ const names={
  cool_paint:'冷灰墙漆',ivory_paint:'象牙白墙漆',plaster:'灰泥墙',warm_plaster:'暖色灰泥墙'
 };
 const descriptions={
+ arcade_hall:'彩旗下的抓娃娃机与机械臂分别落地。两侧的奖品机与扭蛋柜照亮了木地板。',
  maker_workshop:'高窗、卷帘门和工具墙围绕装配工位。黄线划出操作区，背面有零件架和抽屉柜。',
  inspection_lab:'侧窗配有百叶，台面后方布置测量设备、显微镜和仪器柜。',
  pantry_studio:'两侧有不同尺度的窗户。水槽、橱柜与餐具位于操作台一侧，另一侧是餐边柜与壁画。'
 };
 const reflections={
- set_audio_mix:['调音台','高光盖住覆膜提示卡。移开亮斑后读取 MIC 和 MUSIC 两个数值，再分别调节推子。'],
  pack_spare_battery:['充电座','电池本身外观一致。先看清充电座上哪一格满电，再辨认收纳盒里的触点方向。'],
  mark_surface_defect:['磨损样片','让桌面检验灯的倒影扫过样片。划痕使亮带断开，三片底色相同，差别来自法线和粗糙度。'],
  build_card_house:['积木小屋','让圆灯的倒影移出覆膜图卡。根据图上的左右顺序摆墙板，再把屋顶的烟囱转到对应的一侧。']
@@ -254,7 +256,7 @@ function tabs(parent,items,showIndex){
 const pick=$('pick');
 const num=i=>String(i+1).padStart(2,'0');
 data.tasks.forEach((t,i)=>pick.add(new Option(num(i)+'　'+t.title,t.id)));
-$('total').textContent=data.tasks.length+' 个任务　/　3 类线索';
+$('total').textContent=data.tasks.length+' 项评测任务';
 function task(i){
  const t=data.tasks[i];
  pick.selectedIndex=i;
@@ -285,7 +287,7 @@ function room(i){
  $('roomInfo').replaceChildren(node('span',roomLabel(s)),node('span',names[s.floor]),node('span',names[s.wall]),node('span','任务 seed '+s.layout),link('场景参数与机位 ↗',dir+'views.json'));
 }
 tabs($('roomTabs'),data.rooms.map(roomLabel),room);
-let topic='set_audio_mix';
+let topic='pack_spare_battery';
 const background=$('background');
 data.reflections.filter(s=>s.task===topic).forEach(s=>background.add(new Option(roomLabel(s),String(s.seed))));
 function study(){

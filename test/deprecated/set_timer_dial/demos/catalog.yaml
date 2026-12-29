@@ -1,0 +1,6 @@
+set_timer_dial:
+  seed: 8
+  note: 先读表盘量程和指针位置，再从侧面观察旋钮转动。松手后回到表盘前复查 20 分钟刻度。
+  moments:
+    - ["read dial",-11,"对照表盘"]
+    - ["turn pointer",-4,"旋转指针"]

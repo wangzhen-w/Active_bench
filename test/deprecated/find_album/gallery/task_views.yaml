@@ -1,0 +1,18 @@
+find_album:
+  title: 把 MIRA 的 CD 装入播放器
+  seed: 8
+  goal: 按字母顺序找到 MIRA，把 CD 标签朝上平放在播放器的托盘中，其他唱片留在原来的套中。
+  initial: 唱片箱内按字母顺序排列。相邻的封面互相遮挡，侧边的字在箱沿以下。
+  shots:
+    - anchor: Bin
+      target: [-137,0,45]
+      offset: [-149,-68,80]
+      caption: 箱子前面的标记说明了唱片的排列顺序。
+    - anchor: Sleeve0
+      target: [0,0,38]
+      offset: [-140,36,106]
+      caption: 唱片套上有艺人名，上边缘留有取碟用的开口。
+    - anchor: Player
+      target: [-189,0,108.5]
+      offset: [-132,-64,180]
+      caption: 托盘前沿有取放缺口。碟片要落进圆形定位圈，外缘由环形台阶承托。

@@ -1,0 +1,6 @@
+complete_domino_chain:
+  seed: 3377
+  note: 从正面看左窗的四点和右窗的两点。从六张候选牌中选出右侧架上的二四牌，平放在中间，让四点朝近端。
+  moments:
+    - ["read both ends",-11,"左窗四点，右窗两点"]
+    - ["turn face up",-2,"翻平二四牌"]

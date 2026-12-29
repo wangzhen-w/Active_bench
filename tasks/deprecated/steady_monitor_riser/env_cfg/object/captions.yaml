@@ -1,0 +1,28 @@
+desktop_monitor/portable:
+  name: [monitor, computer screen]
+  color: [black, charcoal]
+  material: [a brushed metal pedestal, glass screen, rubber feet]
+  size: [compact]
+  shape: [flat panel, curved base]
+  function: [displaying images]
+monitor_riser/adjustable:
+  name: [adjustable riser, monitor shelf]
+  color: [tan, light brown]
+  material: [a beech top, metal fittings, rubber feet]
+  size: [desktop]
+  shape: [rectangular platform, four feet]
+  function: [supporting and levelling a screen]
+level_ball:
+  name: [level ball, bearing ball]
+  color: [red, bright red]
+  material: [a steel core, enamel finish]
+  size: [small]
+  shape: [sphere]
+  function: [indicating tilt]
+furniture_wedge:
+  name: [wedge, furniture shim]
+  color: [orange, red-orange]
+  material: [a textured polymer surface, moulded grip]
+  size: [handheld]
+  shape: [tapered tip, ridged heel]
+  function: [stabilising furniture]

@@ -1,0 +1,10 @@
+set_timer_dial:
+  title: 设置机械定时器
+  seed: 3
+  goal: 转动旋钮，让红色指针对准指令指定的分钟刻度后松手。
+  initial: 能看到表盘和旋钮，但从高处斜看，很难分清量程与指针所指的刻线。
+  shots:
+    - anchor: Timer/Frame
+      target: [0, 0, 0]
+      offset: [0, -122, 0]
+      caption: 正视表盘，先读量程和刻度，再确认红色指针与 20 分钟刻线的位置关系。

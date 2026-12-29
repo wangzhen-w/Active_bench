@@ -14,29 +14,17 @@ def observer_pose(name):
     # A high three-quarter view from the far side shows both working arms and the moving head.
     eye = np.array([0.57, -0.4, 1.49])
     at = np.array([-0.138, 0.031, 0.875])
-    if name in (
-        "shelve_tray",
-        "stamp_carton",
-    ):
-        eye[1], at[1] = 0.295, -0.005
-    if name == "inspect_casters":
-        eye = np.array([.241, -.30, 1.30])
-        at = np.array([-.15, .025, .835])
-    if name == "separate_hangers":
-        eye = np.array([.288, .284, 1.28])
-        at = np.array([-.137, -.012, .84])
-    if name == "load_device_stands":
-        eye = np.array([.386, -.243, 1.151])
-        at = np.array([-.122, .0, .857])
-    if name == "find_album":
-        eye = np.array([-.362, .352, 1.22])
-        at = np.array([-.123, -.06, .875])
-    if name == "water_basil":
-        eye = np.array([.32, .26, 1.31])
-        at = np.array([-.054, -.008, .878])
-    if name == "select_acrylic_sheet":
-        eye = np.array([.36, -.108, 1.39])
-        at = np.array([-.113, .0, .8])
+    if name == "play_claw_machine":
+        # Stand in the aisle. Include the hanging winch, the control panel,
+        # the return bin, and the separate robot support in one continuous shot.
+        eye = np.array([-1.43139, 2.24967, 1.328])
+        at = np.array([.046, .092, .897])
+    if name == "mark_tube_leak":
+        eye = np.array([.38, .21, 1.42])
+        at = np.array([-.127, -.082, .85])
+    if name == "mark_door_dent":
+        eye = np.array([.74, .69, 1.78])
+        at = np.array([-.022, .01, .823])
     if name == "recover_remote":
         eye = np.array([-0.42, 0.75, 1.26])
     if name == "clear_printer_jam":
@@ -46,20 +34,10 @@ def observer_pose(name):
         # camera arm passes directly between the observer and the socket.
         eye = np.array([-0.135, 0.92, 1.35])
         at = np.array([-0.145, 0.063, 0.982])
-    if name == "unplug_fan":
-        # From the seat side both appliances fit and the backrest clears the socket sight line.
-        eye = np.array([.67, -1.42, 2.17])
-        at = np.array([-.025, 0., .85])
-    if name == "aim_spotlight":
-        eye = np.array([-.74, -.68, 1.58])
-        at = np.array([-.02, .0, 1.06])
     if name == "align_dual_monitors":
         eye = np.array([-.88, .63, 1.24])
         at = np.array([-.20, -.094, .87])
-    if name == "clear_spray_arm":
-        eye = np.array([-.83, .89, 1.57])
-        at = np.array([-.126, 0., .97])
-    if name == "steady_monitor_riser":
+    if name == "level_pool_table":
         eye = np.array([-.75, .72, 1.31])
         at = np.array([-.18, .015, .925])
     if name == "photograph_homework":
@@ -84,17 +62,19 @@ class Filming(TaskEnv):
     studio = None
     sensor = None
     midpoint = None
+    extra_renders = 0
 
     def _control_tick(self, plans, tick):
         super()._control_tick(plans, tick)
-        if self.midpoint is None:
+        halfway = self.midpoint is not None and 2 * tick == self._ticks
+        if not halfway and tick != self._ticks:
             return
-        halfway = 2 * tick == self._ticks
         if halfway:
             self._sim.render()
-        if (halfway or tick == self._ticks) and self._env.simulation_settings.antialiasing != "Off":
-            # Give temporal AA a second sample at the *same* pose to reduce ghosting.
-            # Only the last sample is written. The simulation clock does not advance.
+        # At 50 fps, give temporal AA its usual second exposure. Extra passes
+        # at either rate let reflections settle without stepping the simulation.
+        temporal = self.midpoint is not None and self._env.simulation_settings.antialiasing != "Off"
+        for _ in range(self.extra_renders + int(temporal)):
             self._sim.render()
         if halfway:
             # Keep this exposure out of the pilot, phone display and policy observations.
@@ -114,7 +94,10 @@ class Filming(TaskEnv):
         camera.AddTransformOp().Set(Gf.Matrix4d(self.vantage.T.tolist()))
         camera.GetHorizontalApertureAttr().Set(20.0)
         camera.GetVerticalApertureAttr().Set(15.0)
-        camera.GetFocalLengthAttr().Set(16.5)
+        # A 64 degree horizontal field keeps the cabinet crest and the
+        # pedestal feet in frame from the aisle. The robot lenses are fixed.
+        focal = 10. / np.tan(np.radians(32.)) if self.task_name == "play_claw_machine" else 16.5
+        camera.GetFocalLengthAttr().Set(float(focal))
         camera.GetClippingRangeAttr().Set(Gf.Vec2f(0.01, 1e4))
 
     def _observe(self):
@@ -124,7 +107,7 @@ class Filming(TaskEnv):
             self.studio = rep.create.render_product("/World/Studio", (640, 480))
             self.sensor = rep.AnnotatorRegistry.get_annotator("rgb")
             self.sensor.attach(self.studio)
-            for _ in range(18):
+            for _ in range(18 + self.extra_renders):
                 self._sim.render()
         return super()._observe()
 

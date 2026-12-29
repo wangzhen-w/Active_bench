@@ -9,34 +9,39 @@ from .core.base_task import BaseTask, asset_entry
 
 _ROOT = Path(__file__).parent
 
-# Sample different reasons to change view without counting several variants of
-# the same dial-reading problem. New definitions always join "all" automatically.
+# Sample different ways of obtaining evidence by looking, manipulating and probing. New definitions always join "all" automatically.
 CORE_TASKS = (
     "align_dual_monitors",
-    "unplug_fan",
-    "aim_spotlight",
     "hang_picture",
     "connect_monitor_power",
     "clear_printer_jam",
     "recover_remote",
-    "serve_tea_tin",
     "balance_scale",
     "build_card_house",
-    "complete_domino_chain",
+    "level_pool_table",
     "fit_clevis_pin",
     "mark_surface_defect",
+    "play_claw_machine",
+    "recover_screw",
+    "mark_tube_leak",
 )
 
 
-def list_tasks(suite: str = "all") -> list[str]:
+def installed_tasks() -> list[str]:
+    """Discover active tasks with both a configuration and an implementation."""
     configs = {p.stem for p in (_ROOT / "config").glob("*.yaml") if p.is_file()}
     modules = {p.stem for p in (_ROOT / "definitions").glob("*.py") if p.is_file()}
-    available = {name for name in configs & modules if name.isidentifier()}
+    return sorted(name for name in configs & modules if name.isidentifier())
+
+
+def list_tasks(suite: str = "all") -> list[str]:
+    """Scored active-perception tasks only."""
+    available = installed_tasks()
     if suite == "all":
-        return sorted(available)
+        return available
     if suite != "core":
         raise ValueError(f"Unknown suite {suite!r}. Choose 'core' or 'all'.")
-    missing = set(CORE_TASKS) - available
+    missing = set(CORE_TASKS).difference(available)
     if missing:
         raise FileNotFoundError(f"Incomplete core tasks: {', '.join(sorted(missing))}")
     return list(CORE_TASKS)
@@ -46,7 +51,7 @@ def task_class(name: str) -> type[BaseTask]:
     code = _ROOT / "definitions" / f"{name}.py"
     path = _ROOT / "config" / f"{name}.yaml"
     if not name.isidentifier() or not (code.is_file() or path.is_file()):
-        raise ValueError(f"Unknown task {name!r}. Available: {', '.join(list_tasks())}")
+        raise ValueError(f"Unknown task {name!r}. Available: {', '.join(installed_tasks())}")
     for file in (code, path):
         if not file.is_file():
             raise FileNotFoundError(f"Incomplete task: missing {file}")

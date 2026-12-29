@@ -91,9 +91,9 @@ class HangPicture(BaseTask):
         self._supported_load = np.zeros(2)
 
     def play_once(self, p):
-        p.look("hooks")
+        # The hooks are visible at rest. Look over the top rail once and
+        # keep both rear fittings in view through the two-handed lift.
         p.look("bridges")
-        p.look("approach")
         # Approach both side handles from the front. Each hand straddles
         # its own handle with a finger above and a finger below the cork.
         pulls = [p.fixture("Picture", pull)[:3, 3] for pull in self._pulls]

@@ -1,0 +1,14 @@
+separate_hangers:
+  title: 单独递出橙色衣架
+  seed: 0
+  goal: 单独举起橙色衣架，蓝绿色衣架留在桌上。
+  initial: 两只童装衣架叠在一起，挂钩和横杆的交叉关系会影响拿取方向。
+  shots:
+    - anchor: Orange
+      target: [0,22,0]
+      offset: [-75,-65,111]
+      caption: 橙色挂钩没有闭合，可以沿开口退出来。
+    - anchor: Teal
+      target: [0,-80,0]
+      offset: [-58,105,110]
+      caption: 观察横杆的运动，检查另一只是否跟着抬起。

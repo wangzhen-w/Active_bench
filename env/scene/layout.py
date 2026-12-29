@@ -104,7 +104,7 @@ def load_scene_preset(config=DEFAULT_SCENE_CONFIG):
     lighting = _lighting(sections, rooms, config)
     task_only = {}
     lamps = {name for profile in lighting.values() for name in profile["lamps"]["choices"]}
-    for axis, names in (("table", tables), ("lamps", lamps)):
+    for axis, names in (("room", rooms), ("table", tables), ("lamps", lamps)):
         restricted = sections[axis].task_only
         if not isinstance(restricted, list) or not set(restricted) <= set(names) or defaults[axis] in restricted:
             raise ValueError(f"{config}: invalid {axis}.task_only {restricted!r}. "
@@ -156,6 +156,10 @@ def _room_options(entry, limits, pins, mode, seed, preset):
     room_root = room_stage.GetPrimAtPath(ROOM_STRUCTURE)
     if not room_root:
         raise ValueError(f"{entry} must define {ROOM_STRUCTURE}.")
+    # A dedicated room can have a different default support. Honour its authored
+    # selection when opening the room alone, while allowing explicit variants.
+    if entry.parent.name in preset.task_only["room"] and "table" not in limits and "table" not in pins:
+        limits = {**limits, "table": [room_root.GetVariantSet("table").GetVariantSelection()]}
     selected = {}
     for axis in AXES:
         if axis in ROOM_VARIANTS:
@@ -200,8 +204,10 @@ def _choose_room(rooms, requested, limits, pins, mode, seed, preset):
     if requested not in (None, "random"):
         if requested not in allowed:
             raise ValueError(f"Room {requested!r} is unavailable. Allowed rooms: {allowed}.")
-        if mode != "clean":
+        if mode != "clean" or requested in preset.task_only["room"]:
             allowed = [requested]
+    elif "room" not in limits:
+        allowed = [name for name in allowed if name not in preset.task_only["room"]]
     candidates = {}
     errors = []
     for room in sorted(allowed, key=lambda name: name != preset.defaults["room"]):

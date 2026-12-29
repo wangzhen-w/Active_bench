@@ -60,9 +60,9 @@ class ScheduleTests(unittest.TestCase):
                 self.assertEqual(development_layouts(name, 1), full[:DEVELOPMENT_ROUNDS])
 
     def test_instruments_do_not_repeat_a_setting_with_submillimetre_jitter(self):
-        from tasks.definitions import balance_scale, set_audio_mix, set_dosing_volume, set_timer_dial
+        from tasks.definitions import balance_scale
 
-        for module in (balance_scale, set_audio_mix, set_dosing_volume, set_timer_dial):
+        for module in (balance_scale,):
             name = module.__name__.rsplit(".", 1)[1]
             for experiment in (None, 0, 1, 2):
                 seeds = seeds_for(name) if experiment is None else select_layouts(name, seed=experiment)
@@ -70,20 +70,16 @@ class ScheduleTests(unittest.TestCase):
                     self.check_instrument_spacing(module, name, seeds)
 
     def check_instrument_spacing(self, module, name, seeds):
-        from tasks.definitions import set_audio_mix
-
         task = load_task(name, check_assets=False)
         rows = []
         for seed in seeds:
             condition = module.layout(seed)
-            # Both faders start at five regardless of the printed cue card.
-            start = (5, 5) if module is set_audio_mix else condition[-1]
+            start = condition[-1]
             rows.append((seed, start, (condition, task.instruction_for(seed)), np.array(module.placement(seed))))
         for (i, a, target_a, xy), (j, b, target_b, other) in combinations(rows, 2):
             if a != b:
                 continue
-            # With matching settings, require more displacement than the
-            # 2.2 mm spacing between graduations on the dosing gauge.
+            # Give repeated settings a full 3 mm of separation.
             minimum_mm = 3. if target_a == target_b else 1.
             self.assertGreaterEqual(np.linalg.norm(xy - other), minimum_mm, (name, i, j))
 

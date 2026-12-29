@@ -1,0 +1,14 @@
+complete_domino_chain:
+  title: 补齐骨牌链
+  seed: 3377
+  goal: 将骨牌正面朝上填入中间，近端点数与左窗相同，远端点数与右窗相同。
+  initial: 牌座横向排开，左右两张骨牌各有半面藏在木套里。两侧牌架上各有三张候选牌。
+  shots:
+    - anchor: Board
+      target: [0, 0, 26]
+      offset: [-210, 0, 119]
+      caption: 两扇窗口都朝向机器人。左窗四点，对应中间牌的近端。右窗两点，对应远端。
+    - anchor: RightRack
+      target: [0, 0, 53]
+      offset: [-168, 0, 77]
+      caption: 取下右侧架上的二四牌，翻平后让四点朝向近端。

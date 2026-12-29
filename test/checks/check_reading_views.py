@@ -19,9 +19,7 @@ from test.demos.views import load_views
 # Degrees from the surface normal: target-to-lens ray, then camera axis.
 LIMITS = {
     "balance_scale": (.2, .2),
-    "set_dosing_volume": (.2, .2),
     "fit_clevis_pin": (.2, .2),
-    "set_timer_dial": (.2, .2),
 }
 INSPECTIONS = (*LIMITS, "insert_usb")
 
@@ -79,27 +77,10 @@ def zero_mark(stage):
     return centre + along * ((tip - centre) @ along), face_normal(strip)
 
 
-def volume_mark(stage, ml):
-    scale = frame(stage, "Measure/Frame/Graduation")
-    ticks = vertices(stage, "Measure/Frame/Graduation/Visuals/Ticks")
-    x = (ticks - scale[:3, 3]) @ scale[:3, 0]
-    # The 34 mm bore determines the selected graduation's distance from zero.
-    tick = ticks[abs(x - 1000 * ml / (np.pi * 17**2)) < .6]
-    top = tick[tick[:, 2] > tick[:, 2].max() - .1]
-    return top.mean(axis=0), face_normal(ticks)
-
-
 def targets(stage, name, seed=None):
     """Reference point and outward normal in the assembled layout, in table-relative mm."""
     if name == "balance_scale":
         return {"poise and needle": zero_mark(stage)}
-    if name == "set_dosing_volume":
-        from tasks.definitions.set_dosing_volume import target_ml
-
-        scale = frame(stage, "Measure/Frame/Graduation")
-        zero = np.linalg.solve(frame(stage, "Measure/Frame"), scale)[0, 3]
-        tag = {0: "left graduation", 13: "millilitre scale", 26: "right graduation"}[round(zero)]
-        return {tag: volume_mark(stage, 50 if seed is None else target_ml(seed))}
     if name == "fit_clevis_pin":
         # The pin guide defines the fixed axis while the lug slides across it.
         axis = frame(stage, "Clevis/Frame")[:3, 1]
@@ -112,10 +93,6 @@ def targets(stage, name, seed=None):
         number = 2 if seed is None else requested_port(seed)
         port = frame(stage, f"MiniPC/Port{number}")
         return {"back panel": (port[:3, 3], port[:3, 0])}
-    if name == "set_timer_dial":
-        centre = frame(stage, "Timer/Knob")[:3, 3]
-        normal = face_normal(vertices(stage, "Timer/Frame/Visuals/Markings"))
-        return {tag: (centre, normal) for tag in ("read dial", "check dial")}
     raise ValueError(f"No inspection defined for {name}")
 
 
@@ -140,8 +117,14 @@ def check_usb_bays(stage, poses):
     focal = half / np.tan(np.radians(head.fov) / 2)
     port = frame(stage, "MiniPC/Port1")
     # Use the assembled rear-panel normal, including the case yaw.
-    if np.any((poses[:, :3, 3] - port[:3, 3]) @ port[:3, 0] <= 0):
+    distance = (poses[:, :3, 3] - port[:3, 3]) @ port[:3, 0]
+    if np.any(distance <= 0):
         raise ValueError("USB inspection did not reach the rear of the case")
+
+    # At native resolution a legible number and an open slot must fit
+    # together. Keep the lens off the case, even on the nearest layout.
+    if np.any(distance < 80):
+        raise ValueError("USB inspection lens under 80 mm from the panel")
 
     def project(points):
         delta = points[None, :, :] - poses[:, None, :3, 3]
@@ -170,14 +153,14 @@ def check_usb_bays(stage, poses):
     along = corners[:, [1, 2]] - corners[:, [0, 3]]
     across = corners[:, [3, 2]] - corners[:, [0, 1]]
     width = np.linalg.norm(along, axis=-1)
-    if np.any(width < 64):
-        raise ValueError("USB aperture narrower than 64 pixels")
+    if np.any(width < 24):
+        raise ValueError("USB aperture narrower than 24 pixels")
     normal = np.stack([-along[:, :, 1], along[:, :, 0]], axis=2) / width[:, :, None]
     height = np.abs(normal @ across.transpose(0, 2, 1))
-    if np.any(height < 24):
-        raise ValueError("USB aperture shallower than 24 pixels")
-    if np.min(label_heights) < 20:
-        raise ValueError("USB port number under 20 pixels tall")
+    if np.any(height < 9):
+        raise ValueError("USB aperture shallower than 9 pixels")
+    if np.min(label_heights) < 11:
+        raise ValueError("USB port number under 11 pixels tall")
     for port in ports:
         rays = poses[:, :3, 3] - port[:3, 3]
         if np.any(rays @ port[:3, 0] <= np.linalg.norm(rays, axis=1) * np.cos(np.pi/4)):

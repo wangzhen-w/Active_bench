@@ -13,27 +13,15 @@ clear_printer_jam:
     - ["liner free",0,"先沿纸路抽离"]
 recover_remote:
   seed: 1
-  note: 低头从音响的两只前脚之间找到遥控器。把扁钩从侧边伸进去，横移到遥控器背后，往外拉的同时抬头跟看，最后把钩放回桌上。
+  note: 握稳扁钩，低头从音响的两只前脚之间找到遥控器。把钩从侧边伸进去，横移到遥控器背后，往外拉的同时抬头跟看，最后把钩放回桌上。
   moments:
     - ["under the stereo",-12,"在音响下找到遥控器"]
     - ["pull clear",-7,"用钩拉出遥控器"]
-serve_tea_tin:
-  seed: 0
-  note: 先读抽屉面板的固定名牌。记住 MINT 对应的格子，拉开后只取出这一罐，放稳后关抽屉。
-  moments:
-    - ["read drawer front",-12,"MINT 在左格"]
-    - ["clear tea",0,"茶罐落在碟中"]
-stamp_carton:
-  seed: 1
-  note: 沿箱盖下方逐面找出 OPEN 字样，按章顶箭头转腕，将箭头朝着有字的一面压印一次。
-  moments:
-    - ["left wall",-10,"在左侧找到 OPEN"]
-    - ["press",-4,"压印箭头"]
 build_card_house:
   seed: 2
-  note: 凑近看清图卡，避开反光。按图垒好两层门窗后，把屋顶转半圈，让烟囱朝右。
+  note: 向一侧偏头，避开图卡的反光。按门窗的次序搭两层墙，再把屋顶转半圈，让烟囱朝右。
   moments:
-    - ["build plan",-70,"绕开高光"]
+    - ["build plan",-9,"偏头看两层配色和烟囱方向"]
     - ["Roof over target",2,"屋顶对齐二楼的两扇窗"]
 insert_usb:
   seed: 1
@@ -53,12 +41,6 @@ fit_clevis_pin:
   moments:
     - ["inspect lug",-5,"辨认孔内偏差"]
     - ["sight through",-9,"复查通孔"]
-set_audio_mix:
-  seed: 0
-  note: 避开面板上的白色反光，读出两个通道的目标值，分别移动推子。
-  moments:
-    - ["mixer targets",-13,"读数 2 和 8"]
-    - ["Music clear",0,"推子滑到 8"]
 pack_spare_battery:
   seed: 13
   note: 换到能分辨电量条的位置，选出满电的电池放进旅行盒。
@@ -67,67 +49,19 @@ pack_spare_battery:
     - ["clear PackLeft",-12,"满电电池入盒"]
 balance_scale:
   seed: 13
-  note: 近看两枚砝码的刻字，按总重移动游码。松手后正对刻度窗，确认红针停在绿区。
+  note: 看清托盘上放着一罐护手膏，转向刻度窗。试推游码，松手看指针往哪边偏，再微调到绿区。
   moments:
-    - ["brass weights",-6,"读出 20 g 和 5 g"]
-    - ["poise push",-4,"把游码推到 25 g 附近"]
-shelve_tray:
-  seed: 2
-  note: 移到斜向柜口前，确认下面两层已有盒子。将橙色托盘沿柜口送入顶层，把手留在外面。
-  moments:
-    - ["vacant shelf",-10,"对准柜口，确认顶层空位"]
-    - ["enter shelf",-4,"送入层架"]
-set_dosing_volume:
-  seed: 3
-  note: 正对刻度面，找到 50 mL 刻线。推动橙色活塞，让凹槽里的指针与刻线对齐。
-  moments:
-    - ["millilitre scale",-10,"读初始刻度"]
-    - ["plunger push",-5,"推到 50 mL"]
-set_timer_dial:
-  seed: 8
-  note: 先读表盘量程和指针位置，再从侧面观察旋钮转动。松手后回到表盘前复查 20 分钟刻度。
-  moments:
-    - ["read dial",-11,"对照表盘"]
-    - ["turn pointer",-4,"旋转指针"]
-complete_domino_chain:
-  seed: 3377
-  note: 从正面看左窗的四点和右窗的两点。从六张候选牌中选出右侧架上的二四牌，平放在中间，让四点朝近端。
-  moments:
-    - ["read both ends",-11,"左窗四点，右窗两点"]
-    - ["turn face up",-2,"翻平二四牌"]
-aim_spotlight:
-  seed: 45
-  note: 抬头找到左边的帆船画，低头握住黄色手柄转动射灯，松手后再抬头确认光斑位置。
-  moments:
-    - ["find sailboat",-12,"帆船画在左边"]
-    - ["reach lamp",0,"夹爪对准黄色手柄"]
-unplug_fan:
-  seed: 0
-  note: 沿着边柜两端的电线看向沙发背后的插座。左边是风扇，电线接到靠近柜沿的插头。捏住插头拔起，放到插座旁的搁板上，收音机保持接通。
-  moments:
-    - ["left appliance",-8,"风扇在边柜左端，电线从背后绕下去"]
-    - ["unplug fan",-2,"从沙发和边柜的缝隙里拔起风扇插头"]
+    - ["poise and needle",-6,"先看红针偏向哪边"]
+    - ["poise push",-4,"试推游码，再松手看指针"]
 align_dual_monitors:
   seed: 6
   note: 看清正面的画面高差，再从一侧检查接缝的前后关系。移动右屏，松手后换到正面核对。
   moments:
     - ["depth",-6,"从斜侧看右屏的纵深和角度"]
     - ["align",-2,"把右屏与左屏调齐"]
-steady_monitor_riser:
-  seed: 3
-  note: 轻压翘起的左前角，观察水平仪里的红珠是否回到中心。扶稳架子，把楔垫从侧面送入右后脚下。
-  moments:
-    - ["level L",-4,"轻压前，水平仪的红珠滚向右后方"]
-    - ["seat wedge",-2,"楔面刚好抵住架脚"]
-clear_spray_arm:
-  seed: 2
-  note: 从碗篮下方看哪把刮刀会挡住喷淋臂。抬高相机，沿刀柄提起这把刮刀，插入左端空槽。推回碗篮，轻拨喷淋臂检查。
-  moments:
-    - ["under basket",-3,"左边内槽的刀头挡住喷淋臂"]
-    - ["withdraw",27,"把刮刀移到左端空槽"]
 photograph_homework:
   seed: 0
-  note: 从手机正上方看取景画面，夹住文件夹的金属夹，把纸摆正并居中。按下无线快门，回看照片。
+  note: 先夹住文件夹的金属夹，再看手机取景画面，把纸摆正并居中。按下无线快门，回看照片。
   moments:
     - ["viewfinder",-5,"查看手机里的裁切和倾斜"]
     - ["framed",-3,"四角入镜，四边留白均匀"]
@@ -137,44 +71,39 @@ hang_picture:
   moments:
     - ["bridges",-4,"从画框上方看背面挂件和钩尖"]
     - ["lower",0,"两只挂件一起落到钩内"]
-water_basil:
-  panels: {cue: left, action: right}
-  seed: 9
-  note: 把木签提起一点，查看靠近根部的木头是否变深、带泥。发现干土后，把杯里的水浇到那盆，若两盆都湿则留着杯里的水。
+level_pool_table:
+  seed: 3
+  note: 低头看哪只脚离开桌面。轻压翘起的前角，看红球往哪边滚，把楔垫送到短脚下，松手复查。
   moments:
-    - ["read Left",0,"左盆的木签沾着湿土"]
-    - ["read Right",0,"右盆的木签仍是干的"]
-select_acrylic_sheet:
-  panels: {cue: right, action: left}
+    - ["level L",-4,"看球向哪边滚"]
+    - ["seat wedge",-2,"把楔垫送到短脚下"]
+play_claw_machine:
   seed: 0
-  note: 轻推右侧上沿，板边仍然齐平。再试左侧，上层滑开露出另一张薄板。夹起右侧整板送进雕刻工位的托盘。
+  note: 机台只剩一次机会。正面对准系围巾的小熊，探向玻璃侧面看爪尖相对小熊的进深。用摇杆修正，等吊爪停稳后按下落爪键，低头检查取物口。
   moments:
-    - ["check R",0,"右侧推后仍齐平"]
-    - ["check L",0,"左侧薄片错开，露出下层"]
-inspect_casters:
-  panels: {cue: right, action: right}
+    - ["side glass",-2,"侧看时能发现小熊在吊爪前面"]
+    - ["carry",-12,"抓住小熊，往出奖通道移动"]
+mark_door_dent:
+  seed: 3
+  note: 门板修复前要把凹坑圈出来。横移相机，让检验灯的平行倒影扫过漆面，找出线条拐弯的位置。握住标记圈的把手，放下后再看一次圈内的灯纹。
+  moments:
+    - ["left reflection", -3, "看漆面里的检验灯倒影"]
+    - ["verify ring", -1, "从圈内弯折的灯纹确认凹坑"]
+recover_screw:
   seed: 0
-  note: 沿胎面拨动，观察轮胎相对轮架是否转动。能滚动时还要从侧面推轮架，找到发卡的那组，套上红色检修牌。
+  note: 银色螺钉掉到了不锈钢垫上。让手电光沿着台面扫过去，沿长影子找到螺钉。放下手电，夹住螺钉头送回零件碟。
   moments:
-    - ["align Near",0,"拨动后两只轮胎都能滚"]
-    - ["swivel Near",0,"侧推后只有这边转向"]
-separate_hangers:
-  panels: {cue: observer, outcome: observer}
+    - ["shadow", -2, "从贴着台面的光束里找长影子"]
+    - ["drop screw", -2, "把螺钉放进零件碟"]
+unplug_mouse:
   seed: 0
-  note: 轻提橙色衣架，看另一只是否跟着起来。横杆被带动时先挪开一段，仍然挂住就找钩口退出，再单独举起橙色衣架。
+  note: 把视线移到机箱背后的三根黑线。轻轻拖动鼠标，看哪根线跟着收紧。捏住这根线的插头外壳，沿插口方向拔出，检查另两根线还插着。
   moments:
-    - ["test lift",0,"另一只衣架也被带起"]
-    - ["through mouth",0,"托住横杆，退出挂钩"]
-find_album:
-  seed: 8
-  note: 从中段拨开 CD，读到 PIER 就往前找。读到 ECHO 后改向后翻，找到 MIRA，单独夹出来。
-  moments:
-    - ["read 0",0,"PIER 在 MIRA 之后"]
-    - ["read 2",0,"从 ECHO 再翻到 MIRA"]
-load_device_stands:
-  panels: {action: observer, outcome: observer}
+    - ["trace lead", -6, "轻拖鼠标，观察机箱后面哪根线动了"]
+    - ["separate plug", -5, "捏住插头外壳拔下鼠标线"]
+mark_tube_leak:
   seed: 0
-  note: 先把平板放在一只支架上，逐渐松开夹爪，观察支架有没有继续后仰。若支架撑不住，就扶稳平板、换到另一只，把较轻的手机放在原位。
+  note: 内胎放在水盆里。轻压一段，让水没过橡胶表面，侧看接连冒出的气泡。松手后跟住这一小段，用黄色蜡笔在漏点旁做记号，放回蜡笔后检查。
   moments:
-    - ["test load",0,"试放平板，支架后仰"]
-    - ["release Phone",0,"换边后放好手机"]
+    - ["bubbles", -4, "看气泡从橡胶表面的哪里冒出来"]
+    - ["mark leak", -1, "用防水蜡笔点在漏气处"]

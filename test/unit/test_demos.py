@@ -13,15 +13,15 @@ from PIL import Image
 from scipy.spatial.transform import Rotation
 
 from tasks.definitions.balance_scale import BalanceScale
-from tasks.registry import list_tasks, load_task
+from tasks.registry import installed_tasks, list_tasks, load_task
 from test.demos.catalog import CATALOG, moments, select_tasks
 from test.demos.check import check, check_path, check_phone, final_view, motion
 from test.demos.compat import video_sources
 from test.demos.compilation import timecode, timeline
 from test.demos.contacts import ArmContacts
 from test.demos.driver import Pilot
-from test.demos.gallery import complete_gallery, lens_series, stills
-from test.demos.highlights import CLIPS, FOUR
+from test.demos.gallery import CUES, ROOMS, complete_gallery, lens_series, stills
+from test.demos.highlights import CLIPS
 from test.demos.kinematics import TABLE_HEIGHT, offline_chains
 from test.demos.record import Filming, Recorder, observer_pose
 from test.demos.replay import command, measured
@@ -45,7 +45,7 @@ class DemoTests(unittest.TestCase):
         with TemporaryDirectory() as tmp:
             root = Path(tmp)
             with self.assertRaisesRegex(ValueError, "camera path"):
-                run_one(root, "find_album", mode="record", fixed_camera=True)
+                run_one(root, "balance_scale", mode="record", fixed_camera=True)
             for mode in ("probe", "sample"):
                 writer = Recorder(root, mode, env, 50)
                 writer.capture(env, state, None)
@@ -105,7 +105,7 @@ class DemoTests(unittest.TestCase):
     def test_gallery_verifies_the_requested_suite_in_order(self):
         with TemporaryDirectory() as tmp:
             root = Path(tmp)
-            for suite in ("core", "probes", "all"):
+            for suite in ("core", "all"):
                 names = select_tasks([suite])
                 for chosen in (names, names[:-1], names[::-1]):
                     data = dict(suite=suite, tasks=len(chosen), episodes=[dict(task=k) for k in chosen])
@@ -146,27 +146,26 @@ class DemoTests(unittest.TestCase):
                     stills(head, four, root, labels, invalid)
 
     def test_task_selection_for_recording_and_replay(self):
-        self.assertEqual(select_tasks([]), list(CATALOG))
-        self.assertEqual(select_tasks(["all"]), list(CATALOG))
+        self.assertEqual(select_tasks([]), select_tasks(["all"]))
+        self.assertCountEqual(select_tasks(["all"]), list_tasks())
         self.assertEqual(select_tasks(["core"]), list_tasks("core"))
-        self.assertEqual(select_tasks(["probes"]), [
-            "water_basil", "select_acrylic_sheet", "inspect_casters", "separate_hangers", "find_album",
-            "load_device_stands",
-        ])
         explicit = ["recover_remote", "connect_monitor_power"]
         self.assertEqual(select_tasks(explicit), explicit)
-        for invalid in (["all", "recover_remote"], ["core", "core"], explicit * 2, ["unknown"]):
+        for invalid in (["all", "recover_remote"], ["core", "core"], explicit * 2, ["unknown"],
+                        ["records"], ["water_basil"], ["find_album"]):
             with self.assertRaises(ValueError):
                 select_tasks(invalid)
 
     def test_catalog(self):
-        self.assertEqual(set(CATALOG), set(list_tasks()))
+        self.assertEqual(set(CATALOG), set(installed_tasks()))
         self.assertEqual(set(PATHS), set(CATALOG))
         self.assertEqual(list(CLIPS), list(CATALOG))
-        self.assertTrue(FOUR <= set(CATALOG))
         for name, entry in CATALOG.items():
             with self.subTest(task=name):
                 task = load_task(name)
+                self.assertIn(task.config.cue.kind, CUES)
+                if task.config.room:
+                    self.assertIn(task.config.room, ROOMS)
                 self.assertIn(entry["seed"], seeds_for(name))
                 self.assertIn("play_once", vars(type(task)))
                 signature(task.play_once).bind(object())
@@ -184,8 +183,6 @@ class DemoTests(unittest.TestCase):
     def test_balance_scale_corrects_the_poise_using_the_released_beam(self):
         task = load_task("balance_scale", check_assets=False)
         self.assertIsInstance(task, BalanceScale)
-        # The two visible stamps put the 70 g graduation at 102.1 mm.
-        task.weights_g = {"Weight": 50, "RearWeight": 20}
         pilot = Mock(spec=Pilot)
         frame = np.eye(4)
         beam = np.eye(4)
@@ -194,7 +191,7 @@ class DemoTests(unittest.TestCase):
         poise[:3, 3] = beam[:3, 0] * 40
         pilot.pose.side_effect = {"Scale/Frame": frame, "Scale/Beam": beam, "Scale/Poise": poise}.__getitem__
         # Read a positive deflection after the trial, then a level beam after correction.
-        readings = iter(((1.25, 107.725), (0., 102.1)))
+        readings = iter(((1.25, 85.), (0., 79.375)))
 
         def settle(seconds, tag):
             angle, position = next(readings)
@@ -203,8 +200,8 @@ class DemoTests(unittest.TestCase):
 
         pilot.hold.side_effect = settle
         task.play_once(pilot)
-        self.assertEqual([call.args[0] for call in pilot.look.call_args_list], ["brass weights", "poise and needle"])
-        np.testing.assert_allclose([call.args[4] for call in pilot.slide.call_args_list], [62.1, -5.625])
+        self.assertEqual([call.args[0] for call in pilot.look.call_args_list], ["inspect load", "poise and needle"])
+        np.testing.assert_allclose([call.args[4] for call in pilot.slide.call_args_list], [45., -5.625])
         for call in pilot.slide.call_args_list:
             # Follow a change of push direction with the fingertip, not the palm.
             self.assertLess(call.kwargs["lean"] * call.args[4], 0.)
@@ -251,6 +248,8 @@ class DemoTests(unittest.TestCase):
             verify.assert_called_once_with(take, layout=cases[0])
             with self.assertRaisesRegex(ValueError, "25 fps"):
                 jobs(folder, cases, resume=True, standalone=True, video_fps=25)
+            with self.assertRaisesRegex(ValueError, "extra renders"):
+                jobs(folder, cases, resume=True, standalone=True, extra_renders=8)
             with patch.dict(verify.return_value, antialiasing="DLSS"), self.assertRaisesRegex(ValueError, "DLAA"):
                 jobs(folder, cases, resume=True, standalone=True)
             with self.assertRaisesRegex(ValueError, "contact report"):
@@ -262,7 +261,7 @@ class DemoTests(unittest.TestCase):
                 jobs(folder, cases, resume=True, standalone=True)
 
     def test_standalone_checks_are_independent_of_gallery_captions(self):
-        name = "stamp_carton"
+        name = "recover_remote"
         spec = load_task(name).config
         seed = next(s for s in seeds_for(name) if s != CATALOG[name]["seed"])
         record = dict(
@@ -280,6 +279,17 @@ class DemoTests(unittest.TestCase):
             path.write_text(json.dumps(record))
             self.assertEqual(check(root, layout=(name, seed)), record)
             self.assertEqual(probe.call_count, 2)
+            # A task can succeed even if the camera arm folded into itself.
+            pair = "/World/camera_arm/link2 <> /World/camera_arm/link6"
+            record["arm_contacts"] = {pair: {"allowed": False}}
+            path.write_text(json.dumps(record))
+            with self.assertRaisesRegex(ValueError, "Unexpected robot contacts.*link6"):
+                check(root, layout=(name, seed))
+            record["arm_contacts"] = {}
+            path.write_text(json.dumps(record))
+            with self.assertRaisesRegex(ValueError, "No measured gripper contact"):
+                check(root, layout=(name, seed))
+            record["arm_contacts"] = {"finger <> hook": {"allowed": True}}
             record.update(fps=50, frames=101)
             path.write_text(json.dumps(record))
             self.assertEqual(check(root, layout=(name, seed)), record)
@@ -352,7 +362,7 @@ class DemoTests(unittest.TestCase):
                 moments(dict(take, phases=phases))
 
     def test_reject_displaced_camera_targets(self):
-        name = "set_dosing_volume"
+        name = "fit_clevis_pin"
         segment = PATHS[name][0]
         base = np.zeros((10, 6))
         n = round(segment["t"] / 0.04)
@@ -526,18 +536,16 @@ class DemoTests(unittest.TestCase):
                 poses, stats = validate_motion()
                 if name == "build_card_house":
                     stops = {tag: camera.fk(path[-1]) for tag, path in prefixes.items()}
-                    self.assertGreater(stats["travel_m"], .8)
-                    # Check the two alternate working views on opposite
-                    # sides of the board, including the actual tracking stops.
-                    self.assertLess(stops["turn left"][1, 3], -50)
-                    self.assertGreater(stops["turn right"][1, 3], 50)
-                    np.testing.assert_allclose(stops["turn left"], stops["first wall"], atol=.001)
-                    for tag in ("verify left", "verify right"):
-                        eye = stops[tag]
-                        # Finish in front of the house and below the working gaze.
-                        self.assertLess(eye[2, 3], stops["turn left"][2, 3] - 20)
-                        self.assertLess(eye[0, 3], -275.)
-                        self.assertLess(eye[2, 3], 185.)
+                    # A small lateral shift clears the specular patch. Keep
+                    # the card at reading distance and the work area in view.
+                    initial = camera.fk(camera.home)[:3, 3]
+                    read = stops["build plan"][:3, 3]
+                    card = np.array([-70., 0., 75.])
+                    self.assertGreater(abs(read[1] - initial[1]), 85.)
+                    self.assertLess(np.linalg.norm(read - initial), 180.)
+                    self.assertGreater(np.linalg.norm(read - card), 400.)
+                    self.assertLess(stats["travel_m"], .55)
+                    self.assertGreater(stops["work area"][2, 3], 340.)
 
     def test_reflection_crosses_each_sample_for_every_registered_lamp_position(self):
         try:
@@ -573,49 +581,6 @@ class DemoTests(unittest.TestCase):
                     x, y, z = frame[:3, :3].T @ (hit - eye)
                     self.assertLess(np.hypot(x, y), -.31 * z)
 
-    def test_domino_front_view_exposes_both_ends(self):
-        from itertools import product
-
-        try:
-            from pxr import Usd, UsdGeom
-        except ImportError:
-            self.skipTest("Run with scripts/usd_python.sh for the assembled kinematics")
-        import trimesh
-
-        name = "complete_domino_chain"
-        config = load_task(name).config
-        spec = config.objects["Board"]
-        stage = Usd.Stage.Open(str(spec.entry))
-        board = stage.GetDefaultPrim()
-        camera = offline_chains()["C"]
-        read, = (item["q"][-1] for item in PATHS[name] if item["tag"] == "read both ends")
-
-        def mesh(part):
-            prim = UsdGeom.Mesh(board.GetChild("Visuals").GetChild(part))
-            return trimesh.Trimesh(
-                np.asarray(prim.GetPointsAttr().Get()),
-                np.asarray(prim.GetFaceVertexIndicesAttr().Get()).reshape(-1, 3),
-                process=False,
-            )
-
-        # Five covers the centre and corners, six adds both edge centres.
-        ends = ("Near", "Far")
-        parts = ("Left", "Right", "BackPanel", "Cap", "Trim")
-        covers = trimesh.util.concatenate([mesh(end + part) for end in ends for part in parts])
-        to_board = Rotation.from_euler("z", -spec.yaw, degrees=True)
-        for end, number in product(ends, (5, 6)):
-            board.GetVariantSet(end).SetVariantSelection(str(number))
-            dots = mesh(end + "Pips").split()
-            self.assertEqual(len(dots), number)
-            points = np.vstack([d.vertices[np.isclose(d.vertices[:, 2], d.bounds[1, 2])] for d in dots])
-            for label, joints in {"initial": camera.home, "front": read}.items():
-                lens = camera.fk(np.asarray(joints))[:3, 3] + [0, 0, TABLE_HEIGHT]
-                for signs in ((0, 0), *product((-1, 1), repeat=2)):
-                    with self.subTest(end=end, pose=label, number=number, corner=signs):
-                        shift = np.r_[np.multiply(config.board_range_mm, signs), 0.]
-                        eye = to_board.apply((lens - shift) / 1000 - spec.position)
-                        blocked = covers.ray.intersects_any(points, eye - points)
-                        self.assertTrue(np.all(~blocked if label == "front" else blocked))
 
     def test_camera_plot_uses_displacement_and_signed_roll(self):
         poses = np.tile(np.eye(4), (3, 1, 1))
@@ -682,6 +647,22 @@ class DemoTests(unittest.TestCase):
             # The tenth tick renders automatically inside the real simulator.
             self.assertEqual(env._sim.render.call_count, 3)
             self.assertEqual(env._steps, 0)
+
+    def test_extra_renders_do_not_advance_the_task_or_create_extra_actions(self):
+        for fps, expected in [(25, 8), (50, 19)]:
+            env = Filming.__new__(Filming)
+            env._env = SimpleNamespace(simulation_settings=SimpleNamespace(antialiasing="DLAA"))
+            env._sim, env._task, env._cameras = Mock(), Mock(), Mock()
+            env._ticks, env._steps, env._arms, env.extra_renders = 10, 0, {}, 8
+            env.midpoint = Mock() if fps == 50 else None
+            with patch("test.demos.record.joint_state"):
+                for tick in range(1, 11):
+                    env._control_tick([], tick)
+            self.assertEqual(env._sim.render.call_count, expected)
+            self.assertEqual(env._sim.step.call_count, 10)
+            self.assertEqual(env._task.before_step.call_count, 10)
+            self.assertEqual(env._task.evaluate.call_count, 10)
+            self.assertEqual(env._cameras.capture.call_count, int(fps == 50))
 
     def test_video_samples_and_actions_use_different_time_bases(self):
         poses = np.repeat(np.eye(4)[None], 5, axis=0)

@@ -1,0 +1,7 @@
+separate_hangers:
+  panels: {cue: observer, outcome: observer}
+  seed: 0
+  note: 轻提橙色衣架，看另一只是否跟着起来。横杆被带动时先挪开一段，仍然挂住就找钩口退出，再单独举起橙色衣架。
+  moments:
+    - ["test lift",0,"另一只衣架也被带起"]
+    - ["through mouth",0,"托住横杆，退出挂钩"]

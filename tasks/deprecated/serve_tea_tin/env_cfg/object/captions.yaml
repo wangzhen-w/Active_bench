@@ -1,0 +1,21 @@
+tea_chest:
+  name: [tea chest, tea cabinet]
+  color: [dark brown, walnut-coloured]
+  material: [a brass pull, stained beech panels, metal guides]
+  size: [tabletop]
+  shape: [rectangular cabinet, sliding drawer]
+  function: [organising tea tins]
+tea_tin:
+  name: [tea tin, tea caddy]
+  color: [red, red and gold]
+  material: [a lacquered lid, metal shell]
+  size: [handheld]
+  shape: [rounded rectangle, flat lid]
+  function: [storing tea leaves]
+tea_saucer:
+  name: [saucer, dish]
+  color: [cream, blue and white]
+  material: [a glazed ceramic surface, a dark rim]
+  size: [small]
+  shape: [round, shallow]
+  function: [holding a cup or tin]

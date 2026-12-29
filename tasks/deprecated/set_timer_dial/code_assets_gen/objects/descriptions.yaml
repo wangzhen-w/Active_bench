@@ -1,0 +1,3 @@
+interval_timer: A red mechanical timer with a circular minute scale and an ivory rotary control.
+interval_timer/Frame: The housing and printed dial of the timer.
+interval_timer/Knob: An ivory rotary control with a red pointer for reading the minute scale.

@@ -1,0 +1,22 @@
+instruction: There's a small dent in the blue car door. Put the red ring around it so I can find it again.
+max_steps: 1100
+room: maker_workshop
+table: robot_island
+objects:
+  Door: {asset: door_station, position: [-0.012, 0, 0]}
+  Ring: {asset: dent_ring, position: [-0.110, 0, 0.8015]}
+cue:
+  kind: glare
+  lamps: [rear_fill]
+  description: A dent bends the parallel lines reflected in the clear coat as the viewing angle changes.
+success:
+  contact_n: 0.008
+  lift_mm: 12
+  support_n: 0.045
+  height_mm: 1.6
+  tilt_deg: 5
+  radius_mm: 15
+  station_motion_mm: 3
+  linear_mm_s: 4
+  angular_rad_s: 0.12
+  stable_s: 0.52

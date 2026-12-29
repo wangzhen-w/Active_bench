@@ -1,6 +1,6 @@
 # Active Bench 评测接口
 
-使用[任务目录](task_ideas.md)选择任务。[TaskEnv](../env/task_env.py) 按种子装配场景，外部策略读取指令、三路相机与关节状态。两台操作臂各带一台腕相机，头部相机可以安装在相机臂上或固定在立柱上。[命令行入口](../scripts/evaluate.py)支持单任务、整套运行、断点续跑和配对比较。设计依据和实验边界见[主动感知分析](active_perception.md)。
+使用[任务目录](task_ideas.md)选择任务。[TaskEnv](../env/task_env.py) 按种子装配场景，外部策略读取指令、三路相机与关节状态。两台操作臂各带一台腕相机，头部相机可以安装在相机臂上或固定在立柱上。[命令行入口](../scripts/evaluate.py)支持单任务、整套运行、断点续跑和配对比较。设计依据和实验边界见[主动视角分析](active_perception.md)。
 
 | 需要查看的环节 | 实现位置 |
 | --- | --- |
@@ -22,7 +22,7 @@
 .venv/bin/python -m scripts.evaluate plan insert_usb --seed 0 --rounds 50
 ```
 
-`core` 选取 13 种观察与操作方式有差异的任务，`all` 包含全部 29 项。省略选择时 `list` 列出全部任务。`plan` 和 `run` 接受任务名或任务集。分组依据见[任务目录](task_ideas.md)。
+`core` 包含 13 项代表任务，`all` 包含全部 18 项。省略选择时 `list` 列出全部评测任务。`plan` 和 `run` 接受正式任务名或任务集。分组依据见[任务目录](task_ideas.md)。
 
 `list` 每行依次给出任务编号、线索类别、首轮指令示例和供评测者阅读的信息缺口。`describe` 校验配置和物体入口。若缺少任务物体，用 `bash scripts/usd_python.sh -m code_assets_gen.objects.build` 从源码重建。房间、基础材质、灯具与桌面的生成过程见[场景说明](scenes.md)。机器人、相机和 HDR 等原始文件仍需本地准备。
 
@@ -45,8 +45,8 @@
 `--robot` 指定两台操作臂的型号。两种安装方式都默认用 X5，都可以换成 `--robot piper`。相机臂始终用 PiPER。两种装配共用任务、布局和判分。换臂后关节限制、夹爪和可达范围会变，策略需要匹配本体。[人形机器人目录](../env_cfg/robot/humanoid)仅作预留。
 
 ```bash
-.venv/bin/python -m scripts.evaluate run stamp_carton --rig fixed_camera --seeds 0 --policy my_adapter:Policy
-.venv/bin/python -m scripts.evaluate run stamp_carton --rig fixed_camera --robot piper --seeds 0 --policy my_adapter:Policy
+.venv/bin/python -m scripts.evaluate run play_claw_machine --rig fixed_camera --seeds 0 --policy my_adapter:Policy
+.venv/bin/python -m scripts.evaluate run play_claw_machine --rig fixed_camera --robot piper --seeds 0 --policy my_adapter:Policy
 ```
 
 在已启动的 Isaac 进程中可用以下方式创建同一配置。低层 `Environment` 也接受相同的 `robot_config` 路径。
@@ -55,7 +55,7 @@
 from env.robot.config import profile_path
 from env.task_env import TaskEnv
 
-with TaskEnv("stamp_carton", robot_config=profile_path("fixed_camera", "x5")) as env:
+with TaskEnv("play_claw_machine", robot_config=profile_path("fixed_camera", "x5")) as env:
     obs, _ = env.reset(seed=0)
     assert set(obs["state"]) == {"left_arm", "right_arm"}
     assert set(obs["vision"]) == {"cam_head", "cam_left_wrist", "cam_right_wrist"}
@@ -128,16 +128,16 @@ class Policy:
 
 当前版本通过[轮次计划](../tasks/rounds.py)确定布局种子，再由各任务在重置时装配场景。物体位置、姿态、目标与操作条件使用[独立的采样流](../env/seed.py)。显示器插电分别抽取机身、指代表达、电源口位置和线头起点，同一指令允许对应不同的插口位置。策略看不到种子、轮号和隐藏变体。
 
-双屏对齐的五个机械档位共有 256 种组合，按组合去重。天平、定时器、调音台、定量器和挂画在每组内排除相近摆位。起始档位相同时，至少一个独立部件的位置要相差 1 mm。若物体变体和目标也相同，该间距提高到 3 mm。直接传入 `--seeds` 可逐个复现指定布局，不受摆位间距限制。
+双屏对齐的五个机械档位共有 256 种组合，按组合去重。天平和挂画在每组内排除相近摆位。起始档位相同时，至少一个独立部件的位置要相差 1 mm。若物体变体和目标也相同，该间距提高到 3 mm。直接传入 `--seeds` 可逐个复现指定布局，不受摆位间距限制。
 
 ### 场景模式
 
 默认 `clean` 固定房间与表面，每轮改变任务布局。`random` 默认按该轮的布局种子独立抽取背景。显式传入 `--scene-seeds` 时才将每个布局与指定的所有背景交叉组合。每种模式都保留任务所需的桌型和照明。参考房间见[场景说明](scenes.md)。
 
-| 单个实验种子的运行方式 | 每项回合数 | 全部 29 项 | 核心 13 项 |
+| 单个实验种子的运行方式 | 每项回合数 | 全部 18 项 | 核心 13 项 |
 | --- | ---: | ---: | ---: |
-| `clean` 或 `random` | 50 | 1,450 | 650 |
-| `--scene-mode random --scene-seeds 7 22` | 100 | 2,900 | 1,300 |
+| `clean` 或 `random` | 50 | 900 | 650 |
+| `--scene-mode random --scene-seeds 7 22` | 100 | 1,800 | 1,300 |
 
 手动重现指定背景可用 `TaskEnv("insert_usb", scene_mode="random")` 和 `env.reset(seed=0, options={"scene_seed": 24})`。`clean` 不接受场景种子。
 
@@ -164,9 +164,9 @@ done
 下面两份报告都包含同一个布局在三个指定背景中的实际场景记录。
 
 ```bash
-.venv/bin/python -m scripts.evaluate run set_audio_mix --scene-mode random --scene-seeds 1 24 49 --seeds 0 --policy my_adapter:Policy --output /tmp/mix-active.json
-.venv/bin/python -m scripts.evaluate run set_audio_mix --scene-mode random --scene-seeds 1 24 49 --seeds 0 --policy my_adapter:Policy --fixed-camera --output /tmp/mix-fixed.json
-.venv/bin/python -m scripts.evaluate compare /tmp/mix-active.json /tmp/mix-fixed.json
+.venv/bin/python -m scripts.evaluate run unplug_mouse --scene-mode random --scene-seeds 1 24 49 --seeds 0 --policy my_adapter:Policy --output /tmp/mouse-active.json
+.venv/bin/python -m scripts.evaluate run unplug_mouse --scene-mode random --scene-seeds 1 24 49 --seeds 0 --policy my_adapter:Policy --fixed-camera --output /tmp/mouse-fixed.json
+.venv/bin/python -m scripts.evaluate compare /tmp/mouse-active.json /tmp/mouse-fixed.json
 ```
 
 省略 `--output` 时最终结果打印到终端。指定路径后，每个已结束的回合先写入临时文件，刷新到磁盘后再替换同目录的 `<文件名>.partial`，成功完成后写入正式 JSON 并移除进度文件。若中断，保持原命令参数并追加 `--resume`。只有完成过至少一个回合才有可恢复的记录。复用结果路径时，旧报告会保留到新评测完成。`compare` 发现同名进度文件时会提示先续跑，以免误用旧报告。
@@ -186,7 +186,7 @@ from scripts.evaluate import evaluate
 from my_adapter import Policy
 
 with application(renderer_gpu=0):
-    with TaskEnv("serve_tea_tin") as env:
+    with TaskEnv("mark_tube_leak") as env:
         results = evaluate(env, Policy(), seed=0, rounds=50)
         print(results["summary"], flush=True)
 ```
@@ -206,7 +206,7 @@ with application(renderer_gpu=0):
 | 单任务 `environment` | 解析后的相机与曝光、机器人、场景和仿真配置，以及 `scoring=submit_or_final_frame` 结算协议。记录各路实际配置的模态、分辨率和视场，不保存模板绝对路径 |
 | 单任务 `summary.success_rate` | 该任务实际成功回合比例，范围 0 到 1 |
 | 全套 `summary.macro_success_rate` | 先算每项成功率，再把任务等权平均 |
-| 全套 `by_cue.hidden`、`by_cue.viewpoint`、`by_cue.glare`、`by_cue.probe` | 按主要信息获取方式分组的任务数、回合数和组内等权平均 |
+| 全套 `by_cue.hidden`、`by_cue.viewpoint`、`by_cue.glare` | 按主要信息获取方式分组的任务数、回合数和组内等权平均 |
 | 全套 `tasks[任务名]` | 完整单任务结果，含配置、策略标识、相机模式、预算、洗牌参数 `order_seed` 与每个回合的记录 |
 | 单任务 `summary.mean_steps`、`mean_policy_calls` | 每回合的平均环境步数与模型调用次数。两者允许不同 |
 | 单任务 `summary.mean_head_travel_m`、`mean_head_rotation_rad` | 每回合主相机累计平移距离和累计相对旋转角的平均值。往返移动也计入 |
@@ -221,7 +221,7 @@ with application(renderer_gpu=0):
 
 ### 可选的网格诊断
 
-默认不挂载实例分割器，`visibility` 为空字典，`summary.head_visibility_rate` 为 `null`。单独运行 `insert_usb`、`complete_domino_chain`、`stamp_carton`、`clear_printer_jam` 或 `hang_picture` 时，可在 `check` 或 `run` 命令中加 `--measure-visibility`。这五项分别配置了三个插口编号、骨牌两端、箱侧印字、黄色底纸和画框背面两只挂件的网格路径。其余任务及 `core`、`all` 不支持这个开关。
+默认不挂载实例分割器，`visibility` 为空字典，`summary.head_visibility_rate` 为 `null`。单独运行 `insert_usb`、`clear_printer_jam` 或 `hang_picture` 时，可在 `check` 或 `run` 命令中加 `--measure-visibility`。三项分别配置了插口编号、黄色底纸和画框背面两只挂件的网格路径。其余任务及 `core`、`all` 不支持这个开关。
 
 启用时为每路相机记录初始像素数、最大像素数和首次达到阈值的步数。多处独立线索设置 `cue.require_all` 后，`by_path` 分别保存每处线索，首次达标步数取各处首次达标的最晚一步。允许分帧观察。覆盖率只描述渲染像素，无法证明模型读懂了线索。动作块中间的渲染帧也可能从未传入模型。
 
@@ -229,11 +229,11 @@ with application(renderer_gpu=0):
 
 [配置](../tasks/config/insert_usb.yaml)在机箱和 U 盘的可达范围内单独改变两件物品的平面位置，机箱直接放在桌面上，背面有三个带编号、可插入的 USB-A 插口。指令指定本轮的插口编号，只有插入对应插口才成功。单次预算 1500 步，即 60 s。抬升超过 20 mm 后插入，允许深度 9.6–10.5 mm，横向与竖向误差分别限制在 0.30、0.35 mm，旋转误差不超过 2.5°。释放后需检测到插接接触，两个刚体低速稳定至少 0.5 s。`metrics` 记录 `layout`、`port` 和两件物品各自的 X、Y 偏移。
 
-### 补齐骨牌链任务
+### 抓娃娃任务
 
-[牌座](../tasks/definitions/complete_domino_chain.py)上三张牌竖向摆放，横向并排。两个开口都朝向机器人，左窗对应中间牌近端，右窗对应远端。两座牌架各有三张备选牌。从 1–6 中选两个不同点数作为外端，其余四种点数组成六张不同的候选牌。单独看一个隐藏端仍有三张可选。目标两端覆盖 30 种有序组合，牌架、牌座、备选牌次序及朝向随布局改变。
+[机台](../tasks/definitions/play_claw_machine.py)有一次已付费的落爪机会。通过摇杆控制横移与进深。按键下压到触发位置后，控制器根据绳长、松绳时间和运行时序收拢夹爪，起升、回程并放爪。控制器不读取任何玩偶的位置。策略只能从传感器观察吊头、玩偶和操纵台。
 
-单次预算 1000 步，即 40 s。夹起后抬升超过 20 mm。整张牌的外接盒投影落在 86 × 46 mm 框内，中心高度误差不超过 0.6 mm，朝向误差不超过 4°。松开后朝上支撑至少 0.20 N，牌和牌座低速稳定至少 0.5 s。移动牌座超过 6 mm 或其他牌超过 10 mm 会提前失败。`metrics.ends` 按机械臂所见的从左到右顺序记录答案，`slot` 标记目标牌的初始位置。
+每回合最多 1250 步，合 50 s。判分跟踪唯一系蓝绿色围巾的棕熊。消费本局后，目标要穿过落物通道，在取物仓内脱爪并获得支撑，低速稳定至少 0.5 s。抓错玩偶、悬空、卡在通道或仍夹在爪内都无法完成。`lifted` 和 `over_chute` 用于诊断，熊被碰进通道并落入仓内也能兑奖。
 
 ### 拍清作业
 

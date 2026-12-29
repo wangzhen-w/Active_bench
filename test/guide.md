@@ -11,15 +11,14 @@
 | 检查场景装配、相机、重置和报告 | [checks/](checks/) |
 | 验证左手持物时右腕能否看到侧面线索 | [固定主相机与双腕观察](#固定主相机与双腕观察) |
 | 检验接触、插拔、摩擦和承重 | [physics/](physics/) |
-| 固定相机臂，检查手部试探与三路相机原图 | [复查命令](../docs/demonstrations.md#固定相机臂复查手部试探)、[结果说明](../docs/task_review.md#只靠手部操作能否获得证据) |
-| 固定摆放，改变支架承重、脚轮故障、CD 顺序、木签干湿或板材分层 | [同位置动作重放](physics/check_probe_pairs.py)、[结果说明](../docs/task_review.md#同一摆放改变隐藏条件) |
+| 固定相机臂，对照头部与双腕的线索和遮挡 | [复查命令](../docs/demonstrations.md#对照固定和主动视角)、[逐项观察](../docs/task_review.md#逐项复查专家动作) |
 | 录制、回放和检查专家演示 | [demos/](demos/)、[演示说明](../docs/demonstrations.md) |
 | 渲染任务、物体、材料和多轮对照图册 | [gallery/](gallery/) |
 | 查找已经停用的测试和演示 | [deprecated/](deprecated/)，按任务名对应 [tasks/deprecated/](../tasks/deprecated/) |
 
 ## 复现小规模开发样例
 
-[开发种子表](layouts/seeds.yaml)按任务名保存有序的整数列表。现有 29 项共 168 个样例。每项首个种子用于演示，再保留能覆盖关键分支和反例的少量种子。运行时根据种子装配物体，每项任务的 YAML 只描述任务本身。定稿后用于跨版本复现的场景文件将单独发布。
+[开发种子表](layouts/seeds.yaml)按任务名保存有序的整数列表。18 项评测任务共 114 个样例。每项首个种子用于演示，再保留能覆盖关键分支和反例的少量种子。运行时根据种子装配物体，每项任务的 YAML 只描述任务本身。定稿后用于跨版本复现的场景文件将单独发布。
 
 ```bash
 .venv/bin/python -m test.layouts balance_scale --all-layouts
@@ -63,16 +62,15 @@ bash scripts/usd_python.sh -m test.checks.check_scene_catalog --experiment-seeds
 
 ## 固定主相机与双腕观察
 
-用 [X5 固定主相机](../env_cfg/robot/dual_arm_with_fixed_camera/x5.yaml)跑一条已知动作。左手提起印章并保持夹持，右手移到纸箱侧面露出 `OPEN`，随后退回，左手按已知方向盖章。检查脚本在同一帧核对三路可见性，还检查提起高度、接触、主相机位姿和最终印迹。分割掩码仅供检查，控制器使用预设关节目标。这个例子验证机械臂能取得所需视角，未测量模型能否读字或自主选择动作。
+[固定主相机](../env_cfg/robot/dual_arm_with_fixed_camera/x5.yaml)与相机臂配置使用同一任务和布局。固定模式保留双腕视角，去掉相机臂的动作维度。用以下命令分别检查场景装配、抓娃娃的三路初始观测和回合报告。
 
 ```bash
 bash scripts/usd_python.sh -m test.checks.check_scene_catalog --rig fixed_camera
-GPU=6 bash test/headless.sh -m test.checks.check_initial stamp_carton --rig fixed_camera --seeds 0
-GPU=6 bash test/headless.sh -m test.checks.check_wrist_assist --output /tmp/wrist-assist
+GPU=6 bash test/headless.sh -m test.checks.check_initial play_claw_machine --rig fixed_camera --seeds 0
 GPU=6 bash test/headless.sh -m test.checks.check_episode_results --rig fixed_camera --robot piper
 ```
 
-第三条命令只适用于 X5 的布局 0。省略 `--output` 时只检查，指定目录后额外保存观察时的三路 RGB 和结束时的主相机画面。其余三条命令接受 `--robot x5` 或 `--robot piper`。最后一条给每个任务执行两步保持动作，覆盖重置、状态、指令、报告和续跑流程。现有[专家演示](../docs/demonstrations.md)仍采用两台 X5 加 PiPER 相机臂的轨迹格式。
+最后一条命令给每个任务执行两步保持动作，覆盖重置、状态、指令、报告和续跑流程。以上命令都接受 `--robot x5` 或 `--robot piper`。[专家演示](../docs/demonstrations.md)仍采用两台 X5 加 PiPER 相机臂的轨迹格式。
 
 已有完整 X5 演示的 `episodes/<任务名>/trace.npz` 时，可以重算[安装高度和俯角对画面覆盖的影响](../docs/scenes.md#固定主相机)。这项检查在 CPU 上装配各候选机位，使用实测关节状态计算两臂工具中心，检查它们在画面里的位置。它不检查遮挡。
 
@@ -86,24 +84,24 @@ bash scripts/usd_python.sh -m test.checks.check_head_coverage /path/to/gallery/e
 
 ```bash
 bash scripts/usd_python.sh -m unittest discover -s test -v
-GPU=6 bash test/headless.sh -m test.checks.check_clean_rounds all --seed 0 --rounds 50
+GPU=6 bash test/headless.sh -m test.checks.check_clean_rounds all --seed 0 --experiment --rounds 50
 .venv/bin/python -m test.checks.check_episode_results
 .venv/bin/python -m test.checks.check_camera_sync --rig fixed_camera --robot piper
 .venv/bin/python -m test.physics.check_usb_fit
-.venv/bin/python -m test.physics.check_domino_physics
+.venv/bin/python -m test.physics.check_crane_physics
 .venv/bin/python -m test.physics.check_card_house_physics
 .venv/bin/python -m test.physics.check_level_physics
 .venv/bin/python -m test.physics.check_surface_physics
-.venv/bin/python -m test.physics.check_dispatch_physics
+.venv/bin/python -m test.physics.check_mouse_physics
 .venv/bin/python -m test.physics.check_instrument_physics
 .venv/bin/python -m test.physics.check_household_physics
-.venv/bin/python -m test.physics.check_audio_mix
+.venv/bin/python -m test.physics.check_tube_physics
 .venv/bin/python -m test.physics.check_spare_battery
 .venv/bin/python -m test.physics.check_inspection
 .venv/bin/python -m test.checks.check_random_episodes
 ```
 
-`check_random_episodes` 对所有指定了工作台或灯具的任务，分别取第一个登记布局和三组参考场景。当前覆盖四项独立安装台任务和五项有照明限制的任务，共 27 对。检查场景约束、单步相机动作、显式提交，以及固定与可动组按布局和场景配对的结果。
+`check_random_episodes` 对所有指定了工作台或灯具的任务，分别取第一个登记布局和三组参考场景。部分任务同时限制房间、安装台和照明，按任务名去重。检查场景约束、单步相机动作、显式提交，以及固定与可动组按布局和场景配对的结果。
 
 `check_clean_rounds` 逐轮调用普通场景的 `reset`，检查指令、布局编号、观测字段以及落稳后的物体位姿。小于 0.1 mm 和 0.1° 的差异视为相同，避免将仿真噪声当作新布局。随后分别按布局编号和抽样顺序重放首轮。默认使用开发种子表，传入 `--experiment` 时使用评测计划，与 `scripts.evaluate plan` 一致。命令中的 GPU 编号按实际分配填写。
 

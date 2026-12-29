@@ -1,0 +1,14 @@
+aim_spotlight:
+  title: 给帆船画打光
+  seed: 45
+  goal: 转动黄色手柄，让射灯照准帆船画中心。松手后灯座和三个画架留在原位。
+  initial: 从上面可以找到桌上的射灯和黄色手柄，三幅画在视野上方。
+  shots:
+    - anchor: Gallery/Mountain
+      target: [0, 0, 534]
+      offset: [-345, 0, 32]
+      caption: 抬头看三个画架，左侧是帆船画。光斑还在中间与右侧两幅画之间。
+    - anchor: Gallery/Frame
+      target: [27, 0, 97]
+      offset: [-156, -174, 146]
+      caption: 用夹爪握住靠近灯筒的黄色手柄，转动灯头。

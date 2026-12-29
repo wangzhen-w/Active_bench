@@ -116,8 +116,16 @@ class EnvironmentConfigTests(unittest.TestCase):
 
     def test_default_scene_palettes_and_pools(self):
         preset = load_scene_preset()
-        self.assertCountEqual(preset.assets["room"], ["maker_workshop", "pantry_studio", "inspection_lab"])
+        self.assertCountEqual(preset.assets["room"], ["maker_workshop", "pantry_studio", "inspection_lab",
+                                                       "arcade_hall"])
+        self.assertEqual(preset.task_only["room"], ["arcade_hall"])
         self.assertEqual(preset.defaults["room"], "maker_workshop")
+        for axis, finishes in (("finish", ["warm_gray_metal", "satin_metal"]),
+                               ("floor", ["lacquered_oak", "amber_oak"]),
+                               ("wall", ["rose_plaster", "peach_plaster"])):
+            palettes = preset.surfaces[axis]["by_room"]
+            self.assertEqual(palettes["arcade_hall"], finishes)
+            self.assertEqual([k for k, v in palettes.items() if set(v) & set(finishes)], ["arcade_hall"])
         self.assertCountEqual(preset.assets["table"], ["rectangular_table", "annular_table", "robot_island"])
         self.assertEqual(preset.task_only["table"], ["annular_table", "robot_island"])
         for axis in (*preset.surfaces.values(), *preset.lighting["maker_workshop"].values()):
@@ -125,6 +133,14 @@ class EnvironmentConfigTests(unittest.TestCase):
             self.assertGreater(len(axis["choices"]), 1)
         for axis in preset.surfaces.values():
             self.assertCountEqual(axis["by_room"], preset.assets["room"])
+
+    def test_task_only_rooms_must_be_installed_and_nondefault(self):
+        data = asdict(load_scene())
+        for room in ("missing_room", data["room"]["default"]):
+            with self.subTest(room=room):
+                data["room"]["task_only"] = [room]
+                with self.assertRaisesRegex(ValueError, "room.task_only"):
+                    load_scene_preset(self.write(data))
 
     def test_material_options_must_exist_in_the_global_pool(self):
         data = asdict(load_scene())

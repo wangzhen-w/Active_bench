@@ -1,0 +1,47 @@
+instruction: One play left. Please win the only bear wearing a turquoise scarf.
+max_steps: 1250
+room: arcade_hall
+table: robot_island
+objects:
+  Crane: {asset: claw_machine, position: [0.052, 0.156, 0.00004], yaw: -16}
+  # Positions of the loose toys are relative to the cabinet. The first four trade places.
+  Bear: {asset: plush_bear, position: [0.145, -0.130, 0.772]}
+  Kitten: {asset: plush_cat, position: [0.145, 0.016, 0.772]}
+  Penguin: {asset: plush_penguin, position: [0.295, -0.130, 0.772]}
+  Bunny: {asset: plush_bunny, position: [0.295, 0.016, 0.772]}
+  Frog1: {asset: plush_frog, position: [0.082, -0.280, 0.776], yaw: -26}
+  Bunny2: {asset: plush_bunny, position: [0.201, -0.278, 0.776], yaw: 13}
+  Kitten2: {asset: plush_cat, position: [0.326, -0.282, 0.776], yaw: -34}
+  # Back row stands on the felt-covered step.
+  Frog2: {asset: plush_frog, position: [0.481, -0.277, 0.829], yaw: 8}
+  Penguin2: {asset: plush_penguin, position: [0.483, -0.160, 0.829], yaw: -12}
+  Bunny3: {asset: plush_bunny, position: [0.490, -0.048, 0.829], yaw: 95}
+  Frog3: {asset: plush_frog, position: [0.489, 0.065, 0.829], yaw: 39}
+  Penguin3: {asset: plush_penguin, position: [0.485, 0.176, 0.829], yaw: -38}
+  Penguin6: {asset: plush_penguin, position: [0.484, 0.287, 0.829], yaw: -61}
+  Kitten3: {asset: plush_cat, position: [0.321, 0.151, 0.776], yaw: 27}
+  Bunny4: {asset: plush_bunny, position: [0.336, 0.274, 0.776], yaw: -9}
+  # A second loose layer settles on the shoulders of its neighbours.
+  Frog4: {asset: plush_frog, position: [0.493, -0.220, 0.958], yaw: -18}
+  Kitten4: {asset: plush_cat, position: [0.488, 0.011, 0.959], yaw: 15}
+  Penguin9: {asset: plush_penguin, position: [0.486, 0.239, 0.954], yaw: -48}
+  Frog6: {asset: plush_frog, position: [0.486, 0.126, 0.955], yaw: -33}
+  Kitten6: {asset: plush_cat, position: [0.491, -0.105, 0.961], yaw: 34}
+  Kitten7: {asset: plush_cat, position: [0.319, 0.218, 0.928], yaw: 57}
+  # Stock on the back display shelf.
+  Penguin4: {asset: plush_penguin, position: [0.487, 0.251, 1.091], yaw: -4}
+  Frog5: {asset: plush_frog, position: [0.490, 0.126, 1.091], yaw: 8}
+  Bunny6: {asset: plush_bunny, position: [0.484, 0, 1.091]}
+  Kitten5: {asset: plush_cat, position: [0.486, -0.123, 1.091], yaw: -2}
+  Penguin5: {asset: plush_penguin, position: [0.488, -0.249, 1.091], yaw: -6}
+  Kitten8: {asset: plush_cat, position: [0.494, 0.121, 1.239], yaw: -12}
+  Bunny7: {asset: plush_bunny, position: [0.490, -0.026, 1.239], yaw: 9}
+  Penguin8: {asset: plush_penguin, position: [0.492, -0.149, 1.239], yaw: 18}
+cue:
+  kind: viewpoint
+  description: Where is the bear beneath the hanging prongs? A front view can conceal a miss in depth.
+success:
+  contact_n: 0.01
+  linear_mm_s: 9
+  angular_rad_s: 0.16
+  stable_s: 0.5

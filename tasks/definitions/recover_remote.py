@@ -90,10 +90,7 @@ class RecoverRemote(BaseTask):
 
     def play_once(self, p):
         """Find the gap, slide the crook beside the case and pull from behind."""
-        p.look("under the stereo")
-        remote = p.pose("Remote")
         tool = p.pose("Hook")
-        x, y, _ = remote[:3, 3]
         toe = self._face[:3, 3] * 1000
         grip = tool[:3, 3] + [8., 0., 18.]
         high = grip + [0., 0., 66.]
@@ -101,6 +98,10 @@ class RecoverRemote(BaseTask):
         p.move("R", grip, linear=True, t=.96, tag="grip pads")
         p.grip("R", 26.6, t=.48, tag="hold hook")
 
+        # Watch the handle until both jaws have purchase. Now sight along
+        # the tabletop to choose the free path beside the remote.
+        p.look("under the stereo")
+        x, y, _ = p.pose("Remote")[:3, 3]
         p.move("R", grip + (0, 0, 13), linear=True, t=.56, tag="lift hook")
 
         # Re-measure the cantilevered tool after each move to compensate for droop.

@@ -1,0 +1,7 @@
+inspect_casters:
+  panels: {cue: right, action: right}
+  seed: 0
+  note: 沿胎面拨动，观察轮胎相对轮架是否转动。能滚动时还要从侧面推轮架，找到发卡的那组，套上红色检修牌。
+  moments:
+    - ["align Near",0,"拨动后两只轮胎都能滚"]
+    - ["swivel Near",0,"侧推后只有这边转向"]

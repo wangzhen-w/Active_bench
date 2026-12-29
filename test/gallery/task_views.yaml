@@ -1,20 +1,6 @@
 # Camera targets and offsets use the named body's local frame, in mm.
 # Titles and goals also appear in recordings of other layouts. Keep numbers
 # specific to this seed in the shot captions and the generated instruction.
-aim_spotlight:
-  title: 给帆船画打光
-  seed: 45
-  goal: 转动黄色手柄，让射灯照准帆船画中心。松手后灯座和三个画架留在原位。
-  initial: 从上面可以找到桌上的射灯和黄色手柄，三幅画在视野上方。
-  shots:
-    - anchor: Gallery/Mountain
-      target: [0, 0, 534]
-      offset: [-345, 0, 32]
-      caption: 抬头看三个画架，左侧是帆船画。光斑还在中间与右侧两幅画之间。
-    - anchor: Gallery/Frame
-      target: [27, 0, 97]
-      offset: [-156, -174, 146]
-      caption: 用夹爪握住靠近灯筒的黄色手柄，转动灯头。
 insert_usb:
   title: 给机箱背面插 U 盘
   seed: 0
@@ -25,51 +11,6 @@ insert_usb:
       target: [70, 0, 100]
       offset: [48, 0, 18]
       caption: 移到机箱背面看贴纸，找到 3 号插口，再看清蓝色舌片的朝向。
-serve_tea_tin:
-  title: 从抽屉取薄荷茶
-  seed: 0
-  goal: 根据抽屉正面的名牌取出 MINT 格的茶罐，直立放在茶碟上，关好抽屉。
-  initial: 把手上方的三块白色名牌分别对应一个格子，从高处很难分清文字。
-  shots:
-    - anchor: Chest/Drawer
-      target: [0, -58, 82]
-      offset: [0, -229, 66]
-      caption: 名牌固定在抽屉正面，这一轮 MINT 在左侧。
-    - anchor: Chest/Drawer
-      target: [0, -16, 68]
-      offset: [4, -168, 190]
-      event: drawer
-      caption: 抽屉拉开后，按格取罐。三只茶罐的外观完全相同。
-stamp_carton:
-  title: 在纸箱上盖箭头章
-  seed: 0
-  highlight: 2
-  goal: 在箱盖方框内盖一次章，箭头指向印有 OPEN 的一面，短暂按住后提起。
-  initial: 箱盖上的方框和章顶箭头都朝上。四面中只有一面印有 OPEN，俯视时箱盖挡住了字样。
-  shots:
-    - anchor: Stamp
-      target: [0, 0, 55]
-      offset: [-42, 0, 103]
-      up: [1, 0, 0]
-      caption: 章顶白箭头与印面方向一致，拿起时就能确定需要怎样转腕。
-    - anchor: Carton
-      target: [0, -89, 32]
-      offset: [20, -156, 77]
-      caption: 降低视线，在纸箱右侧找到 OPEN 字样。让箭头指向这一侧，再对准方框压印。
-complete_domino_chain:
-  title: 补齐骨牌链
-  seed: 3377
-  goal: 将骨牌正面朝上填入中间，近端点数与左窗相同，远端点数与右窗相同。
-  initial: 牌座横向排开，左右两张骨牌各有半面藏在木套里。两侧牌架上各有三张候选牌。
-  shots:
-    - anchor: Board
-      target: [0, 0, 26]
-      offset: [-210, 0, 119]
-      caption: 两扇窗口都朝向机器人。左窗四点，对应中间牌的近端。右窗两点，对应远端。
-    - anchor: RightRack
-      target: [0, 0, 53]
-      offset: [-168, 0, 77]
-      caption: 取下右侧架上的二四牌，翻平后让四点朝向近端。
 fit_clevis_pin:
   title: 对孔穿销
   seed: 0
@@ -84,81 +25,20 @@ fit_clevis_pin:
       target: [0, -9, 161]
       offset: [99, 137, 88]
       caption: 从斜上方看滑块与推销的相对位置，分清横移和推进两个动作。
-shelve_tray:
-  title: 托盘入层架
-  seed: 0
-  goal: 托盘开口朝上、把手朝外，完全推入唯一的空层。
-  initial: 加高的三层柜斜向摆放，顶板和侧板遮住了部分入口。
-  shots:
-    - anchor: Rack
-      target: [31, 0, 148]
-      offset: [162, 9, 0]
-      caption: 从开口一侧平视层架，分辨哪层为空及托盘入口的实际高度。
-set_dosing_volume:
-  title: 调节量具容量
-  seed: 3
-  goal: 滑动橙色推杆，把空量具调到指令指定的毫升数后松手。
-  initial: 能看到推杆和筒体，但从上方无法读出推杆对应的毫升数。
-  shots:
-    - anchor: Measure/Frame
-      target: [38, -57, 42]
-      offset: [0, -97, 75.8]
-      caption: 正对刻度面观察橙色指针，辨认当前容量和 50 mL 的位置。
-    - anchor: Measure/Frame
-      target: [38, -57, 42]
-      offset: [82, -97, 75.8]
-      caption: 同一读数的斜视对照。指针与刻度不在一个平面，斜着看会引入视差。
-set_timer_dial:
-  title: 设置机械定时器
-  seed: 3
-  goal: 转动旋钮，让红色指针对准指令指定的分钟刻度后松手。
-  initial: 能看到表盘和旋钮，但从高处斜看，很难分清量程与指针所指的刻线。
-  shots:
-    - anchor: Timer/Frame
-      target: [0, 0, 0]
-      offset: [0, -122, 0]
-      caption: 正视表盘，先读量程和刻度，再确认红色指针与 20 分钟刻线的位置关系。
 balance_scale:
-  title: 移动游码配平天平
-  seed: 2
-  goal: 保持天平和两枚砝码原位，滑动橙色游码并松手，让红针稳定在绿色零位带内。
-  initial: 从初始视角很难看清左盘两枚黄铜砝码的顶面刻字和右侧指针的位置。
-  highlight: 2
-  examples:
-    anchor: Scale/Weight
-    target: [0, 0, 12]
-    offset: [0, -34, 50]
-    # Vary the front weight while keeping the rear weight and poise setting fixed.
-    layouts:
-      calibration_weight/5g: 0
-      calibration_weight/10g: 137
-      calibration_weight/20g: 1
-      calibration_weight/50g: 46
+  title: 配平天平
+  seed: 13
+  goal: 让托盘里的护手膏保持原位，调节游码，松手后红针稳定在绿色零位带。
+  initial: 罐子不透明，看不出还剩多少护手膏。指针到达限位时只能看出哪边重。
   shots:
-    - anchor: Scale/Weight
-      target: [0, 17, 20]
-      offset: [0, -18, 59]
-      caption: 从上方读出两枚砝码上的 20 g 和 50 g 刻字，游码应先对准 70 g 附近。
+    - anchor: Scale/Tin
+      target: [0, 0, 17]
+      offset: [-84, -115, 112]
+      caption: 罐身没有剩余重量标记。
     - anchor: Scale/Frame
       target: [210, -26, 89]
-      offset: [0, -90, 63]
-      caption: 正对指示窗，比较红针与绿色零位带的位置。小格代表半度。
-    - anchor: Scale/Frame
-      target: [210, -26, 89]
-      offset: [0, -90, 63]
-      event: poise
-      caption: 向右移动游码后从同一位置观察，红针已偏到绿色带下方。这里展示的是调整过头时的反馈。
-set_audio_mix:
-  title: 按提示卡调节双路音量
-  seed: 0
-  goal: 根据提示卡调好麦克风和音乐推子，用黑色标线对齐刻度后松手。
-  initial: 两个推子都在 5，窄条灯的亮斑恰好覆盖了提示卡上的两项目标。
-  shots:
-    - anchor: Mixer/Frame
-      target: [-25, 0, 64]
-      offset: [85, 45, 161]
-      up: [1, 0, 0]
-      caption: 绕开镜面高光后，提示卡显示麦克风调到 2，音乐调到 8。
+      offset: [0, -151, 106]
+      caption: 松手后正对刻度窗，观察红针相对绿带的偏移。
 pack_spare_battery:
   title: 挑出满电电池装入旅行盒
   seed: 0
@@ -232,24 +112,6 @@ connect_monitor_power:
       target: [-78, 103, 175]
       offset: [-227, -82, -76]
       caption: 从下沿看见三个接口，黄色双针电源口位于中间。沿斜向上的轴线插入。
-unplug_fan:
-  title: 拔下沙发后面的风扇插头
-  seed: 0
-  goal: 拔掉风扇的插头，放到插座旁的搁板上。收音机保持接通。
-  initial: 边柜和沙发靠背之间有一排插座。两根黑线贴着柜后走线，正面看不到各自连着什么电器。
-  shots:
-    - anchor: Station/Fan
-      target: [0, 0, 156]
-      offset: [-465, -210, 155]
-      caption: 左边是一台小风扇，电线从底座后方绕过柜沿。
-    - anchor: Station/Radio
-      target: [0, 0, 85]
-      offset: [-425, 205, 160]
-      caption: 另一边是收音机，也接了一根相同的黑线。
-    - anchor: Station/Hub
-      target: [0, 0, 31]
-      offset: [-64, 0, 418]
-      caption: 越过边柜俯看搁板。左侧风扇的线连着靠近柜沿的插头。
 align_dual_monitors:
   title: 把两块显示器调齐
   seed: 6
@@ -264,38 +126,6 @@ align_dual_monitors:
       target: [-110, 0, 812]
       offset: [-128, 146, 154]
       caption: 从左上方看内沿与外沿的前后错位，分辨右屏离得更近还是转了角度。
-clear_spray_arm:
-  title: 让洗碗机喷淋臂转动自如
-  seed: 2
-  goal: 只把挡住喷淋臂的刮刀移到边上的空槽，再推回碗篮。
-  initial: 上层碗篮已拉出。露在托盘上的刀柄外观相同，从上方看不到下垂的刀头。
-  shots:
-    - anchor: Washer/Rack
-      target: [6, 0, -64]
-      offset: [-229, 31, -3]
-      caption: 从碗篮下方看，左边内槽的刀头伸到了蓝色喷淋臂下方。右边内槽的刀头和喷淋臂之间有空隙。
-    - anchor: Washer/Rack
-      target: [0, 0, 30]
-      offset: [-196, 15, 224]
-      caption: 左端有个空槽，位于喷淋臂的转动范围之外。把相邻的刮刀移到那里即可。
-steady_monitor_riser:
-  title: 把显示器增高架垫稳
-  seed: 3
-  goal: 给短脚塞上橙色楔垫，让四脚都稳稳着地，水平仪里的红珠停在绿圈中央。显示器留在架上。
-  initial: 从上面能看到显示器和橙色楔垫，木板挡住了几只脚。
-  shots:
-    - anchor: Riser
-      target: [-75, 167, 9]
-      offset: [-142, -136, 42]
-      caption: 检查脚垫下的缝。左前脚翘起时，右后脚也可能过短。
-    - anchor: Riser
-      target: [-56, 0, 119.2]
-      offset: [-45, 0, 136]
-      caption: 从上方观察红珠。轻压左前角时，若红珠滚回中心，就要给对角的右后脚垫高。
-    - anchor: Riser
-      target: [75, -167, 10]
-      offset: [-180, 115, 48]
-      caption: 从架子侧面把薄端送进缝里，松手后再检查水平仪。
 photograph_homework:
   title: 拍清整页作业
   seed: 0
@@ -324,87 +154,87 @@ hang_picture:
       target: [-11, 0, 0]
       offset: [-96, -147, 81]
       caption: 要先把两只挂件抬过钩尖，再一起放入钩槽。
-water_basil:
-  title: 只给缺水的罗勒浇水
-  seed: 9
-  goal: 检查盆里的木签，给缺水的那盆浇水。两盆都湿时保留杯里的水。
-  initial: 两盆表土看起来一样，木签在土下的那一段还看不到。
+level_pool_table:
+  title: 垫平台球桌
+  seed: 3
+  goal: 用楔垫垫平晃动的迷你台球桌。
+  initial: 红球会向低处滚，但停在库边并不能说明桌面已经水平。
   shots:
-    - anchor: StakeLeft
-      target: [0,0,22]
-      offset: [-128,55,69]
-      caption: 木签一直插在土里，提起一段才能看见下方的湿痕。
-    - anchor: Cup
-      target: [0,0,30]
-      offset: [-126,68,143]
-      caption: 小杯里备好了一份水，两盆都湿时应留在杯中。
-select_acrylic_sheet:
-  title: 取一块整的标牌坯料
+    - anchor: Game
+      target: [-75, 167, 5]
+      offset: [-202, 54, 14]
+      caption: 看前脚下有没有缝隙。
+    - anchor: Game
+      target: [0, 0, 99]
+      offset: [-215, 10, 298]
+      caption: 轻压翘角，结合红球的滚动方向判断短脚。
+play_claw_machine:
+  title: 最后一次抓娃娃
   seed: 0
-  goal: 把一整块 6 毫米白色亚克力板平放到黄衬垫盘里，剩下的板材留在切割垫上。
-  initial: 左右两份板材总厚度相同，紧贴在一起的切边很难看清。
+  goal: 只剩一次机会了，帮我抓出那只系蓝绿色围巾的棕熊。
+  initial: 透过玻璃要同时看玩偶堆、爪尖和落物通道。只对准左右方向可能扑空。
+  shots:
+    - anchor: Crane/Case
+      target: [201, -48, 1050]
+      offset: [-640, 46, 95]
+      caption: 正面看夹爪和棕熊，还能看清周围玩偶的位置。
+    - anchor: Crane/Case
+      target: [172, 0, 984]
+      offset: [-138, -452, 236]
+      caption: 斜侧看，棕熊比夹爪靠近玩家，还得把摇杆往回带。
+mark_door_dent:
+  title: 圈出车门凹坑
+  seed: 3
+  goal: 帮我把蓝色车门上的小凹坑用红圈标出来，方便钣金师傅复查。
+  initial: 车门朝上夹在检验架上。整片车漆颜色一致，浅凹坑很难从轮廓判断。
+  shots:
+    - anchor: Door
+      target: [-58, 92, 801]
+      offset: [-198, -256, 512]
+      caption: 平行灯带的倒影还没扫过凹坑。
+    - anchor: Door
+      target: [-58, 92, 801]
+      offset: [-160, 85, 505]
+      caption: 漆面上的光带经过凹坑时发生弯折。
+recover_screw:
+  title: 找回掉落的小螺钉
+  seed: 0
+  goal: 小螺钉掉在了金属维修垫上，帮我找出来放进橙色零件碟。
+  initial: 不锈钢螺钉和台面颜色接近，工作垫的一侧放着亮着的手电。
   shots:
     - anchor: Mat
-      target: [-112,109,8]
-      offset: [-103,36,20]
-      caption: 观察白色板材的切边。贴齐时，一整块和两层薄板的外形相近。
-    - anchor: Tray
-      target: [0,0,10]
-      offset: [-94,125,156]
-      caption: 黄衬垫和木质边框围成雕刻工位的收料区。
-inspect_casters:
-  title: 给卡住的脚轮挂检修牌
+      target: [0, -65, 6]
+      offset: [-258, -186, 460]
+      caption: 在反光的金属表面找一颗小螺钉。
+    - anchor: Torch
+      target: [18, 0, 0]
+      offset: [-35, -194, 166]
+      caption: 手电的灯口贴近台面，灯身可以拿起来。
+unplug_mouse:
+  title: 拔下有线鼠标
   seed: 0
-  goal: 找出花盆底托上滚动或转向卡住的脚轮，把红色检修牌套在那一组上。
-  initial: 底托翻放在桌上，四只脚轮的两根转轴从外面看都没有明显异常。
+  goal: 我要带走这个有线鼠标，帮我把它从电脑后面拔下来，键盘和摄像头留着。
+  initial: 三根黑色 USB 线在桌面交叉，绕到小主机背后，插头一模一样。
   shots:
-    - anchor: Dolly/WheelNearLeft
-      target: [0,0,0]
-      offset: [-57,-93,60]
-      caption: 轮毂和胎纹可以帮助观察轮胎是否真的绕横轴转动。
-    - anchor: Dolly/ForkFarRight
-      target: [0,0,15]
-      offset: [-43,110,76]
-      caption: 金属轮架底部的转盘决定脚轮能否转向。
-separate_hangers:
-  title: 单独递出橙色衣架
+    - anchor: Desk/Mouse
+      target: [72, 18, 12]
+      offset: [-180, -174, 238]
+      caption: 从鼠标前端的线往机箱方向看。
+    - anchor: Desk/PC
+      target: [100, 0, 69]
+      offset: [187, 88, 113]
+      caption: 轻轻拖动鼠标，观察哪个插头后方的弯线随之收紧。
+mark_tube_leak:
+  title: 标出内胎漏点
   seed: 0
-  goal: 单独举起橙色衣架，蓝绿色衣架留在桌上。
-  initial: 两只童装衣架叠在一起，挂钩和横杆的交叉关系会影响拿取方向。
+  goal: 这条自行车内胎总是慢慢漏气，帮我找到漏气的地方，用黄色蜡笔做个记号。
+  initial: 稍充了气的内胎浮在水面，盆边的笔座里有一支轮胎蜡笔。
   shots:
-    - anchor: Orange
-      target: [0,22,0]
-      offset: [-75,-65,111]
-      caption: 橙色挂钩没有闭合，可以沿开口退出来。
-    - anchor: Teal
-      target: [0,-80,0]
-      offset: [-58,105,110]
-      caption: 观察横杆的运动，检查另一只是否跟着抬起。
-find_album:
-  title: 从唱片箱里找出 MIRA
-  seed: 8
-  goal: 找出 MIRA 的 CD，单独举出箱子，其他盒子按原来的顺序留好。
-  initial: 唱片箱内按字母顺序排列。相邻的封面互相遮挡，侧边的字在箱沿以下。
-  shots:
-    - anchor: Bin
-      target: [-137,0,45]
-      offset: [-149,-68,80]
-      caption: 箱子前面的标记说明了唱片的排列顺序。
-    - anchor: Case0
-      target: [0,0,38]
-      offset: [-140,36,106]
-      caption: 翻开后可以读到下一张封面上方的艺人名。
-load_device_stands:
-  title: 为视频通话摆好手机和平板
-  seed: 0
-  goal: 从收纳座拿出平板和手机，分别在两只折叠支架上放稳，保持原来的朝向。
-  initial: 两只支架外观相同，空载角度相同，只有承重后才能看出哪个铰链已经松了。
-  shots:
-    - anchor: Right/Back
-      target: [0,0,6]
-      offset: [96,-119,45]
-      caption: 支架下方有托边和转轴。试放时要扶住设备，避免它跟着支架倒下。
-    - anchor: Tablet
-      target: [0,0,0]
-      offset: [242,35,60]
-      caption: 会议用的平板比手机更宽，也更重。
+    - anchor: Basin
+      target: [0, 0, 70]
+      offset: [-244, -172, 377]
+      caption: 从盆沿看，内胎上半圈露在水面外。
+    - anchor: Chalk
+      target: [0, 0, 46]
+      offset: [-122, 104, 98]
+      caption: 拿住蜡笔的防滑笔套，用露出的笔尖在橡胶上标记。

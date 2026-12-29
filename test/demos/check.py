@@ -12,6 +12,7 @@ from scipy.spatial.transform import Rotation
 from env.scene.config import load_config
 from tasks.registry import load_task
 from test.demos.catalog import CATALOG, frames_per_step, moments
+from test.demos.contacts import check_report
 from test.demos.views import load_views, samples
 from test.layouts.bank import seeds_for
 
@@ -234,6 +235,8 @@ def check(root, *, gallery=None, layout=None):
         raise ValueError(f"{task}: check layout, scene, recording mode and instruction")
     if result["success"] is not True or result["reason"] != "success":
         raise ValueError(f"{task}: unsuccessful submission {result['reason']}")
+    if "arm_contacts" in record:
+        check_report(record["arm_contacts"])
     n, fps = record["frames"], record["fps"]
     stride = frames_per_step(record)
     marks = record["phases"]

@@ -23,8 +23,7 @@ class ObjectTests(unittest.TestCase):
 
         # The cooked convex hull of a 0.7 mm thick label can lose a corner.
         # Cover the printed surface and keep its height flush with the ink.
-        for asset, name, x, length in (("house_board", "Card", 50, 92),
-                                        ("mixer_console/Frame", "CueCard", 0, 100)):
+        for asset, name, x, length in (("house_board", "Card", 50, 92),):
             with self.subTest(asset=asset):
                 stage = Usd.Stage.Open(str(ASSETS / "object" / asset / "object.usda"))
                 root = stage.GetDefaultPrim()
@@ -168,10 +167,7 @@ class ObjectTests(unittest.TestCase):
             # Including the front button. The I/O modules sit flush with the rear.
             ("mini_pc", [140.88, 120, 140.055]),
             ("usb_drive", [60, 19, 9.646]),
-            ("domino_board", [118, 272, 60]),
             ("monitor_riser/standard", [246, 420, 90]),
-            ("domino_rack", [70, 236, 65.03]),
-            ("domino_tile", [80, 40, 16]),
         ):
             stage = Usd.Stage.Open(str(ASSETS / "object" / name / "object.usda"))
             cache = UsdGeom.BBoxCache(Usd.TimeCode.Default(), [UsdGeom.Tokens.default_])
@@ -195,50 +191,6 @@ class ObjectTests(unittest.TestCase):
         self.assertLess((vertices @ surfaces[:, :3].T + surfaces[:, 3]).max(), .001)
         return vertices, points
 
-    def test_tea_handle_keeps_both_full_contact_flats(self):
-        from pxr import Usd, UsdGeom, UsdPhysics
-        from scipy.spatial import ConvexHull
-
-        stage = Usd.Stage.Open(str(ASSETS / "object/tea_chest/object.usda"))
-        drawer = stage.GetDefaultPrim().GetChild("Drawer")
-        visible = UsdGeom.Mesh(drawer.GetChild("Visuals").GetChild("Pull"))
-        shape = UsdGeom.Mesh(drawer.GetChild("Collision").GetChild("Pull"))
-        self.assertTrue(shape and shape.GetPrim().HasAPI(UsdPhysics.CollisionAPI))
-        model = np.asarray(visible.GetPointsAttr().Get()) * 1000
-        grip = np.asarray(shape.GetPointsAttr().Get()) * 1000
-        # A dense rounded hull can lose the four supporting corners when cooked.
-        self.assertLessEqual(len(grip), 32)
-        planes = ConvexHull(model).equations
-        self.assertLess((grip @ planes[:, :3].T + planes[:, 3]).max(), .001)
-        for sign in (-1, 1):
-            face = model[np.isclose(sign * model[:, 0], 38.)]
-            pad = grip[np.isclose(sign * grip[:, 0], 38.)]
-            self.assertEqual(len(pad), 4)
-            distance = np.linalg.norm(face[:, None] - pad[None], axis=2)
-            self.assertLess(distance.min(1).max(), .001)
-            self.assertLess(distance.min(0).max(), .001)
-
-    def test_fader_push_faces_end_at_the_visible_flats(self):
-        from pxr import Usd, UsdGeom, UsdPhysics, UsdShade
-
-        stage = Usd.Stage.Open(str(ASSETS / "object/mixer_console/object.usda"))
-        for name, colour in (("Mic", "Ivory"), ("Music", "Tangerine")):
-            slider = stage.GetDefaultPrim().GetChild(name)
-            collision = slider.GetChild("Collision")
-            for sign, key, band in ((1, "PushPlus", "Grip3"), (-1, "PushMinus", "Grip0")):
-                with self.subTest(channel=name, side=key):
-                    corners, grip = self.check_flat_contact(slider, "Grip", key)
-                    pad = collision.GetChild(key)
-                    self.assertTrue(pad.HasAPI(UsdPhysics.CollisionAPI))
-                    material = UsdShade.MaterialBindingAPI(pad).ComputeBoundMaterial("physics")[0]
-                    self.assertEqual(material.GetPrim().GetName(), colour)
-                    flat = grip[np.isclose(sign * grip[:, 0], 8.)]
-                    np.testing.assert_allclose(corners[:, 1:].min(0), flat[:, 1:].min(0), atol=.001)
-                    np.testing.assert_allclose(corners[:, 1:].max(0), flat[:, 1:].max(0), atol=.001)
-                    self.assertAlmostEqual((sign * corners[:, 0]).max(), 8., delta=.001)
-                    edge = UsdGeom.Mesh(collision.GetChild(band))
-                    inside = np.asarray(edge.GetPointsAttr().Get())[:, 0] * 1000
-                    self.assertAlmostEqual((sign * corners[:, 0]).min(), (sign * inside).max(), delta=.001)
 
     def test_clipboard_fingers_meet_both_rubber_pads(self):
         from pxr import Usd, UsdShade
@@ -286,7 +238,6 @@ class ObjectTests(unittest.TestCase):
             ("retrieval_hook", "Toe", "Toe", "Sole"),
             ("stereo_remote", "Housing", "Housing", "Back"),
             ("spare_battery", "Bottom", "Pack", "Foot"),
-            ("tea_tin", "Can", "Can", "Foot"),
         ):
             with self.subTest(asset=name, contact=foot):
                 stage = Usd.Stage.Open(str(ASSETS / "object" / name / "object.usda"))
@@ -399,9 +350,9 @@ class ObjectTests(unittest.TestCase):
         name = asset.split("/")[-1]
         bearing_faces = {
             "house_board": {"Floor"}, "house_roof": {"Underside"},
-            "rework_marker": {"Foot"}, "domino_board": {"Field"},
+            "rework_marker": {"Foot"},
             "homework_clipboard": {f"Back{i}" for i in range(4)}, "stereo_remote": {"Back"},
-            "spare_battery": {"Foot"}, "tea_tin": {"Foot"},
+            "spare_battery": {"Foot"},
             "retrieval_hook": {"Heel", "Sole"},
             **{f"house_wall/{colour}": {"Foot", "Top"} for colour in ("blue", "gold", "jade", "lilac")},
         }
@@ -455,19 +406,12 @@ class ObjectTests(unittest.TestCase):
                 # A falling cord link can cross about 2 mm in one physics tick.
                 # Earlier contact prediction must leave the actual resting surface unchanged.
                 offset = .00004
-                if asset == "twin_supply/Link" and str(prim.GetPath()) == "/Link/Collision/Link":
-                    self.assertTrue(prim.IsA(UsdGeom.Capsule))
-                    offset = .0025
-                elif asset == "twin_supply/Console" and str(prim.GetPath()) == "/Console/Collision/PowerShelf":
-                    self.assertTrue(prim.IsA(UsdGeom.Cube))
-                    offset = .0025
-                elif asset == "framed_botanical" and str(prim.GetPath()) in {
+                if asset == "framed_botanical" and str(prim.GetPath()) in {
                     "/FramedBotanical/Collision/Pad0", "/FramedBotanical/Collision/Pad1",
                 }:
                     self.assertTrue(prim.IsA(UsdGeom.Mesh))
                     offset = .0005
                 elif (asset, str(prim.GetPath())) in {
-                    ("tea_saucer", "/Saucer/Collision/Deck"),
                     ("retrieval_hook", "/RetrievalHook/Collision/Toe"),
                     ("stereo_remote", "/StereoRemote/Collision/Housing"),
                 }:
@@ -493,8 +437,5 @@ class ObjectTests(unittest.TestCase):
         if tag:
             self.assertTrue(all(path.endswith(f"{tag}.png") for path in textures))
         self.assertTrue(any(path.startswith("./basecolor_") for path in textures))
-        if name in {"mini_pc", "usb_drive", "domino_board", "domino_tile"}:
-            if name == "domino_tile":
-                self.assertEqual(colliders, 1)
-            else:
-                self.assertGreater(colliders, 10)
+        if name in {"mini_pc", "usb_drive"}:
+            self.assertGreater(colliders, 10)

@@ -13,6 +13,7 @@ import trimesh
 
 from code_assets_gen.normals import smooth_normals
 from code_assets_gen.objects.craft import front_print
+from .placement import Placement
 
 
 # Floor maps with 2.25× UV tiling span 2 m, giving 133 mm for each of the 15 oak strips.
@@ -103,15 +104,22 @@ class Group:
 class Room:
     """Batch by material within each assembly, preserving openings in static collision meshes."""
 
-    def __init__(self, name, ceiling, floor, wall, *, fill_mount):
+    def __init__(self, name, ceiling, floor, wall, *, fill_mount, default_table="rectangular_table",
+                 references=(), placement=Placement()):
         self.name = name
         self.ceiling = ceiling
         self.fill_mount = fill_mount
+        self.default_table = default_table
+        self.references = references
+        self.placement = placement
         self.surfaces = {"studio_floor": floor, "studio_plaster": wall}
         self.colours = {}
         self.graphics = {}
         self.emission = {}
         self.luminaires = {}
+        self.accents = {}
+        self.displays = []
+        self.proxies = set()
         self.meshes = defaultdict(list)
 
     def group(self, name, yaw=0, origin=(0, 0, 0)):
@@ -185,7 +193,7 @@ class Room:
         UsdGeom.SetStageUpAxis(stage, UsdGeom.Tokens.z)
         UsdPhysics.SetStageKilogramsPerUnit(stage, 1)
         stage.SetDefaultPrim(UsdGeom.Xform.Define(stage, "/Interior").GetPrim())
-        UsdGeom.Xform.Define(stage, "/Interior/Room")
+        self.placement.place(UsdGeom.Xform.Define(stage, "/Interior/Room"))
         UsdGeom.Scope.Define(stage, "/Interior/Room/Looks")
         stage.GetRootLayer().documentation = (
             f"Original {self.name} interior, built with code_assets_gen.rooms.build. "
@@ -200,10 +208,12 @@ class Room:
                 UsdGeom.Xform.Define(stage, f"/Interior/Room/{group}")
                 location = f"/Interior/Room/{group}/{finish}" + ("" if contact else "_print")
             mesh = UsdGeom.Mesh.Define(stage, location)
+            if group == "Ground":
+                self.placement.place(mesh)
             stock = self.surfaces.get(finish, finish)
             repeat = REPEAT.get(finish, REPEAT.get(stock, 1000))
             _mesh(mesh, parts, finish, repeat, decal=finish in self.graphics)
-            if finish == "thin_window_glass":
+            if stock == "thin_window_glass":
                 # Let the exterior sources through the clear panes. The opaque frames,
                 # gaskets, blinds and all the objects inside still cast their shadows.
                 mesh.GetPrim().CreateAttribute("primvars:doNotCastShadows", Sdf.ValueTypeNames.Bool,
@@ -215,6 +225,20 @@ class Room:
                 binding.Bind(material, materialPurpose="physics")
                 UsdPhysics.CollisionAPI.Apply(mesh.GetPrim())
                 UsdPhysics.MeshCollisionAPI.Apply(mesh.GetPrim()).CreateApproximationAttr("none")
+            if finish in self.proxies:
+                mesh.CreateVisibilityAttr(UsdGeom.Tokens.invisible)
+                mesh.CreatePurposeAttr(UsdGeom.Tokens.guide)
+        for name, model, variant, centre, yaw, scale in self.displays:
+            prop = UsdGeom.Xform.Define(stage, f"/Interior/Room/{name}")
+            prim = prop.GetPrim()
+            prim.GetReferences().AddReference(f"../../object/{model}/display.usda")
+            options = prim.GetVariantSet("coat")
+            if variant not in options.GetVariantNames():
+                raise ValueError(f"{model}: missing display finish {variant}")
+            options.SetVariantSelection(variant)
+            prop.AddTranslateOp().Set(Gf.Vec3d(*centre)*.001)
+            prop.AddRotateZOp().Set(yaw)
+            prop.AddScaleOp().Set(Gf.Vec3f(scale))
         stage.GetRootLayer().Save()
 
 

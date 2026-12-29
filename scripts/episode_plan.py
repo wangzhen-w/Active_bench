@@ -4,6 +4,7 @@ import random
 
 from env.robot.config import ARM_MODELS, RIGS
 from env.seed import validate_seed
+from tasks.registry import task_class
 from tasks.rounds import DEFAULT_ROUNDS, round_layouts
 
 
@@ -26,6 +27,7 @@ def select_layouts(task, *, seed=None, rounds=None, seeds=None):
     if seeds is not None:
         if seed is not None or rounds is not None:
             raise ValueError("Explicit --seeds cannot be combined with --seed or --rounds")
+        task_class(task)
         return _explicit_seeds(seeds, "layout")
     return round_layouts(task, 0 if seed is None else seed, DEFAULT_ROUNDS if rounds is None else rounds)
 

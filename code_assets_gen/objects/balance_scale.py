@@ -1,4 +1,4 @@
-"""Single-beam comparator with two loose brass weights and a captive poise. Dimensions in mm."""
+"""Single-beam comparator with a closed hand balm tin and a captive poise. Dimensions in mm."""
 
 from itertools import product
 from math import cos, radians, sin
@@ -6,19 +6,17 @@ from math import cos, radians, sin
 from manifold3d import CrossSection
 from pxr import Sdf, UsdLux
 
-from . import calibration_weight
-from .craft import front_print, inlay, lathe, smooth_turns
+from .craft import text_solid, front_print, inlay, lathe, smooth_turns
 from .instrument_parts import Assembly, NOTES, STOCK, bolts, disk, footplate, front, link, prism
-from .model import _physx, box, plate, union
+from .model import Model, _physx, box, plate, union
 from .trim import data_plate, place, ring, screws, sticker, surround
 
 FOLDER = "beam_balance"
 PIVOT = 113
 REFERENCE = ["https://us.ohaus.com/en-us/dial-o-gramandcent-o-gram300series"]
-# Both weights are the same distance from the pivot, so the rule reads the sum.
 PAN_X = -125
 PAN_TOP = 10.2
-STATIONS = (("Weight", "weight", -17), ("RearWeight", "rear_weight", 17))
+FILL_MM = (4, 12, 21, 30)
 ZERO_MM = 37
 # The tray moves with the beam. The scale plate under the guide
 # also moves with it, leaving the entire row of numbers below the poise.
@@ -106,7 +104,7 @@ def frame():
 
 
 def pan(m):
-    """Both loose weights bear directly on the flat centre of the spun aluminium pan."""
+    """The loose tin bears directly on the flat centre of the spun aluminium pan."""
     def mount(name, shape, material):
         solid = shape.translate((PAN_X, 0, 0))
         m.part(name, solid, material)
@@ -119,8 +117,8 @@ def pan(m):
         (61, 20), (60.5, 21.2), (57.8, 21.2), (41.5, 10.8), (38, PAN_TOP), (0, PAN_TOP)
     ]])
     m.part("Pan", section.revolve(120).translate((PAN_X, 0, 0)), "Alloy")
-    # Keep the bowl open. One convex hull for the tray would float a test
-    # weight eleven millimetres above its real seat.
+    # Keep the bowl open. One convex hull for the tray would float the
+    # tin eleven millimetres above its real seat.
     # Two rings of 30 points preserve the flat contact face within the convex hull budget.
     m.convex_collider("PanFloor", disk(PAN_X, 0, PAN_TOP-.6, 38, 1.2, 30), "Alloy", cook_scale=64.)
     edge = CrossSection([[(38, 9), (61, 19), (61, 21.2), (58, 21.2), (38, PAN_TOP)]])
@@ -129,8 +127,7 @@ def pan(m):
         side = sector.rotate((0, 0, 15*i)).translate((PAN_X, 0, 0))
         m.convex_collider(f"PanRim{i}", side, "Alloy")
 
-    for name, _, y in STATIONS:
-        m.frame(name + "Seat", (PAN_X, y, PAN_TOP))
+    m.frame("TinSeat", (PAN_X, 0, PAN_TOP))
     rim = lathe([(59, 21.2), (60.45, 21.2), (60.04, 21.56), (59.5, 21.56)], 120)
     m.detail("RolledLip", rim.translate((PAN_X, 0, 0)), "Steel")
     m.detail("SpinningLines", union(ring(r, .24, .06, 120) for r in (34.5, 35.25, 37))
@@ -205,7 +202,7 @@ def beam(poise_g):
     m.convex_collider("Trim", weight, "Brass")
     smooth_turns(m, "Axle", "Hub", "Trim")
     m.export(NOTES + [
-        "326 mm tube and open spun tray with two weighing positions at a 125 mm radius.",
+        "326 mm tube and open spun tray with a single weighing position at a 125 mm radius.",
         "The gram scale is computed from the mass of the complete brass poise and grip.",
         "A machined brass trim tares the empty tray at the zero graduation.",
         "The tray rim uses 24 collision sectors.",
@@ -243,10 +240,37 @@ def poise():
     return sum(body.mass for body, _, _ in m.parts.values()) * 1000
 
 
+def tin(index, depth):
+    """Keep the same exterior and texture coordinates as the amount of balm changes."""
+    m = Model(f"{FOLDER}/Tin{index}", "Tin")
+    m.material("Enamel", (.019, .12, .255), .33, .25, 2700, (.52, .39))
+    m.material("Balm", (.71, .59, .41), .52, 0., 920)
+    m.material("Silver", (.56, .59, .62), .27, .92, 2700, (.48, .33))
+    m.coating("Print", (.9, .84, .64), .41)
+    m.finish(["Enamel"], tile_mm=42, pattern="powder")
+    m.finish(["Silver"], tile_mm=30, pattern="brushed")
+    body = disk(0, 0, 16.5, 28, 33, 96) - disk(0, 0, 17.5, 27.5, 34, 96)
+    lid = disk(0, 0, 29.25, 28.7, 8.5, 96) - disk(0, 0, 28.5, 28.15, 9, 96)
+    m.part("Can", body, "Silver")
+    m.part("Lid", lid, "Enamel")
+    m.part("Balm", disk(0, 0, .5+depth/2, 27.45, depth, 96), "Balm")
+    m.detail("Hem", ring(28.92, .34, .55, 96).translate((0, 0, 25.3)), "Silver")
+    m.detail("Border", ring(25, .52, .04, 96).translate((0, 0, 33.5)), "Print")
+    for text, y, size in (("HAND", 7.2, 4.1), ("BALM", -1, 7.6), ("CEDAR", -10, 2.5)):
+        m.detail(text, text_solid(text, size, .04).translate((0, y, 33.51)), "Print")
+    m.convex_collider("Tin", disk(0, 0, 12.5, 28, 25, 30), "Silver", cook_scale=4.)
+    m.convex_collider("Lid", disk(0, 0, 29.25, 28.7, 8.5, 30), "Enamel", cook_scale=4.)
+    smooth_turns(m, "Can", "Lid")
+    m.export(["Opaque aluminium hand balm tin. The lid is closed and the wax is solid.",
+              "Shell, lid and remaining fill are integrated at their actual offsets.",
+              "Balm density and finish are engineering estimates. The flat base carries the load."], STOCK)
+
+
 def build():
     frame()
     beam(poise())
-    calibration_weight.build()
+    for index, depth in enumerate(FILL_MM):
+        tin(index, depth)
     assy = Assembly(FOLDER, "Scale")
     base = assy.body("Frame")
     # A 66 x 4 mm indicator light under the hood lights the dial obliquely.
@@ -269,28 +293,26 @@ def build():
     # Set the sleep threshold below the specific kinetic energy at 2 mm/s.
     _physx(arm, "RigidBody", sleepThreshold=1e-6)
     slider = assy.body("Poise", (32, 0, PIVOT-17))
-    # Both weights rest freely on the pan. Only contact transfers their load.
-    for name, key, offset in STATIONS:
-        weights = assy.root.GetVariantSets().AddVariantSet(key)
-        for grams in calibration_weight.MASSES_G:
-            instance = f"{grams}g"
-            weights.AddVariant(instance)
-            weights.SetVariantSelection(instance)
-            with weights.GetVariantEditContext():
-                assy.body(name, (PAN_X, offset, PIVOT+PAN_TOP+.04), f"../calibration_weight/{instance}")
-        weights.SetVariantSelection("20g" if name == "Weight" else "10g")
+    fills = assy.root.GetVariantSets().AddVariantSet("fill")
+    for index in range(len(FILL_MM)):
+        key = f"Tin{index}"
+        fills.AddVariant(key)
+        fills.SetVariantSelection(key)
+        with fills.GetVariantEditContext():
+            assy.body("Tin", (PAN_X, 0, PIVOT+PAN_TOP+.04), key)
+    fills.SetVariantSelection("Tin0")
     assy.bearing("Pivot", base, arm, "Y", (0, 0, PIVOT), (-3.5, 3.5), angular=True,
                  stiffness=.32, damping=.066)
     assy.bearing("Guide", arm, slider, "X", (32, 0, -17), (-1, 116), damping=2400, max_force=1.35)
     assy.save([
         "Fixed indicator light on the underside of the hood. The housing mass includes the strip.",
         "The 35 degree readout faces a standing operator. At balance, the pointer tip projects into the green band.",
-        "Single-beam balance with two loose brass weights, 0-100 g rule and captive poise.",
+        "Single-beam balance with a closed hand balm tin, 0-100 g rule and captive poise.",
         "Magnetic-damping principle and moving pointer inspired by mechanical balances, not a product replica.",
         "Pivot flexure 0.32 N m/rad and damping 0.066 N m s/rad, hard stops at ±3.5 degrees.",
         "Beam sleep threshold 1e-6 J/kg allows the loaded pointer to settle after release.",
         "Slide resistance is a 2400 N s/m damper capped at 1.35 N. Joints represent bearing contact and stops.",
-        "Each weight varies independently and rests directly on the aluminium pan.",
+        "Only contact transfers the weight of the loose tin to the aluminium pan.",
     ], REFERENCE)
 
 

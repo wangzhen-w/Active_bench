@@ -19,7 +19,7 @@ from env.motion.control import action_space, commands, joint_state
 from env.robot.config import load_config as load_robot, profile_path
 from env.task_env import TaskEnv, _check_initial_observation
 from scripts.episode_log import EpisodeLog
-from scripts.episode_plan import cases, scene_pool
+from scripts.episode_plan import cases, scene_pool, select_layouts
 from scripts.episode_report import compare, suite_report
 from scripts.evaluate import environment_settings, evaluate, load_policy, main
 import tasks
@@ -36,10 +36,9 @@ class TaskDiscoveryTests(unittest.TestCase):
         self.assertEqual(full, registry.list_tasks("all"))
         self.assertEqual(len(core), len(set(core)))
         self.assertLess(set(core), set(full))
-        self.assertTrue({"connect_monitor_power", "recover_remote",
-                         "clear_printer_jam", "balance_scale"} <= set(core))
-        self.assertNotIn("stamp_carton", core)
-        self.assertIn("stamp_carton", full)
+        self.assertTrue({"connect_monitor_power", "recover_remote", "clear_printer_jam",
+                         "balance_scale", "level_pool_table", "mark_surface_defect"} <= set(core))
+        self.assertTrue({"insert_usb", "photograph_homework"} <= set(full) - set(core))
         with self.assertRaises(ValueError):
             registry.list_tasks("unknown")
         for args, names in (([], full), (["all"], full), (["core"], core)):
@@ -48,9 +47,24 @@ class TaskDiscoveryTests(unittest.TestCase):
                 main()
             self.assertEqual([row.split("\t", 1)[0] for row in output.getvalue().splitlines()], names)
 
+    def test_archived_tasks_cannot_be_loaded_planned_or_scored(self):
+        self.assertEqual(registry.installed_tasks(), registry.list_tasks())
+        self.assertIn("balance_scale", registry.list_tasks())
+        self.assertEqual(registry.load_task("balance_scale", check_assets=False).config.cue.kind, "probe")
+        for name in ("water_basil", "find_album"):
+            with self.subTest(task=name):
+                self.assertNotIn(name, registry.list_tasks())
+                with self.assertRaisesRegex(ValueError, "Unknown task"):
+                    registry.load_task(name, check_assets=False)
+                for request in (dict(seed=0), dict(seeds=[0])):
+                    with self.assertRaisesRegex(ValueError, "Unknown task"):
+                        select_layouts(name, **request)
+                with self.assertRaisesRegex(ValueError, "Unknown task"):
+                    suite_report({name: {}})
+
     def test_shipped_tasks_have_matching_code_and_configuration(self):
         root = Path(registry.__file__).parent
-        registered = registry.list_tasks()
+        registered = registry.installed_tasks()
         self.assertTrue(registered)
         self.assertCountEqual(registered, [p.stem for p in (root / "config").glob("*.yaml")])
         self.assertCountEqual(registered, [p.stem for p in (root / "definitions").glob("*.py")])
@@ -130,13 +144,13 @@ class TaskDiscoveryTests(unittest.TestCase):
                         ("a", "../b"), ("a/b", "c"), ("a", "b", "b")]:
             with self.subTest(spec=invalid), self.assertRaises(ValueError):
                 model(*invalid)
-        concrete = model("calibration_weight/5g")
-        self.assertIs(concrete.resolve("Weight", 14), concrete)
-        family = model("calibration_weight", "5g", "10g")
+        concrete = model("house_wall/blue")
+        self.assertIs(concrete.resolve("Block", 14), concrete)
+        family = model("house_wall", "blue", "gold")
         with self.assertRaisesRegex(ValueError, "Select an instance"):
             _ = family.entry
-        resolved = {family.resolve("Weight", seed).entry for seed in range(16)}
-        self.assertEqual(resolved, {concrete.entry, model("calibration_weight/10g").entry})
+        resolved = {family.resolve("Block", seed).entry for seed in range(16)}
+        self.assertEqual(resolved, {concrete.entry, model("house_wall/gold").entry})
 
     def test_invalid_config(self):
         task = registry.load_task("insert_usb")
@@ -553,11 +567,11 @@ class EvaluationTests(unittest.TestCase):
             _check_initial_observation(space, obs)
 
     def test_no_segmentation_gives_no_fabricated_visibility_rate(self):
-        task = registry.load_task("set_dosing_volume")
+        task = registry.load_task("balance_scale")
         config = task.config
         obs = {"instruction": task.instruction_for(0)}
         info = dict(steps=2, success=False, head_travel_m=.1, head_rotation_rad=.3, visibility={})
-        env = SimpleNamespace(scene_mode="clean", scene={}, task_name="set_dosing_volume", config=config, dt=.04, fixed_camera=False,
+        env = SimpleNamespace(scene_mode="clean", scene={}, task_name="balance_scale", config=config, dt=.04, fixed_camera=False,
                               robot_profile=load_robot(), reset=Mock(return_value=(obs, {})),
                               step=Mock(side_effect=[(obs, 0., False, False, {}), (obs, 0., False, True, info)]))
         policy = Mock()
@@ -575,22 +589,22 @@ class EvaluationTests(unittest.TestCase):
                         episodes=[dict(seed=i, scene={}, instruction=name, success=win) for i, win in enumerate(wins)],
                         summary={"success_rate": sum(wins)/len(wins)})
 
-        active = suite_report({"tiny": report("tiny", "viewpoint", "active", [True]),
-                               "large": report("large", "hidden", "active", [False]*5)})
-        fixed = suite_report({"large": report("large", "hidden", "fixed", [False]*4+[True]),
-                              "tiny": report("tiny", "viewpoint", "fixed", [False])})
+        active = suite_report({"fit_clevis_pin": report("fit_clevis_pin", "viewpoint", "active", [True]),
+                               "insert_usb": report("insert_usb", "hidden", "active", [False]*5)})
+        fixed = suite_report({"insert_usb": report("insert_usb", "hidden", "fixed", [False]*4+[True]),
+                              "fit_clevis_pin": report("fit_clevis_pin", "viewpoint", "fixed", [False])})
         self.assertEqual(active["summary"], {"tasks": 2, "episodes": 6, "macro_success_rate": .5})
         delta = compare(active, fixed)
         self.assertEqual(delta["summary"]["macro_success_delta_pp"], 40.)
         self.assertEqual(delta["by_cue"]["hidden"]["macro_success_delta_pp"], -20.)
-        self.assertEqual(delta["tasks"]["large"]["seeds"]["fixed_only"], [4])
+        self.assertEqual(delta["tasks"]["insert_usb"]["seeds"]["fixed_only"], [4])
         with self.assertRaises(ValueError):
-            compare(active, fixed["tasks"]["tiny"])
+            compare(active, fixed["tasks"]["fit_clevis_pin"])
         with self.assertRaises(ValueError):
-            compare(active, {"tasks": {"tiny": fixed["tasks"]["tiny"]}})
+            compare(active, {"tasks": {"fit_clevis_pin": fixed["tasks"]["fit_clevis_pin"]}})
         with self.assertRaises(ValueError):
-            suite_report({"wrong": active["tasks"]["large"]})
-        fixed["tasks"]["large"]["episodes"].pop()
+            suite_report({"fit_clevis_pin": active["tasks"]["insert_usb"]})
+        fixed["tasks"]["insert_usb"]["episodes"].pop()
         with self.assertRaises(ValueError):
             compare(active, fixed)
 
@@ -722,7 +736,7 @@ class ResumeTests(unittest.TestCase):
 
             # A fixed stand is a separate hardware profile, even when the head stays still in both runs.
             stand = Path(folder) / "stand.json"
-            cli = ["evaluate", "run", "stamp_carton", "--rig", "fixed_camera", "--robot", "piper",
+            cli = ["evaluate", "run", "recover_remote", "--rig", "fixed_camera", "--robot", "piper",
                    "--policy", "stub:Policy", "--seeds", "0", "--output", str(stand)]
             with patch("sys.argv", cli):
                 main()

@@ -31,7 +31,7 @@ class RestrictedSelection(AssetSelection):
 
 @dataclass
 class SceneConfig:
-    room: AssetSelection
+    room: RestrictedSelection
     table: RestrictedSelection
     floor: SurfaceSelection
     wall: SurfaceSelection
@@ -43,6 +43,6 @@ class SceneConfig:
 def load_config(path: str | Path = DEFAULT_SCENE_CONFIG) -> SceneConfig:
     raw = yaml.safe_load(Path(path).read_text(encoding="utf-8"))
     types = dict.fromkeys(("tabletop", "wall", "floor"), SurfaceSelection)
-    types["table"] = types["lamps"] = RestrictedSelection
+    types["room"] = types["table"] = types["lamps"] = RestrictedSelection
     return SceneConfig(**{name: types.get(name, AssetSelection)(**rule)
                           for name, rule in raw.items()})

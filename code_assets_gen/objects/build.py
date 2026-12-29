@@ -1,19 +1,53 @@
 """Rebuild the active benchmark objects without launching Kit."""
 
 from . import (
-    acrylic, balance_scale, basil, card_house, cd_browser, child_hanger, clevis, copy_desk, dishwasher,
-    dispatch, device_stand, domino, dosing_gauge, dual_monitor, gallery, inspection, label_printer, leveling_wedge,
-    mini_pc, monitor, monitor_riser, picture, plant_dolly, recover_remote,
-    set_audio_mix, set_timer_dial, spare_battery, tea_drawer, twin_supply, usb_drive,
+    balance_scale,
+    bodywork,
+    card_house,
+    claw_machine,
+    clevis,
+    copy_desk,
+    cycle_repair,
+    dual_monitor,
+    inspection,
+    label_printer,
+    leveling_wedge,
+    mini_pc,
+    monitor,
+    monitor_riser,
+    picture,
+    plush,
+    recover_remote,
+    small_repairs,
+    spare_battery,
+    usb_drive,
+    wired_desktop,
 )
 
 
 def build():
     for source in (
-        acrylic, balance_scale, basil, card_house, cd_browser, child_hanger, clevis, copy_desk, dishwasher,
-        dispatch, device_stand, domino, dosing_gauge, dual_monitor, gallery, inspection, label_printer, leveling_wedge,
-        mini_pc, monitor, monitor_riser, picture, plant_dolly, recover_remote,
-        set_audio_mix, set_timer_dial, spare_battery, tea_drawer, twin_supply, usb_drive,
+        balance_scale,
+        bodywork,
+        card_house,
+        plush,
+        claw_machine,
+        clevis,
+        copy_desk,
+        cycle_repair,
+        dual_monitor,
+        inspection,
+        label_printer,
+        leveling_wedge,
+        mini_pc,
+        monitor,
+        monitor_riser,
+        picture,
+        recover_remote,
+        small_repairs,
+        spare_battery,
+        usb_drive,
+        wired_desktop,
     ):
         source.build()
 

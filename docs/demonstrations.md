@@ -1,6 +1,6 @@
 # 录制和检查任务演示
 
-默认图册为每个任务选取一个已登记的开发样例，在固定场景下从重置后的第一帧录到提交。也可以单独指定种子或遍历所有布局。29 段演示用于审查线索、相机运动、抓取接触与完成状态。演示脚本知晓布局，可以查询仿真物体位姿。它们与[正式评测](evaluation.md)中的模型分开运行。演示通过，只能说明这些具体布局上出现过满足判据的执行轨迹，不能据此估算 VLA 成功率、主动相机收益或其余布局的可解率。
+默认图册为每个任务选取一个已登记的开发样例，在固定场景下从重置后的第一帧录到提交。也可以单独指定种子或遍历所有布局。18 段任务演示用于审查线索、相机运动、抓取接触与完成状态。演示脚本知晓布局，可以查询仿真物体位姿。它们与[正式评测](evaluation.md)中的模型分开运行。演示通过，只能说明这些具体布局上出现过满足判据的执行轨迹，不能据此估算 VLA 成功率、主动相机收益或其余布局的可解率。
 
 ## 专家与判分
 
@@ -11,42 +11,37 @@
 
 [演示程序](../test/demos/runner.py)在重置环境后创建 [`Pilot`](../test/demos/driver.py) 实例 `p`，调用 `env._task.play_once(p)`。正式评测不调用该方法。
 
-六项交互任务的专家脚本也只对机械臂发送关节命令，物体运动由接触与物理求解产生。浇水用腕相机拍到的木签上下两处亮度做判断。找 CD 先用盒顶间隙定位露出的封面，再读取这一张的封面元数据代替文字识别。其余脚本可以从物体位姿估计滑移、转角或另一只衣架是否被带起。示范中的这些辅助信息均不进入模型观测。
-
-浇水使用 GPU 粒子与折射水面，录制速度会慢一些。`--mode probe` 在检查木签时也会刷新腕相机。`--all-layouts` 只运行[当前保留的开发样例](../test/layouts/seeds.yaml)。
-
 `p.move` 的位置用相对安装平面的毫米数，独立安装台也保持该基准。`p.pair` 让两只手按同一个时间进度沿直线移动，`p.grip` 的参数是两指间距。`p.hold` 的单位为秒。`paths.json` 里带 `track` 的动作可以和接下来的手部轨迹同步，其他动作完成后会留出观察时间。`result.json` 的 `views` 记录每次观察的启动帧和名称。
 
 - [显示器插电](../tasks/definitions/connect_monitor_power.py)先夹起线头，同步低头寻找电源口。进给时移到侧面让开手腕，最后对准、插入和释放都看着同一个插口。
-- [拔风扇插头](../tasks/definitions/unplug_fan.py)越过边柜后沿，沿电线找到沙发背后搁板上的风扇插头。换到对侧观察拔出过程，确认收音机的插头还在原位。
-- [插 U 盘](../tasks/definitions/insert_usb.py)绕到桌面机箱背后，查看三个 USB-A 插口的编号。移到机箱侧面同时跟看接头和目标插口。松开夹爪时复查插入深度。若接头回弹且仍与插口对齐，重新夹住并沿插口轴线补推。
-- [给帆船画打光](../tasks/definitions/aim_spotlight.py)抬头找出独立支架上的帆船画，低头调灯，松手后再看光斑。
+- [抓娃娃](../tasks/definitions/play_claw_machine.py)先从正面辨认戴蓝绿色围巾的棕熊，推摇杆对齐左右，再绕到侧窗校准进深。棕熊落稳时可能歪坐，示范脚本读取玩偶和小车位姿，沿两条轴分别瞄准棕熊重心的投影。握摇杆、松手、压按钮都用关节驱动。相机回到正面跟看落爪，再俯身检查取物仓。机台控制器只接收实体操纵件和绳长信号。
+- [插 U 盘](../tasks/definitions/insert_usb.py)绕到桌面机箱背后，查看三个 USB-A 插口的编号。移到机箱斜上方看进给。松手撤爪后在原角度复查插入情况。若接头回弹且仍与插口对齐，重新夹住并沿插口轴线补推。
+- [查内胎漏点](../tasks/definitions/mark_tube_leak.py)沿圆周每隔 30 度按一次，邻近两次浸水的区域有重叠。示范用气泡位置和夹爪外形估计遮挡，手挡住气泡时继续按下一段。能看到连续气泡后，示范用气泡源的材料坐标跟踪漂动的橡胶。黄色笔尖接触后留下记号，复查时蜡笔已放回座内。
 - [清理卡纸](../tasks/definitions/clear_printer_jam.py)先开盖，再从辊侧看黄色底纸。保持侧视直到平抽完成，抬起后跟随纸叠移向废纸盘。
-- [找遥控器](../tasks/definitions/recover_remote.py)从音响脚间看清遥控器，从旁边下钩，拉出时抬头跟看。
-- [取茶](../tasks/definitions/serve_tea_tin.py)读抽屉面板上的固定名牌，再随开抽屉的动作抬高视点，按格取出无字罐。
+- [找遥控器](../tasks/definitions/recover_remote.py)先看着手拿起钩子，再从音响脚间看清遥控器，从旁边下钩，拉出时抬头跟看。
+- [找回小螺钉](../tasks/definitions/recover_screw.py)拿起手电贴近不锈钢垫，沿光束扫过螺钉。放回手电后夹住螺钉帽，移到橙色碟内松手。
 - [穿销](../tasks/definitions/fit_clevis_pin.py)先看夹具和滑块。沿销轴看时，初始孔内全暗。移动橙色手柄，观察亮弧。导光芯比销细，露出完整的亮圆时仍可能偏心。将滑块的孔对准亮圆，再用蓝色手柄推进定位销。
 - [表面检查](../tasks/definitions/mark_surface_defect.py)从初始画面可见的桌灯开始，横移镜头，让窄条倒影依次扫过三块样片。所有布局都看完三块，再取标记。
-- [配平天平](../tasks/definitions/balance_scale.py)先看左盘两枚砝码的顶面刻字，再正视红针、半度刻线和游码尺。专家脚本用两枚砝码的标称质量之和确定第一次推移的刻度，松手后按横梁偏角微调。
-- [积木搭建](../tasks/definitions/build_card_house.py)靠近图卡并偏头避开反光。按图搭下面两块和上层两块，移动镜头避让当前工作臂。最后旋转屋顶对好烟囱，从正面复核两层。
-- [方向章](../tasks/definitions/stamp_carton.py)逐面查看箱壁，见到 OPEN 后用章顶箭头定向。方柄允许从两对相对的平面中选择抓取方向。
-- [骨牌链](../tasks/definitions/complete_domino_chain.py)从正面看横排的两个窗口。左窗读近端点数，右窗读远端点数。抬高视点比较两座牌架上的六张牌，再夹起其中一张按要求的方向翻平放入缺口。
+- [配平天平](../tasks/definitions/balance_scale.py)左盘有一罐外观固定、余量未知的护手膏。观察指针，试推游码并松手。指针抵限时逐步缩小区间，离开限位后按实际偏角微调。
+- [积木搭建](../tasks/definitions/build_card_house.py)稍向侧面偏头避开反光，读清两层配色与烟囱位置。在能看见散件和底板的工作距离搭好五件。
+- [拔下鼠标](../tasks/definitions/unplug_mouse.py)轻拖鼠标时观察三个插头附近线缆的弯曲变化。捏住对应外壳直拔，复核另两只插头。
+- [圈出车门凹坑](../tasks/definitions/mark_door_dent.py)横移视点，让平行灯纹扫过车漆表面。抓住红圈把手，把弯曲的灯纹围在里面，撤手后从合适的反射角复核。
 - [调齐双屏](../tasks/definitions/align_dual_monitors.py)先看正面高差，侧移看两条内沿和远端屏角。右手调好支架后，镜头退回正面。
-- [整理洗碗机](../tasks/definitions/clear_spray_arm.py)先从拉出的上篮下方检查哪片刮刀挡住喷臂，再移回篮口定位握柄。只把挡住喷臂的刮刀移到空端槽，推回上篮，再轻拨喷臂检查转动。
 - [挂画](../tasks/definitions/hang_picture.py)从画框上方同时看两处背挂和墙钩。双手夹实画框两侧的凸起把手，越过钩尖后下放，再退到正面。
-- [垫稳增高架](../tasks/definitions/steady_monitor_riser.py)观察轻压和松开时的脚垫间隙、水平仪滚珠的位置。垫稳后再检查架面倾角、滚珠回中与楔垫承重。
-- [拍作业](../tasks/definitions/photograph_homework.py)俯看手机上的实时取景框，夹住纸板的夹子调整位置及角度。对好四边后按快门，在屏幕上复查缩略图。
+- [垫平台球桌](../tasks/definitions/level_pool_table.py)看红球滚向哪边，必要时试压桌角，从低处复核脚下间隙。插入楔垫后松手，检查桌面承重和水平。
+- [拍作业](../tasks/definitions/photograph_homework.py)先看住文件夹的夹子，夹稳后再俯看手机上的实时预览，调整位置及角度。对好四边后按快门，在屏幕上复查缩略图。
 
 每次控制步由 `TaskEnv` 调用任务的 `evaluate()` 更新判据。[基类](../tasks/core/base_task.py)的 `check_success()` 只读最近结果，多次查询不会改变保压或放稳时长。成功状态以提交时为准，脚本可在保持成功后撤手。模型端使用 `None` 提交，无法访问示范脚本、物体真值和中间判定。
 
 ## 怎样看视频
 
-在输出目录本地打开 `index.html`。可按核心任务、补充任务或线索类型筛选。选择任务后可切换单路和四视角，在初始状态、线索、操作和最终状态之间跳转。四视角与单路共享时间轴。选择“对照原帧”可以并排检查初始画面和线索画面，或切换至操作和完成画面。六项交互任务默认并排显示两个试探时刻，可比较潮湿和干燥的木签、薄板边沿是否错开、轮架是否转向等。点图可查看原分辨率的 PNG。连播按当前筛选顺序前进。浏览器不支持 H.264 时可制作 VP9 副本，也可以直接用本地播放器看 MP4。
+在输出目录本地打开 `index.html`。可按核心任务、补充任务或线索类型筛选。选择任务后可切换单路和四视角，在初始状态、线索、操作和最终状态之间跳转。四视角与单路共享时间轴。选择“对照原帧”可以并排检查初始画面和线索画面，或切换至操作和完成画面。五项试探任务默认并排显示线索和操作。例如，拔鼠标线时可以对照轻拖后绷紧的线缆与夹爪选中的插头。点图可查看原分辨率的 PNG。连播按当前筛选顺序前进。浏览器不支持 H.264 时可制作 VP9 副本，也可以直接用本地播放器看 MP4。
 
 | 文件 | 内容和用途 |
 | --- | --- |
 | `<任务>.mp4` | 640 × 480 的头部相机连续原速画面，默认 50 帧/秒，H.264 |
 | `multiview/<任务>.mp4` | 1280 × 960。左上为同一头部帧，右上为固定旁观相机，左下和右下为左右腕部相机 |
-| `instruction.yaml` | 任务名到该段录像实际英文指令的映射，包含这一轮的端口编号、目标分钟数或容量 |
+| `instruction.yaml` | 任务名到该段录像实际英文指令的映射，包含这一轮的目标端口编号 |
 | `episodes/<任务>/result.json` | 实际指令、布局、场景、动作阶段、帧数和环境返回的完整判分结果 |
 | `episodes/<任务>/actions.npy` | 逐步发送的三臂目标，N × 20 |
 | `episodes/<任务>/trace.npz` | 每个视频帧对应一组实测关节状态 `state` 和一个 4 × 4 的镜头到世界齐次变换 `world_from_lens_usd`，平移单位为米 |
@@ -72,28 +67,34 @@
 ```bash
 out="$PWD/test/results/demos"
 GPU=6 bash test/headless.sh -m test.demos.runner "$out" insert_usb
-GPU=6 bash test/headless.sh -m test.demos.runner "$out" all --resume
+GPU=6 bash test/headless.sh -m test.demos.runner "$out" all --check-contacts --resume
 bash scripts/usd_python.sh -m test.demos.gallery "$out"
 bash scripts/usd_python.sh -m test.demos.verify "$out"
 ```
 
 在显存有限的机器上，可分多批运行，命令行列出本批的任务名。进程中的每项任务都会重新创建场景。录制失败的临时目录保留在输出位置，便于排查。已经发布的条目默认不会被覆盖。`--resume` 检查文件、种子和相机轨迹后跳过完整条目。修改场景、动作或材质后要换一个空输出目录，避免复用旧视频。
 
-录制默认使用 50 帧/秒。快速预览可给 `test.demos.runner` 加 `--video-fps 25`。同一图册中的所有录像需要使用相同帧率。`--resume` 会检查帧率和抗锯齿设置。DLAA 和 DLSS 的选择见[相机与场景说明](scenes.md)。
+录制默认使用 50 帧/秒。快速预览可给 `test.demos.runner` 加 `--video-fps 25`。同一图册中的所有录像需要使用相同帧率。`--resume` 会检查帧率、抗锯齿和每帧额外渲染次数。DLAA 和 DLSS 的选择见[相机与场景说明](scenes.md)。
+
+玻璃后的玩偶、爪尖和木地板反射容易出现噪点。录制时可用 `--extra-renders 18`，在每个录像帧的相同物理姿态下额外渲染 18 次，让 RTX 的时域降噪有更多样本。只保存最后一次的相机输出。该选项默认为 0，不增加物理步数、不改变动作与判分的频率，也不影响独立评测。
+
+```bash
+.venv/bin/python -m test.demos.runner /tmp/arcade play_claw_machine --mode record --seed 13 --video-fps 25 --extra-renders 18 --check-contacts
+```
 
 [演示清单](../test/demos/catalog.yaml)指定每个任务用于录制的布局和两个中间时刻。清单按动作阶段和相对动作步数定位，说明文字对应所选布局。演示统一使用 `clean` 场景。常规桌面为白橡木矩形桌，部分任务使用独立安装台，保留地面和设备前方的空间。光照跟随任务约束，积木图卡使用偏轴圆灯。
 
 ### 指定布局
 
-例如，单独录制方向章的第 8 号布局，检查两路视频，并在新环境中重放保存的关节指令。
+例如，单独录制抓娃娃的第 13 号布局，检查视频，并在新环境中重放保存的关节指令。
 
 ```bash
-GPU=6 bash test/headless.sh -m test.demos.runner "$out" stamp_carton --seed 8
-bash scripts/usd_python.sh -m test.demos.check "$out/takes/stamp_carton/8" --seed 8
-GPU=6 bash test/headless.sh -m test.demos.replay "$out" stamp_carton --seed 8
+GPU=6 bash test/headless.sh -m test.demos.runner "$out" play_claw_machine --seed 13
+bash scripts/usd_python.sh -m test.demos.check "$out/takes/play_claw_machine/13" --seed 13
+GPU=6 bash test/headless.sh -m test.demos.replay "$out" play_claw_machine --seed 13
 ```
 
-录制、重放和生成 WebM 时，任务名可以换成 `core` 来处理 13 个代表任务。使用 `core --mode probe --all-layouts` 可检查保留的 87 个核心集样例。这里的 `--seed` 直接指定一个任务的布局。复查开发阶段的实验种子 0、1、2 时，先用 [开发抽样工具](../test/guide.md) `python -m test.layouts 任务名 --seed 0` 查看各轮布局，再把某一轮的布局编号交给演示程序。完整图册使用 `all`。
+录制、重放和生成 WebM 时，任务名可以换成 `core` 来处理 13 个代表任务。使用 `core --mode probe --all-layouts` 可检查保留的 86 个核心集样例。这里的 `--seed` 直接指定一个任务的布局。复查开发阶段的实验种子 0、1、2 时，先用 [开发抽样工具](../test/guide.md) `python -m test.layouts 任务名 --seed 0` 查看各轮布局，再把某一轮的布局编号交给演示程序。完整图册使用 `all`。
 
 如果只看核心集，在单独目录中生成 `--suite core` 图册。速览、合辑和检查程序按图册中记录的任务集核对顺序和完整性。
 
@@ -105,23 +106,9 @@ bash scripts/usd_python.sh -m test.demos.gallery "$core_out" --suite core
 bash scripts/usd_python.sh -m test.demos.verify "$core_out"
 ```
 
-### 单独复查场景操作和主动探测
-
-录制、重放、生成 WebM 和图册都能用 `probes` 选择六项交互任务。它按任务配置中的 `cue.kind` 筛选，保留演示清单顺序。`--mode probe` 则控制是否仅跑物理排练。录制以下六个回合时，模型看到的相机与原有任务相同。播放器默认打开四视角，便于比较两只手的观察。
-
-```bash
-probe_out="$PWD/test/results/active_probes"
-GPU=6 bash test/headless.sh -m test.demos.runner "$probe_out" probes --check-contacts --resume
-GPU=6 bash test/headless.sh -m test.demos.replay "$probe_out" probes
-bash scripts/usd_python.sh -m test.demos.compat "$probe_out" probes
-bash scripts/usd_python.sh -m test.demos.gallery "$probe_out" --suite probes
-bash scripts/usd_python.sh -m test.demos.verify "$probe_out"
-bash scripts/usd_python.sh -m test.demos.gallery "$probe_out" --suite probes
-```
-
 ### 单独保存非默认演示
 
-显式选择 `--seed` 或 `--all-layouts` 时，每段录像写入 `takes/<任务>/<种子>/`。其中有 `head.mp4`、`four.mp4`、阶段原帧、动作、实测轨迹和判分结果，重放后会增加 `replay.json`。这些录像与图册分开保存，避免把图册布局的线索说明套到其他布局上。`--resume` 会按任务和种子检查已有录像。批量运行可以把上面的 `--seed 7` 换成 `--all-layouts`，检查单段录像时仍需指定对应种子。
+显式选择 `--seed` 或 `--all-layouts` 时，每段录像写入 `takes/<任务>/<种子>/`。其中有 `head.mp4`、`four.mp4`、阶段原帧、动作、实测轨迹和判分结果，重放后会增加 `replay.json`。这些录像与图册分开保存，避免把图册布局的线索说明套到其他布局上。`--resume` 会按任务和种子检查已有录像。批量运行可以把上面的 `--seed 13` 换成 `--all-layouts`，检查单段录像时仍需指定对应种子。
 
 ### 用同一条指令对照两种布局
 
@@ -130,23 +117,16 @@ bash scripts/usd_python.sh -m test.demos.gallery "$probe_out" --suite probes
 | 任务 | 默认 / 对照 | 可观察的差别 |
 | --- | --- | --- |
 | `connect_monitor_power` | 1 / 3 | 青绿色机身与指令相同，电源口从 Socket1 换到 Socket2。两次线头都在同一档位 |
-| `clear_spray_arm` | 2 / 3 | 握柄位置与空槽相同，篮下挡住喷臂的刮刀换到另一个内槽 |
 | `mark_surface_defect` | 2 / 1 | 划痕由第 1 块换到第 3 块，仍需看清三块表面的倒影 |
 | `pack_spare_battery` | 13 / 7 | 满电电池从左槽换到右槽，盒子也换到另一侧 |
-| `serve_tea_tin` | 0 / 1 | MINT 从左格换到右格，三只茶罐仍无文字 |
-| `stamp_carton` | 1 / 24 | OPEN 从左面换到背面，印章的初始朝向也改变 |
-| `complete_domino_chain` | 3377 / 210 | 需要的牌从 2、4 换到 3、4，手牌顺序也变化 |
+| `play_claw_machine` | 0 / 2 | 系围巾的棕熊换座，需要重新对准摇杆的两条轴 |
+| `mark_tube_leak` | 0 / 7 | 按相同顺序浸没橡胶，漏点从盆的一边移到另一边 |
+| `unplug_mouse` | 0 / 3 | 鼠标连接的插口改变，拖动后不同线段绷紧 |
 | `align_dual_monitors` | 6 / 1 | 两屏的相对高低、前后关系和初始偏转方向都改变 |
-| `steady_monitor_riser` | 3 / 2 | 短脚都短 8 mm，位置从右后换到右前 |
+| `level_pool_table` | 3 / 2 | 改变短脚的位置，检查红球滚动和俯仰 |
 | `photograph_homework` | 0 / 15 | 纸板向相反方向倾斜，手机和纸板位置也改变 |
-| `water_basil` | 9 / 0 | 左边的木签都潮湿，第二支木签决定是否需要浇水 |
-| `select_acrylic_sheet` | 0 / 1 | 总厚度相同，整块板左右互换 |
-| `inspect_casters` | 0 / 2 | 近排转向卡住，或近排都正常、远排轮轴卡住 |
-| `separate_hangers` | 0 / 3 | 试提时都带起另一只，横向移动后只有一种状态还钩在一起 |
-| `find_album` | 8 / 1 | 中间打开时读到的艺人不同，向前回拨或向后翻 |
-| `load_device_stands` | 0 / 1 | 开始都试放右支架，松手时的后仰幅度决定要不要换边 |
 
-插 U 盘、定时和调容还会改变指令中的目标。调音的目标写在场景里的提示卡上。导出时应保存该轮的 `result.json` 中已经展开的 `instruction` 字段。
+插 U 盘时指令会给出当轮的目标插口。导出时应保存 `result.json` 中已展开的 `instruction` 字段。
 
 ### 快速检查物理动作
 
@@ -154,28 +134,24 @@ bash scripts/usd_python.sh -m test.demos.gallery "$probe_out" --suite probes
 
 ```bash
 GPU=6 bash test/headless.sh -m test.demos.runner "$out/probes" fit_clevis_pin --mode sample --seed 0
-GPU=6 bash test/headless.sh -m test.demos.runner "$out/probes" balance_scale stamp_carton --mode probe --all-layouts
-GPU=6 bash test/headless.sh -m test.demos.runner "$out/interaction" probes --mode probe --all-layouts --check-contacts
+GPU=6 bash test/headless.sh -m test.demos.runner "$out/probes" balance_scale play_claw_machine --mode probe --all-layouts
 GPU=6 bash test/headless.sh -m test.demos.runner "$out/probes" all --mode probe --all-layouts --check-contacts
 ```
 
 `--check-contacts` 在动作执行期间订阅 PhysX 接触报告。两侧夹指可接触任务物体，同一只夹爪也可合拢。若腕部、臂杆或相机臂发生受力接触，夹指碰到桌面、两臂互撞，或整段动作都没有夹指接触任务物体，检查会报错。只有位于接触预测范围内但未产生冲量的近邻不会触发。检查只用于示范，不改变判分。
 
-`result.json` 的 `arm_contacts` 按接触双方列出合计接触点冲量大小除以物理步长得到的峰值力、对应的动作索引和最大受力接触深度。峰值力的单位为 N，深度单位为 mm。力和深度的极值可能出现在不同的物理步。检查不会自动判断应有的握力、夹持是否稳固或物体之间的承重，这些还需结合各题的物理判据和独立夹具测试核对。
+已经记录接触报告时，单段复查和图册校验也会拒绝异常接触，即使任务结果成功。`result.json` 的 `arm_contacts` 按接触双方列出合计接触点冲量大小除以物理步长得到的峰值力、对应的动作索引和最大受力接触深度。峰值力的单位为 N，深度单位为 mm。力和深度的极值可能出现在不同的物理步。检查不会自动判断应有的握力、夹持是否稳固或物体之间的承重，这些还需结合各题的物理判据和独立夹具测试核对。
 
-[同位置对照](../test/physics/check_probe_pairs.py)固定初始摆放，分别改变承重铰链、卡滞轴承、箱内 CD 的封面、埋在土里的木签状态或两份板材的内部结构。程序先执行专家策略，再在新条件下完整重放原先的电机指令，最后让专家在同一新条件下重新判断。比较三次落稳后的物体位姿，核对重放指令逐点相同，并检查两段成功轨迹从哪一步出现差异。板材的比较对齐左右两份料各自的上半层和下半层。可在命令末尾只列要复查的任务名。
+### 对照固定和主动视角
 
-```bash
-GPU=6 bash test/headless.sh -m test.physics.check_probe_pairs
-```
-
-### 固定相机臂复查手部试探
-
-用下面的命令各跑一次六项交互任务。环境和模型评测一样忽略相机臂的目标关节角，双腕相机仍随手移动。每个动作边界都记录头部镜头的实际位姿。相对最后一帧，任意一次位置偏差超过 0.1 mm 或朝向偏差超过 0.05° 就报错。结果保存在 `result.json` 的 `fixed_camera` 字段。
+先选一个任务，在同一布局和光照下跑两次专家动作。按 `result.json` 的 `phases` 匹配同一个操作阶段，检查双臂的目标序列和实测位置。对照读线索、对准和松手三个时刻的画面。看头部固定时缺少哪条线索，再检查手腕能否看清、什么时候会被夹爪挡住。例如搭木屋要对照图卡上的高光、两层配色和烟囱方向。将下列两条命令的 `build_card_house` 都换成 `all` 可覆盖 18 项正式任务。
 
 ```bash
-GPU=6 bash test/headless.sh -m test.demos.runner "$out/fixed" probes --mode sample --fixed-camera --check-contacts
+GPU=6 bash test/headless.sh -m test.demos.runner "$out/active" build_card_house --mode sample --check-contacts
+GPU=6 bash test/headless.sh -m test.demos.runner "$out/fixed" build_card_house --mode sample --fixed-camera --check-contacts
 ```
+
+固定时，环境忽略相机臂的目标关节角，双腕相机仍随手移动。每个动作边界都记录头部镜头的实际位姿。相对最后一帧，任意一次位置偏差超过 0.1 mm 或朝向偏差超过 0.05° 就报错。结果保存在 `result.json` 的 `fixed_camera` 字段。
 
 按 `phases` 中的动作编号查看 `frames/` 下的图片。以第 131 步为例，`0131.png`、`0131_left.png`、`0131_right.png` 分别来自头部、左腕和右腕。若只想检查动作和镜头位姿，可改用 `--mode probe` 省去存图。两种方式都使用专家脚本，不能据此推断模型在固定镜头下也能判断正确。
 
@@ -199,7 +175,7 @@ bash scripts/usd_python.sh -m test.gallery.object_gallery "$out/objects" --video
 bash scripts/usd_python.sh -m test.demos.gallery "$out"
 ```
 
-要对照桌面、地板、室内涂层等 62 种共享材质，可在装配车间的固定光照下单独渲染样片。样片使用固定的自由机位。球面用来检查反射，平板用来查看纹理。下方组合值按两种材质都采用平均模式估算。它们的适用范围见[材质说明](materials.md)。
+要对照桌面、地板、室内涂层等 66 种共享材质，可在装配车间的固定光照下单独渲染样片。样片使用固定的自由机位。球面用来检查反射，平板用来查看纹理。下方组合值按两种材质都采用平均模式估算。它们的适用范围见[材质说明](materials.md)。
 
 ```bash
 GPU=6 bash test/headless.sh -m test.gallery.render_material_samples "$out/materials"
@@ -222,7 +198,7 @@ bash scripts/usd_python.sh -m test.demos.gallery "$out"
 | `7:13`、`13` | 右臂关节、右夹爪开度 | 弧度、0 闭合到 1 全开 |
 | `14:20` | 相机臂关节 | 弧度 |
 
-[相机路径](../test/demos/paths.json)由仿真相机臂的六个关节角描述。[执行器](../test/demos/views.py)用保形分段三次插值和缓入缓出控制起停，在动作阶段触发新的观察方向。任务若定义了 `camera_offsets(seed)`，先按装置的实际偏移平移对应的镜头停留位置，通过逆解修正相机关节，并在相邻停留点间连续过渡。插 U 盘前先绕到机箱背面查看三个槽位，随后移到侧面跟看接头，给左腕留出空间。检查量具时正视刻度面以减小视差，检查图卡时移出灯具的镜面反射区域。局部遮挡可通过同步腕部和旁观画面核对。
+[相机路径](../test/demos/paths.json)由仿真相机臂的六个关节角描述。[执行器](../test/demos/views.py)用保形分段三次插值和缓入缓出控制起停，在动作阶段触发新的观察方向。任务若定义了 `camera_offsets(seed)`，先按装置的实际偏移平移对应的镜头停留位置，通过逆解修正相机关节，并在相邻停留点间连续过渡。插 U 盘前先绕到机箱背面查看三个槽位，随后移到侧面跟看接头，给左腕留出空间。检查天平时正视刻度面以减小视差，检查图卡时移出灯具的镜面反射区域。局部遮挡可通过同步腕部和旁观画面核对。
 
 ## 用录制动作在普通环境中重放
 
@@ -248,15 +224,15 @@ GPU=6 bash test/headless.sh -m test.demos.replay "$out" insert_usb build_card_ho
 
 ### 复查刻度、通孔和背板视角
 
-从仓库根目录执行[观察视角检查](../test/checks/check_reading_views.py)。传入整册目录会检查已录制的天平、定容量具、穿销、USB 和计时器，包括 `takes` 中的额外布局。也可以只传入其中一个回合目录。
+从仓库根目录执行[观察视角检查](../test/checks/check_reading_views.py)。传入整册目录会检查已录制的天平、穿销和 USB，包括 `takes` 中的额外布局。也可以只传入其中一个回合目录。
 
 ```bash
 bash scripts/usd_python.sh -m test.checks.check_reading_views "$out" > "$out/reading_views.csv"
-bash scripts/usd_python.sh -m test.checks.check_reading_views "$out/episodes/set_timer_dial"
+bash scripts/usd_python.sh -m test.checks.check_reading_views "$out/episodes/balance_scale"
 ```
 
-每行对应一次停留。到达目标关节位置的指令执行完后，从这一帧起连续检查到下一次移动前，首尾帧都计入。计时器的初读和复核分开记录。量具根据当轮指令和零位选取 40、50 或 60 mL 目标刻线。USB 取夹持前观察整块背板的停留。
+每行对应一次停留。到达目标关节位置的指令执行完后，从这一帧起连续检查到下一次移动前，首尾帧都计入。USB 取夹持前观察整块背板的停留。
 
-检查根据装配时的固定基准和录像中逐帧实测的镜头位姿计算。目标到镜头的连线与面法线或孔轴的夹角是 `max_ray_deg` 所统计的量，能反映斜看读数点产生的视差。`max_axis_deg` 检查镜头光轴方向，`max_offset_px` 给出目标投影离画面中心的像素距离。三列分别取停留期间的最大值。天平、量具、穿销和计时器分别检查视线与光轴的偏角。
+检查根据装配时的固定基准和录像中逐帧实测的镜头位姿计算。目标到镜头的连线与面法线或孔轴的夹角是 `max_ray_deg` 所统计的量，能反映斜看读数点产生的视差。`max_axis_deg` 检查镜头光轴方向，`max_offset_px` 给出目标投影离画面中心的像素距离。三列分别取停留期间的最大值。天平和穿销分别检查视线与光轴的偏角。
 
-机箱底脚直接落在桌面，镜头绕到背板一侧观察。三个槽位的边框和编号须在同一帧内完整可见，每个插口到镜头的连线与开口法线的夹角都小于 45°，编号高度至少 20 像素。插口投影的两条长边都应至少长 64 像素，两边垂直间距至少 24 像素。对应的最小值记在 `min_mouth_width_px` 和 `min_mouth_height_px` 两列。几何检查不判断手指是否短暂挡住目标，也不参与回合判分。
+机箱底脚直接落在桌面，镜头绕到背板一侧观察。三个槽位的边框和编号须在同一帧内完整可见，每个插口到镜头的连线与开口法线的夹角都小于 45°，镜头到背板平面的距离至少为 80 mm。原生画面中编号高度至少 11 像素，插口投影的两条长边至少长 24 像素，两边垂直间距至少 9 像素。对应的最小值记在 `min_mouth_width_px` 和 `min_mouth_height_px` 两列。几何检查不判断手指是否短暂挡住目标，也不参与回合判分。

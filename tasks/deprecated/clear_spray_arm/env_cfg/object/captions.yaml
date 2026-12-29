@@ -1,0 +1,23 @@
+compact_dishwasher:
+  name: [dishwasher, compact dishwasher]
+  color: [white, off-white]
+  material: [a wire rack, metal tub, plastic fittings]
+  size: [compact]
+  shape: [boxy cabinet, drop-down door]
+  function: [washing dishes, rinsing utensils]
+silicone_spatula/short: &spatula
+  name: [spatula, kitchen scraper]
+  color: [orange and charcoal, dark-handled]
+  material: [a silicone blade, steel shank, moulded grip]
+  size: [handheld]
+  shape: [slender neck, broad blade]
+  function: [scraping bowls, stirring mixtures]
+silicone_spatula/medium: *spatula
+silicone_spatula/long: *spatula
+bowl/glazed:
+  name: [rice bowl, serving bowl]
+  color: [white, blue and white]
+  material: [a ceramic body, glossy glaze]
+  size: [single-serving]
+  shape: [round rim, foot ring]
+  function: [serving rice]

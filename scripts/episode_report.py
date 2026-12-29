@@ -3,6 +3,7 @@
 import numpy as np
 
 from scripts.episode_plan import episode_key
+from tasks.registry import list_tasks
 
 
 def compare_task(active, fixed):
@@ -50,6 +51,9 @@ def suite_report(runs, fixed=None):
     """Average success within each task first. A long seed list must not outweigh a short one."""
     if not runs or (fixed is not None and runs.keys() != fixed.keys()):
         raise ValueError("Expected the same non-empty task set")
+    unknown = set(runs).difference(list_tasks())
+    if unknown:
+        raise ValueError(f"Unknown tasks in report: {', '.join(sorted(unknown))}")
     results = {}
     groups = {}
     for name, report in runs.items():

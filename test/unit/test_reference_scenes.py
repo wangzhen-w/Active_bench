@@ -90,7 +90,7 @@ class ReferenceScenes(unittest.TestCase):
         self.assertEqual(len(maps), 9)
 
     def test_glare_changes_only_the_fixture(self):
-        lamps = load_task("set_audio_mix").config.cue.lamps
+        lamps = load_task("pack_spare_battery").config.cue.lamps
         card = load_task("build_card_house").config.cue.lamps
         stage = reference_stage(49)
         ordinary = stage.GetDefaultPrim().GetCustomDataByKey("activeBench:environment")

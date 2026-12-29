@@ -1,0 +1,14 @@
+clear_spray_arm:
+  title: 让洗碗机喷淋臂转动自如
+  seed: 2
+  goal: 只把挡住喷淋臂的刮刀移到边上的空槽，再推回碗篮。
+  initial: 上层碗篮已拉出。露在托盘上的刀柄外观相同，从上方看不到下垂的刀头。
+  shots:
+    - anchor: Washer/Rack
+      target: [6, 0, -64]
+      offset: [-229, 31, -3]
+      caption: 从碗篮下方看，左边内槽的刀头伸到了蓝色喷淋臂下方。右边内槽的刀头和喷淋臂之间有空隙。
+    - anchor: Washer/Rack
+      target: [0, 0, 30]
+      offset: [-196, 15, 224]
+      caption: 左端有个空槽，位于喷淋臂的转动范围之外。把相邻的刮刀移到那里即可。

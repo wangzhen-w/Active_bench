@@ -1,0 +1,16 @@
+instruction: The little billiards table rocks. Shim it level with the wedge so the ball won't roll downhill.
+max_steps: 1800
+objects:
+  Game: {asset: carom_table, position: [-0.069, 0, 0.76504]}
+  Ball: {asset: carom_ball, position: [-0.069, 0, 0.87304]}
+  Wedge: {asset: furniture_wedge, position: [-0.240, 0, 0.76504]}
+cue:
+  kind: probe
+  description: Which corner opens a gap, and does the ball drift when the raised corner is pressed and released?
+success:
+  contact_n: 0.01
+  play_mm: 0.55
+  tilt_deg: 0.2
+  rest_drift_mm: 0.1
+  table_shift_mm: 14
+  stable_s: 0.8

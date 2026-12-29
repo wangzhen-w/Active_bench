@@ -1,0 +1,6 @@
+serve_tea_tin:
+  seed: 0
+  note: 先读抽屉面板的固定名牌。记住 MINT 对应的格子，拉开后只取出这一罐，放稳后关抽屉。
+  moments:
+    - ["read drawer front",-12,"MINT 在左格"]
+    - ["clear tea",0,"茶罐落在碟中"]

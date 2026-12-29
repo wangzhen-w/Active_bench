@@ -1,4 +1,4 @@
-"""Rebuild the original workshop, pantry and lab sets with scripts/usd_python.sh -m code_assets_gen.rooms.build."""
+"""Rebuild the furnished room sets with scripts/usd_python.sh -m code_assets_gen.rooms.build."""
 
 import argparse
 from importlib import import_module
@@ -13,6 +13,7 @@ SETS = {
     "maker_workshop": "workshop",
     "pantry_studio": "pantry",
     "inspection_lab": "lab",
+    "arcade_hall": "arcade",
 }
 TABLES = ("rectangular_table", "circular_table", "semicircular_table", "annular_table", "robot_island")
 
@@ -27,6 +28,8 @@ def assemble(path, room):
         "boundCamera": "/OmniverseKit_Persp",
     }}
     stage.GetRootLayer().documentation = f"Editable source in code_assets_gen/rooms for {room.name}."
+    if room.references:
+        stage.GetRootLayer().documentation += "\n" + "\n".join(room.references)
     structure = stage.CreateClassPrim("/RoomStructure")
     structure.SetTypeName("Xform")
     structure.GetReferences().AddReference("./interior.usdc")
@@ -39,13 +42,28 @@ def assemble(path, room):
     for side, offset in (("East", x), ("West", -x)):
         fixture = UsdGeom.Xform.Define(stage, "/RoomStructure/Lights/RoomFill" + side)
         fixture.GetPrim().GetReferences().AddReference(f"../../lighting/room_light/{room.name}.usda")
-        fixture.AddTranslateOp().Set(Gf.Vec3d(offset/1000, 0, z/1000))
+        fixture.AddTranslateOp().Set(room.placement.point(offset/1000, 0, z/1000))
+        if room.placement.yaw:
+            fixture.AddRotateZOp().Set(room.placement.yaw)
     for name, (x, y, z, width, length, intensity, kelvin) in room.luminaires.items():
         light = UsdLux.RectLight.Define(stage, "/RoomStructure/Lights/" + name)
-        light.AddTranslateOp().Set(Gf.Vec3d(x, y, z) * .001)
+        light.AddTranslateOp().Set(room.placement.point(x/1000, y/1000, z/1000))
+        if room.placement.yaw:
+            light.AddRotateZOp().Set(room.placement.yaw)
         light.CreateWidthAttr(width * .001)
         light.CreateHeightAttr(length * .001)
         radiance(light, intensity, kelvin)
+    for name, (position, size, orientation, intensity, tint) in room.accents.items():
+        light = UsdLux.RectLight.Define(stage, "/RoomStructure/Lights/" + name)
+        light.AddTranslateOp().Set(room.placement.point(*(q/1000 for q in position)))
+        x, y, z = orientation
+        light.AddRotateXYZOp().Set(Gf.Vec3f(x, y, z+room.placement.yaw))
+        light.CreateWidthAttr(size[0]*.001)
+        light.CreateHeightAttr(size[1]*.001)
+        light.CreateColorAttr(Gf.Vec3f(*tint))
+        light.CreateNormalizeAttr(False)
+        light.CreateIntensityAttr(intensity)
+        light.GetPrim().CreateAttribute("visibleInPrimaryRay", Sdf.ValueTypeNames.Bool).Set(False)
     stage.OverridePrim("/RoomStructure/Lights/Studio")
     mount = UsdGeom.Xform.Define(stage, "/RoomStructure/Lights/CeilingMount")
     mount.AddTranslateOp().Set(Gf.Vec3d(0, 0, 2.6))
@@ -57,7 +75,7 @@ def assemble(path, room):
         with variants.GetVariantEditContext():
             desk = stage.OverridePrim("/RoomStructure/Table")
             desk.GetReferences().SetReferences([Sdf.Reference(f"../../table/{table}.usda")])
-    variants.SetVariantSelection("rectangular_table")
+    variants.SetVariantSelection(room.default_table)
 
     # A standalone room also has usable light sources when opened in a USD viewer.
     root = "/" + "".join(part.title() for part in room.name.split("_"))
@@ -83,7 +101,7 @@ def build(name):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("rooms", nargs="*", help="Room names. Omit to rebuild all three.")
+    parser.add_argument("rooms", nargs="*", help="Room names. Omit to rebuild all rooms.")
     args = parser.parse_args()
     for name in args.rooms or SETS:
         build(name)

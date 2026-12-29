@@ -1,0 +1,10 @@
+shelve_tray:
+  title: 托盘入层架
+  seed: 0
+  goal: 托盘开口朝上、把手朝外，完全推入唯一的空层。
+  initial: 加高的三层柜斜向摆放，顶板和侧板遮住了部分入口。
+  shots:
+    - anchor: Rack
+      target: [31, 0, 148]
+      offset: [162, 9, 0]
+      caption: 从开口一侧平视层架，分辨哪层为空及托盘入口的实际高度。

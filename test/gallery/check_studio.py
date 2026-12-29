@@ -15,7 +15,7 @@ import yaml
 from env.camera.config import load_config
 from env.paths import ASSETS
 from env.scene.composition import compose_scene
-from tasks.registry import list_tasks, load_task
+from tasks.registry import installed_tasks, load_task
 from test.gallery.object_gallery import OBJECTS, TEXTURE_SUFFIXES, catalogue, sources
 from test.gallery.render_material_samples import material_record
 from test.gallery.render_scene_views import studies
@@ -48,7 +48,7 @@ def check_rgb(folder, pose, camera):
 
 def check(root):
     specs = yaml.safe_load(Path(__file__).with_name("task_views.yaml").read_text())
-    assert sorted(specs) == list_tasks()
+    assert sorted(specs) == installed_tasks()
     cams = load_config().cameras
     head = cams["cam_head"]
     stage = compose_scene(Usd.Stage.CreateInMemory())

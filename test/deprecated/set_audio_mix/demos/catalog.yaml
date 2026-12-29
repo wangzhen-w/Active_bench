@@ -1,0 +1,6 @@
+set_audio_mix:
+  seed: 0
+  note: 避开面板上的白色反光，读出两个通道的目标值，分别移动推子。
+  moments:
+    - ["mixer targets",-13,"读数 2 和 8"]
+    - ["Music clear",0,"推子滑到 8"]

@@ -1,0 +1,7 @@
+select_acrylic_sheet:
+  panels: {cue: right, action: left}
+  seed: 0
+  note: 轻推右侧上沿，板边仍然齐平。再试左侧，上层滑开露出另一张薄板。夹起右侧整板送进雕刻工位的托盘。
+  moments:
+    - ["check R",0,"右侧推后仍齐平"]
+    - ["check L",0,"左侧薄片错开，露出下层"]

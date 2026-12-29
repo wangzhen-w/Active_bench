@@ -1,0 +1,6 @@
+stamp_carton:
+  seed: 1
+  note: 斜看纸箱正面和右侧，再从左侧找到 OPEN，转腕朝该侧盖一次箭头章。抬起后把章放回印台。
+  moments:
+    - ["left wall",-10,"在左侧找到 OPEN"]
+    - ["press",-4,"压印箭头"]

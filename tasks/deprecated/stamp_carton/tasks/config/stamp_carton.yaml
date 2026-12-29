@@ -1,0 +1,31 @@
+instruction: >-
+  Stamp one arrow inside the square on the lid. Point it toward the side of the
+  carton printed OPEN. Press briefly, lift straight up and leave the carton in place.
+max_steps: 1400
+carton_range_mm: [14, 14]
+pad_range_mm: [22, 18]
+stamp_range_mm: [3.5, 3.5]
+objects:
+  Carton: {asset: shipping_carton, position: [-0.168, 0, 0.76504]}
+  Pad: {asset: ink_pad, position: [-0.166, 0.248, 0.76504]}
+  Stamp: {asset: arrow_stamp, position: [-0.166, 0.248, 0.77508]}
+cue:
+  kind: hidden
+  description: Which of the four carton walls bears the printed word OPEN?
+  paths: [/World/Carton/Mark/Visuals/Word]
+  min_pixels: 48
+success:
+  contact_n: 0.025
+  lift_mm: 20
+  press_n: 1.30
+  press_s: 0.10
+  # Clear both collision margins and reject isolated force dropouts.
+  separation_mm: 0.25
+  separation_s: 0.012
+  tilt_deg: 3
+  yaw_deg: 10
+  smear_mm: 2
+  carton_motion_mm: 10
+  linear_mm_s: 5
+  angular_rad_s: 0.06
+  stable_s: 0.32

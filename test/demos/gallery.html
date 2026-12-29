@@ -24,6 +24,7 @@ h1{font-size:clamp(24px,2.5vw,36px);letter-spacing:-1.3px;line-height:1.28;font-
 .grid{display:grid;grid-template-columns:minmax(0,1.82fr) minmax(330px,1fr);gap:clamp(22px,2.8vw,42px);align-items:stretch}
 .viewer{min-width:0}.screen{background:#141715;position:relative;overflow:hidden;aspect-ratio:4/3;isolation:isolate;border-radius:13px}
 video,.screen>img{display:block;width:100%;height:100%;object-fit:contain;background:#161916}
+#still{position:absolute;inset:0}
 #play{position:absolute;inset:0;display:flex;align-items:flex-end;padding:clamp(12px,3%,26px);background:linear-gradient(transparent 75%,#090e0e44)}
 #play span{display:flex;align-items:center;gap:11px;line-height:1.5;background:var(--amber);color:var(--ink);padding:12px 19px 12px 16px;border-radius:32px;box-shadow:0 2px 16px #18191435;transition:background .14s;font-weight:650}
 #play:hover span{background:#ffce70}#play svg{width:17px}
@@ -147,7 +148,7 @@ footer{font-size:13px;line-height:1.9;color:var(--muted);padding:20px 0 44px}foo
 </head>
 <body>
 <header><div class="shell head">
-  <div class="brand"><svg viewBox="0 0 36 36" role="img" aria-label="Active Bench"><rect width="36" height="36" rx="9" fill="#192321"/><path d="M6 15V8h8m8 0h8v7m0 6v7h-8m-8 0H6v-7" stroke="#f7f6f2" stroke-width="2" fill="none"/><circle cx="18" cy="18" r="5" fill="#efb64c"/></svg>Active Bench<span>主动感知任务录像</span></div>
+  <div class="brand"><svg viewBox="0 0 36 36" role="img" aria-label="Active Bench"><rect width="36" height="36" rx="9" fill="#192321"/><path d="M6 15V8h8m8 0h8v7m0 6v7h-8m-8 0H6v-7" stroke="#f7f6f2" stroke-width="2" fill="none"/><circle cx="18" cy="18" r="5" fill="#efb64c"/></svg>Active Bench<span>主动视角任务录像</span></div>
   <nav><span id="stats"></span><a id="review" hidden href="changes/index.html">画面对照</a><a id="highlights" hidden href="highlights.mp4">精选片段</a><a id="rooms" hidden href="rooms/index.html">场景照明</a></nav>
 </div></header>
 <main class="shell">
@@ -224,7 +225,7 @@ footer{font-size:13px;line-height:1.9;color:var(--muted);padding:20px 0 44px}foo
   <div class="top">
     <h2 id="pairTitle"></h2>
     <div class="tabs" role="group" aria-label="对照的两个时刻">
-      <button id="before">初始与线索</button><button id="middle">试探对照</button><button id="after">操作与结果</button>
+      <button id="before">初始与线索</button><button id="middle">线索与操作</button><button id="after">操作与结果</button>
     </div>
     <button id="pairClose" aria-label="关闭原帧对照">×</button>
   </div>
@@ -237,7 +238,8 @@ footer{font-size:13px;line-height:1.9;color:var(--muted);padding:20px 0 44px}foo
 "use strict";
 const $=id=>document.getElementById(id);
 const data=JSON.parse($("data").textContent), films=data.episodes, v=$("movie");
-let current, multi=films.every(r=>r.cue==="probe"), filtered=films, started=false, frame=0, selected=null, future=null, source=0;
+const heading=document.querySelector(".brand span").textContent;
+let current, multi=false, filtered=films, started=false, frame=0, selected=null, future=null, source=0;
 const pad=n=>String(n).padStart(2,"0");
 const time=s=>pad(Math.floor(s/60))+":"+pad(Math.floor(s%60));
 const make=(tag,cls,txt)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(txt!==undefined)e.textContent=txt;return e};
@@ -402,7 +404,7 @@ function activate(row,reveal=false){
   if(!row)return;
   if($("pair").open)$("pair").close();
   current=row;selected=null;plotTrace();
-  document.title=row.title+" · Active Bench";
+  document.title=row.title+" · "+heading+" · Active Bench";
   $("episode").textContent=pad(row.number)+"  /  "+row.task;
   $("title").textContent=row.title;$("note").textContent=row.note;
   const cells=row.moments.map(m=>{
@@ -482,7 +484,7 @@ function printSheets(){
   const total=Math.ceil(films.length/4);
   for(let k=0;k<total;k++){
     const page=make("section","folio"), bar=make("div","folioBar"), brand=document.querySelector(".brand").cloneNode(true);
-    brand.querySelector("span").textContent="主动感知任务录像 · 关键帧";
+    brand.querySelector("span").textContent=heading+" · 关键帧";
     bar.append(brand,make("div","folioPage",pad(k+1)+"  /  "+pad(total)));
     page.append(bar);
     for(const r of films.slice(4*k,4*k+4)){

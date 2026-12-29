@@ -1,0 +1,14 @@
+set_dosing_volume:
+  title: 调节量具容量
+  seed: 3
+  goal: 滑动橙色推杆，把空量具调到指令指定的毫升数后松手。
+  initial: 能看到推杆和筒体，但从上方无法读出推杆对应的毫升数。
+  shots:
+    - anchor: Measure/Frame
+      target: [38, -57, 42]
+      offset: [0, -97, 75.8]
+      caption: 正对刻度面观察橙色指针，辨认当前容量和 50 mL 的位置。
+    - anchor: Measure/Frame
+      target: [38, -57, 42]
+      offset: [82, -97, 75.8]
+      caption: 同一读数的斜视对照。指针与刻度不在一个平面，斜着看会引入视差。

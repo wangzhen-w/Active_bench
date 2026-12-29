@@ -8,6 +8,8 @@
   dark_timber: 深色木材
   pale_wood_panel: 浅色木板
   wood_strip_flooring: 长条木地板
+  lacquered_oak: 清漆橡木地板
+  amber_oak: 琥珀色橡木地板
   wood_tiles_fineline: 拼花木地板
   wood_wall: 木饰墙板
 金属和搪瓷:
@@ -41,6 +43,8 @@
   slate: 板岩
   plaster: 灰泥
   warm_plaster: 暖色灰泥
+  rose_plaster: 浅粉墙漆
+  peach_plaster: 杏粉墙漆
 玻璃和扩散板:
   clear_glass: 透明玻璃
   thin_window_glass: 薄窗玻璃

@@ -1,0 +1,40 @@
+instruction: Load the MIRA CD from the alphabetized file into the open player tray, label up. Leave all the sleeves in order and the other discs in their sleeves.
+max_steps: 1750
+objects:
+  Bin: {asset: cd_browser, position: [-0.074, -0.171, 0.76504]}
+  Player: {asset: cd_player, position: [0.2672258, 0.3558977, 0.76504], yaw: 43}
+  Sleeve0: {asset: cd_sleeve, position: &p0 [-0.13661, -0.171, 0.83698]}
+  Disc0: {asset: compact_disc, position: *p0}
+  Sleeve1: {asset: cd_sleeve, position: &p1 [-0.11861, -0.171, 0.83698]}
+  Disc1: {asset: compact_disc, position: *p1}
+  Sleeve2: {asset: cd_sleeve, position: &p2 [-0.10061, -0.171, 0.83698]}
+  Disc2: {asset: compact_disc, position: *p2}
+  Sleeve3: {asset: cd_sleeve, position: &p3 [-0.08261, -0.171, 0.83698]}
+  Disc3: {asset: compact_disc, position: *p3}
+  Sleeve4: {asset: cd_sleeve, position: &p4 [-0.06461, -0.171, 0.83698]}
+  Disc4: {asset: compact_disc, position: *p4}
+  Sleeve5: {asset: cd_sleeve, position: &p5 [-0.04661, -0.171, 0.83698]}
+  Disc5: {asset: compact_disc, position: *p5}
+  Sleeve6: {asset: cd_sleeve, position: &p6 [-0.02861, -0.171, 0.83698]}
+  Disc6: {asset: compact_disc, position: *p6}
+  Sleeve7: {asset: cd_sleeve, position: &p7 [-0.01061, -0.171, 0.83698]}
+  Disc7: {asset: compact_disc, position: *p7}
+  Sleeve8: {asset: cd_sleeve, position: &p8 [0.00739, -0.171, 0.83698]}
+  Disc8: {asset: compact_disc, position: *p8}
+  Sleeve9: {asset: cd_sleeve, position: &p9 [0.02539, -0.171, 0.83698]}
+  Disc9: {asset: compact_disc, position: *p9}
+cue:
+  kind: probe
+  description: Read the newly exposed cover in the gap and use alphabetical order to decide which way to leaf next.
+success:
+  contact_n: 0.012
+  margin_mm: 8
+  bin_motion_mm: 18
+  player_motion_mm: 8
+  center_mm: 2
+  height_mm: 0.38
+  tilt_deg: 1.0
+  support_n: 0.05
+  linear_mm_s: 9
+  angular_rad_s: 0.2
+  stable_s: 0.5

@@ -18,20 +18,19 @@ from test.layouts.scenes import REFERENCE_SCENES
 ROOMS = {
     None: "insert_usb",
     1: "connect_monitor_power",
-    24: "set_dosing_volume",
-    49: "serve_tea_tin",
+    24: "fit_clevis_pin",
+    49: "clear_printer_jam",
     13: "balance_scale",
-    22: "set_timer_dial",
+    22: "photograph_homework",
     7: "recover_remote",
     5: "hang_picture",
-    11: "unplug_fan",
 }
 # In each triple, only the exterior light changes. These are real scene seeds,
 # in overcast / cloudy / sunny order. Keep the layout within each room fixed.
 DAYLIGHT = {
     "maker_workshop": ("insert_usb", (None, 1538, 1533)),
-    "inspection_lab": ("set_dosing_volume", (415, 24, 577)),
-    "pantry_studio": ("serve_tea_tin", (49, 2394, 4722)),
+    "inspection_lab": ("fit_clevis_pin", (415, 24, 577)),
+    "pantry_studio": ("clear_printer_jam", (49, 2394, 4722)),
 }
 ROOM_CAMERAS = {
     "maker_workshop": ((-1.77, -1.22, 1.56), (.27, .08, 1.06)),
@@ -44,9 +43,9 @@ COUNTER_CAMERAS = {
         ((-1.44, -.56, 1.92), (-.10, .0, 1.03)),
         ((-.76, .93, 1.86), (-.14, .0, 1.04)),
     ),
-    "unplug_fan": (
-        ((-1.22, -.88, 1.88), (.085, .0, .73)),
-        ((1.24, .97, 1.88), (.025, .0, .80)),
+    "play_claw_machine": (
+        ((-.97, 1.59, 1.25), (.043, .098, .91)),
+        ((-1.20, -1.37, 1.45), (.032, .135, .93)),
     ),
 }
 # These open-loop camera joint targets are common to every answer and lighting setup
@@ -54,7 +53,6 @@ COUNTER_CAMERAS = {
 # segmentation, rewards or external planning calls enter the motion.
 FORWARD = (0., 1.005310, -.838532, 0., .541022, 0.)
 KEYFRAMES = {
-    "set_audio_mix": (FORWARD, (.239957, 2.218858, -1.079094, -.415102, .671218, .592327)),
     "pack_spare_battery": (FORWARD, (.376893, 2.256069, -.125975, .249718, -1.087440, .190138)),
     "mark_surface_defect": (FORWARD, (-.0111634, 2.3718878, -.7822808, -.0121507, -.645673, .001269)),
     # The plan sits above the deck. Match the reading stop used by the camera
@@ -127,6 +125,7 @@ def study_id(scene_seed, name=None):
 def studies():
     for scene, task in ROOMS.items():
         yield study_id(scene), scene, task, "room"
+    yield "room_arcade", None, "play_claw_machine", "room"
     for task in KEYFRAMES:
         for scene in (None, *REFERENCE_SCENES):
             yield study_id(scene, task), scene, task, "reflection"

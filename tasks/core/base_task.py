@@ -1,6 +1,7 @@
 """Shared task configuration, object placement and evaluation contract."""
 
 from abc import ABC, abstractmethod
+from collections import deque
 from collections.abc import Hashable
 from contextlib import nullcontext
 from dataclasses import dataclass
@@ -83,12 +84,15 @@ class TaskConfig(Config):
     max_steps: int = Field(strict=True, gt=0)
     objects: dict[Name, ObjectConfig] = Field(min_length=1)
     cue: Cue
+    room: Name | None = None
     table: Name | None = None
 
     @property
     def scene_limits(self):
-        """Resolve the required support and lighting before placing any objects."""
+        """Resolve the required room, support and lighting before placing any objects."""
         limits = {}
+        if self.room:
+            limits["room"] = [self.room]
         if self.table:
             limits["table"] = [self.table]
         if self.cue.lamps:
@@ -144,23 +148,36 @@ def report_contacts(prim):
 class StableRelease:
     """Time uninterrupted rest after the task detects a supported release."""
 
-    def __init__(self, simulation, limits, *bodies):
+    def __init__(self, simulation, limits, *bodies, speed_window_s=0.):
         self._sim, self._limits, self._bodies = simulation, limits, bodies
         self._last = simulation.physics_steps
         self._since = None
         self.supported = False
+        self._speeds = deque(maxlen=max(1, round(speed_window_s/simulation.settings.dt)))
+
+    def _still(self):
+        limits = self._limits
+        if self._speeds.maxlen == 1:
+            return all(
+                body.data.root_lin_vel_w[0].norm() < .001 * limits.linear_mm_s
+                and body.data.root_ang_vel_w[0].norm() < limits.angular_rad_s
+                for body in self._bodies)
+        # Average speed magnitudes so a rocking body cannot cancel its own motion.
+        peak = max(max(float(body.data.root_lin_vel_w[0].norm())*1000/limits.linear_mm_s,
+                       float(body.data.root_ang_vel_w[0].norm())/limits.angular_rad_s)
+                   for body in self._bodies)
+        self._speeds.append(peak)
+        return sum(self._speeds) < len(self._speeds)
 
     def update(self, *, placed: bool, contact: bool) -> float:
-        sim, limits = self._sim, self._limits
+        sim = self._sim
         # Sleeping bodies stop reporting forces. Remember support only while still placed.
         self.supported = bool(placed and (self.supported or contact))
-        still = self.supported and all(
-            body.data.root_lin_vel_w[0].norm() < .001 * limits.linear_mm_s
-            and body.data.root_ang_vel_w[0].norm() < limits.angular_rad_s
-            for body in self._bodies)
         continuous = 0 <= sim.physics_steps - self._last <= sim.settings.decimation
         self._last = sim.physics_steps
-        if not still:
+        if not continuous or not self.supported:
+            self._speeds.clear()
+        if not self.supported or not self._still():
             self._since = None
             return 0.
         if not continuous or self._since is None:
@@ -214,6 +231,11 @@ class BaseTask(ABC):
         """Scope optional Kit features to the lifetime of one physics scene."""
         return nullcontext()
 
+    def settle(self, simulation, steps: int):
+        """Let the scene settle under its physical loads before scoring begins."""
+        for _ in range(steps):
+            simulation.step()
+
     def reset(self, simulation):
         """Start a fresh episode with no credit from the previous layout."""
         self.outcome = Outcome(False, {})
@@ -226,6 +248,9 @@ class BaseTask(ABC):
     @abstractmethod
     def play_once(self, p):
         """Run one privileged demonstration with the pilot supplied after reset."""
+
+    def before_step(self):
+        """Advance device controls or environmental effects before the next physics tick."""
 
     def evaluate(self) -> Outcome:
         """Advance task history once per control tick, including between camera frames."""

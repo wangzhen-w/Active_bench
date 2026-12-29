@@ -23,20 +23,6 @@ def changes(vertices, cooked):
     return result.volume/source.volume, float(np.max(np.abs(shift)))
 
 
-def spray_edge_loss_mm(vertices, cooked):
-    """How far did the flat bearing edge recede at the rounded tip?"""
-    mm = vertices * 1000
-    # Each half-tip has two outer corners at each end of its roundover.
-    # The 0.4 mm flat at the tip straddles the internal split at y=0.
-    side = np.all(np.isclose(np.abs(mm), [147.2, 13., 8.], atol=.001), axis=1)
-    end = np.all(np.isclose(np.abs(mm), [160., .2, 8.], atol=.001), axis=1)
-    assert side.sum() == end.sum() == 2, "Missing spray bar contact edges"
-    cooked_mm = cooked * 1000
-    planes = ConvexHull(cooked_mm).equations
-    radius_error = abs(160. - np.abs(cooked_mm[:, 0]).max())
-    return float(max(radius_error, (mm[side | end] @ planes[:, :3].T + planes[:, 3]).max()))
-
-
 def face_shift_mm(vertices, planes, basis):
     """Compare each PhysX face with the parallel supporting plane of the input solid."""
     normals = planes[:, :3]
@@ -99,27 +85,12 @@ def check(name):
                     cooked, planes = cook(stage_id, prim.GetPath())
                     volume, shift = changes(points, cooked)
                     if name == "balance_scale" and (
-                        str(prim.GetPath()).startswith(("/World/Scale/Weight/", "/World/Scale/RearWeight/"))
+                        str(prim.GetPath()).startswith("/World/Scale/Tin/")
                         or prim.GetName() == "PanFloor"
                     ):
                         # A reduced hull can tilt the foot or lose a bevel.
                         error = face_shift_mm(points, planes, basis)
-                        assert error < .04, (prim.GetPath(), "weight or pan face shift in mm", error)
-                    if name == "complete_domino_chain" and prim.GetName() == "Tile":
-                        # A misfitted face can leave a loaded finger clear of the
-                        # visible tile. Stay within its contact prediction offset.
-                        error = face_shift_mm(points, planes, basis)
-                        assert error < .04, (prim.GetPath(), "tile face shift in mm", error)
-                    if name == "clear_spray_arm" and prim.GetName() in (
-                        "Spray", "SprayNearBack", "SprayFar", "SprayFarBack"
-                    ):
-                        # Losing one corner affects grip even with almost no volume loss.
-                        loss = spray_edge_loss_mm(points, cooked)
-                        assert loss < .05, (prim.GetPath(), "spray edge loss in mm", loss)
-                    if name == "clear_spray_arm" and prim.GetName() == "Grip":
-                        # The fingers hold a narrow flat between two long radiused edges.
-                        error = face_shift_mm(points, planes, basis)
-                        assert error < .05, (prim.GetPath(), "grip face shift in mm", error)
+                        assert error < .04, (prim.GetPath(), "tin or pan face shift in mm", error)
                     # Catch gross shape loss or an edge displaced by half a part.
                     # Assemblies with close fits need their own contact tests.
                     assert .5 < volume < 1.5 and shift < .5, (

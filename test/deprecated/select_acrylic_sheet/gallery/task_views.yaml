@@ -1,0 +1,14 @@
+select_acrylic_sheet:
+  title: 取一块整的标牌坯料
+  seed: 0
+  goal: 把一整块 6 毫米白色亚克力板平放到黄衬垫盘里，剩下的板材留在切割垫上。
+  initial: 左右两份板材总厚度相同，紧贴在一起的切边很难看清。
+  shots:
+    - anchor: Mat
+      target: [-112,109,8]
+      offset: [-103,36,20]
+      caption: 观察白色板材的切边。贴齐时，一整块和两层薄板的外形相近。
+    - anchor: Tray
+      target: [0,0,10]
+      offset: [-94,125,156]
+      caption: 黄衬垫和木质边框围成雕刻工位的收料区。

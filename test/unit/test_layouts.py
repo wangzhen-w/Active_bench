@@ -16,7 +16,7 @@ import yaml
 
 from env.paths import ROOT
 from scripts.episode_plan import cases, select_layouts
-from tasks.registry import list_tasks, load_task
+from tasks.registry import installed_tasks, list_tasks, load_task
 from tasks.rounds import DEFAULT_ROUNDS, round_layouts
 from test.layouts.__main__ import main as preview
 from test.layouts.bank import SEED_FILE, development_layouts, seeds_for
@@ -25,7 +25,7 @@ from test.layouts.bank import SEED_FILE, development_layouts, seeds_for
 class DevelopmentLayouts(unittest.TestCase):
     def test_each_active_task_has_one_bank_and_no_embedded_examples(self):
         banks = yaml.safe_load(SEED_FILE.read_text(encoding="utf-8"))
-        self.assertEqual(sorted(banks), list_tasks())
+        self.assertEqual(sorted(banks), installed_tasks())
         for name, seeds in banks.items():
             with self.subTest(task=name):
                 self.assertGreaterEqual(len(seeds), 2)
@@ -79,13 +79,13 @@ class ExperimentLayouts(unittest.TestCase):
     def test_explicit_replay_can_request_even_nearly_identical_starts(self):
         from math import dist
 
-        from tasks.definitions.set_dosing_volume import layout, placement
+        from tasks.definitions.balance_scale import layout, placement
 
-        a, b = 873703917, 1595100370
+        a, b = 303, 163
         self.assertEqual(layout(a)[1], layout(b)[1])
         self.assertLess(dist(placement(a), placement(b)), 0.1)
-        self.assertEqual(select_layouts("set_dosing_volume", seeds=[a, b]), [a, b])
-        self.assertFalse({a, b}.issubset(round_layouts("set_dosing_volume", 2)))
+        self.assertEqual(select_layouts("balance_scale", seeds=[a, b]), [a, b])
+        self.assertFalse({a, b}.issubset(round_layouts("balance_scale", 2)))
 
     def test_default_random_mode_pairs_each_round_with_one_background(self):
         layouts = select_layouts("insert_usb", seed=0)

@@ -23,6 +23,15 @@ def _path(identifier):
     return str(PhysicsSchemaTools.intToSdfPath(identifier))
 
 
+def check_report(report):
+    """Reject measured collisions even when the task itself succeeded."""
+    if not report:
+        raise ValueError("No measured gripper contact in the contact report")
+    bad = [pair for pair, entry in report.items() if not entry["allowed"]]
+    if bad:
+        raise ValueError("Unexpected robot contacts: " + ", ".join(bad))
+
+
 class ArmContacts:
     """Collect peak loads and flag contacts outside the intended gripper surfaces."""
 
@@ -76,8 +85,6 @@ class ArmContacts:
             entry["depth_mm"] = max(entry["depth_mm"], depth)
 
     def check(self):
-        bad = [key for key, entry in self.report.items() if not entry["allowed"]]
-        if bad:
-            raise ValueError("Unexpected robot contacts: " + ", ".join(bad))
+        check_report(self.report)
         if not self.touched:
             raise ValueError("No measured gripper contact with a task object")

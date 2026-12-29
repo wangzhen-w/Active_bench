@@ -1,0 +1,28 @@
+cd_browser:
+  name: ["CD bin","record shop browser"]
+  color: ["beech","light brown"]
+  material: ["wood","cork"]
+  size: ["desktop"]
+  shape: ["rectangular"]
+  function: ["browsing CDs"]
+cd_sleeve:
+  name: ["CD sleeve","filing wallet"]
+  color: ["dark gray","printed cover"]
+  material: ["plastic","paper"]
+  size: ["standard CD size"]
+  shape: ["rectangular"]
+  function: ["holding a CD"]
+compact_disc:
+  name: ["audio CD","compact disc"]
+  color: ["silver","white and silver"]
+  material: ["polycarbonate","reflective foil"]
+  size: ["12 cm"]
+  shape: ["round"]
+  function: ["listening to music"]
+cd_player:
+  name: ["CD player","compact disc player"]
+  color: ["silver","charcoal"]
+  material: ["metal","plastic"]
+  size: ["desktop"]
+  shape: ["rectangular"]
+  function: ["playing CDs"]

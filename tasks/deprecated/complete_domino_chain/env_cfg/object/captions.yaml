@@ -1,0 +1,21 @@
+domino_board:
+  name: [domino board, puzzle board]
+  color: [green, green and tan]
+  material: [a beech frame, fabric playing surface, brass trim]
+  size: [tabletop]
+  shape: [flat rectangle, twin sleeves]
+  function: [assembling domino chains]
+domino_rack:
+  name: [domino rack, tile holder]
+  color: [tan, light brown]
+  material: [a beech ledge, brass trim, rubber feet]
+  size: [tabletop]
+  shape: [inclined back, raised lip]
+  function: [displaying tiles upright]
+domino_tile:
+  name: [domino, domino tile]
+  color: [ivory, off-white]
+  material: [a smooth plastic body, contrasting inlays]
+  size: [finger-sized]
+  shape: [oblong, two square faces]
+  function: [matching numbers]

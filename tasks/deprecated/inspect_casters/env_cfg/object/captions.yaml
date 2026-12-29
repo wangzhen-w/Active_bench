@@ -1,0 +1,14 @@
+plant_dolly:
+  name: ["plant dolly","plant trolley"]
+  color: ["natural wood","honey brown"]
+  material: ["beech","rubber"]
+  size: ["medium"]
+  shape: ["square slatted"]
+  function: ["moving heavy pots"]
+repair_tag:
+  name: ["service tag","repair tag"]
+  color: ["red","signal red"]
+  material: ["plastic","ABS"]
+  size: ["palm-sized"]
+  shape: ["open rectangular"]
+  function: ["marking a part for service"]

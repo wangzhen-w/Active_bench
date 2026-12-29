@@ -1,0 +1,4 @@
+mixer_console: A compact two-channel audio mixer with a laminated cue card and two linear faders.
+mixer_console/Frame: The graphite mixer housing, graduated faceplate and laminated channel cue card.
+mixer_console/Mic: A light fader cap and slider for the microphone channel.
+mixer_console/Music: An orange fader cap and slider for the music channel.

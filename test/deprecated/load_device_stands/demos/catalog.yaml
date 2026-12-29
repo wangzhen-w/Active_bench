@@ -1,0 +1,7 @@
+load_device_stands:
+  panels: {action: observer, outcome: observer}
+  seed: 0
+  note: 先把平板放在一只支架上，逐渐松开夹爪，观察支架有没有继续后仰。若支架撑不住，就扶稳平板、换到另一只，把较轻的手机放在原位。
+  moments:
+    - ["test load",0,"试放平板，支架后仰"]
+    - ["release Phone",0,"换边后放好手机"]

@@ -1,0 +1,14 @@
+load_device_stands:
+  title: 为视频通话摆好手机和平板
+  seed: 0
+  goal: 从收纳座拿出平板和手机，分别在两只折叠支架上放稳，保持原来的朝向。
+  initial: 两只支架外观相同，空载角度相同，只有承重后才能看出哪个铰链已经松了。
+  shots:
+    - anchor: Right/Back
+      target: [0,0,6]
+      offset: [96,-119,45]
+      caption: 支架下方有托边和转轴。试放时要扶住设备，避免它跟着支架倒下。
+    - anchor: Tablet
+      target: [0,0,0]
+      offset: [242,35,60]
+      caption: 会议用的平板比手机更宽，也更重。

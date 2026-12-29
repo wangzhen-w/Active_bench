@@ -15,8 +15,8 @@ from test.demos.check import check, final_view
 from test.demos.compat import digest, video_sources
 
 HERE = Path(__file__).resolve().parent
-ROOMS = {"maker_workshop": "装配车间", "inspection_lab": "检验室", "pantry_studio": "茶水间"}
-CUES = {"hidden": "遮挡与隐藏", "viewpoint": "观察角度", "glare": "反光与材质", "probe": "主动试探"}
+ROOMS = {"maker_workshop": "装配车间", "inspection_lab": "检验室", "pantry_studio": "茶水间", "arcade_hall": "娃娃机厅"}
+CUES = {"hidden": "遮挡与隐藏", "viewpoint": "观察角度", "glare": "反光与材质", "probe": "主动试探与借物观察"}
 
 
 def stills(movie, four, episode, labels, panels):

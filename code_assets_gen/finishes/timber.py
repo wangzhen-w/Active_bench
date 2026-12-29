@@ -80,3 +80,42 @@ def flooring():
     rough = .44 + .71*(oak.roughness-.44) + .084*seam
     colour -= .176*seam[:, :, None]
     return Maps(colour, rough, 1.1*oak.slopes + gradients(-.27*seam))
+
+
+def lacquered_oak(amber):
+    """Sixteen 112 mm boards, staggered end joints, satin finish over open oak grain."""
+    size = 2048
+    rng = np.random.default_rng(720 if amber else 790)
+    stock = scan("oak_wood_planks", size)
+    # Cut between the board edges in the original scan. Take each board's
+    # colour, gloss and relief from the same physical part of the timber.
+    edges = (11, 173, 324, 475, 630, 796, 954, 1127, 1293, 1435, 1572, 1727, 1917)
+    grain = stock.colour-stock.colour.mean((0, 1))
+    gloss = standardized(stock.roughness)
+    base = np.array((.525, .385, .300) if amber else (.632, .499, .369), "float32")
+    sheen = .127 if amber else .255
+    colour = np.empty_like(grain)
+    rough = np.empty_like(gloss)
+    slopes = np.empty_like(stock.slopes)
+    joint = np.zeros_like(gloss)
+    for plank, source in enumerate(np.r_[rng.permutation(12), rng.permutation(12)[:4]]):
+        row = slice(128*plank, 128*(plank+1))
+        start = (edges[source]+edges[source+1]-128)//2
+        src = slice(start, start+128)
+        first = rng.integers(0, size)
+        across = ((np.arange(size)-first) % size) < rng.integers(815, 1275)
+        for mask in (across, ~across):
+            shift = rng.integers(0, size)
+            tone = rng.uniform(.884, 1.079) if amber else rng.uniform(.939, 1.054)
+            contrast = .88 if amber else .66
+            colour[row, mask] = base*tone + contrast*np.roll(grain[src], shift, axis=1)[:, mask]
+            rough[row, mask] = sheen + .016*np.roll(gloss[src], shift, axis=1)[:, mask]
+            slopes[row, mask] = .16*np.roll(stock.slopes[src], shift, axis=1)[:, mask]
+        joint[row, across != np.roll(across, 1)] = 1.
+        joint[row.start] = 1.
+    # The edge break catches grazing light. Use a common groove through all channels.
+    lip = np.maximum(np.roll(joint, 1, 0), np.roll(joint, -1, 1))
+    seam = np.maximum(joint, .39*lip)
+    colour -= .226*seam[:, :, None]
+    rough += .14*seam + .014*noise(rng, size, (1.2, 17.))
+    return Maps(colour, rough.clip(.091, .54), slopes + gradients(-.41*seam))

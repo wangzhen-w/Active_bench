@@ -158,9 +158,9 @@ class InsertUsb(BaseTask):
         p.move("L", target[:3, 3] + basis @ [grip - 10.4, 0., 40.],
                rot=rot, t=.88, wait=.2, linear=True, tag="clear")
         p.move("L", target[:3, 3] + basis @ [grip, -70., 60.], rot=rot, t=1.44, tag="withdraw")
-        # Clear the route back to the rear panel before inspecting the seated drive.
+        # Keep the socket in view as the wrist clears the drive. The same
+        # sightline shows the plug and any gap left at the rear panel.
         p.move("L", (x, y, 170.), rot=drive[:3, :3] @ wrist, t=2., tag="retreat")
-        p.look("verify seating")
 
     def _remaining_press(self, p):
         """Return the inward stroke and socket axis only for a safely engaged plug."""

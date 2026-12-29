@@ -1,0 +1,6 @@
+aim_spotlight:
+  seed: 45
+  note: 抬头找到左边的帆船画，低头握住黄色手柄，再看着画面转动射灯，直到光斑对准帆船。
+  moments:
+    - ["find sailboat",-12,"帆船画在左边"]
+    - ["reach lamp",0,"夹爪对准黄色手柄"]

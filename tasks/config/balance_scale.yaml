@@ -1,22 +1,22 @@
-instruction: Slide the orange counterweight until the red needle settles in the green band. Let go and leave the scale and both brass weights in place.
-max_steps: 1250
+instruction: Balance the scale with the tin of hand balm on the pan. Leave the red needle steady in the green band after you let go.
+max_steps: 1500
 
 objects:
   Riser: {asset: monitor_riser/standard, position: [-0.075, 0.078, 0.76504]}
   Scale: {asset: beam_balance, position: [-0.075, 0.115, 0.85508], yaw: -90}
 
 cue:
-  kind: hidden
-  description: What masses are stamped on the two brass weights, and where does the red needle settle relative to the green band?
+  kind: probe
+  description: How far does the needle swing after each adjustment, and which way should the poise move next?
 
 success:
   contact_n: 0.03
   base_motion_mm: 8
   base_rotation_deg: 3
   level_deg: 0.68
-  weight_shift_mm: 2
-  weight_gap_mm: 0.15
-  weight_tilt_deg: 2
+  tin_shift_mm: 2
+  tin_gap_mm: 0.15
+  tin_tilt_deg: 2
   support_fraction: 0.5
   linear_mm_s: 2
   angular_rad_s: 0.018

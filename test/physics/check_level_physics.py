@@ -8,7 +8,7 @@ import numpy as np
 from env.simulation.runtime import application
 from tasks.core.base_task import body_pose
 from tasks.core.transfer_task import arrange
-from tasks.definitions.steady_monitor_riser import FEET, desk_pose, layout, placement
+from tasks.definitions.level_pool_table import FEET, desk_pose, layout, placement
 from tasks.registry import load_task
 from test.layouts.bank import seeds_for
 from test.physics.fixtures import check_mass, physics, ram, scene, slide
@@ -16,7 +16,7 @@ from test.physics.fixtures import check_mass, physics, ram, scene, slide
 
 def trial(ctx, seed, *, wrong):
     stage = scene(ctx)
-    task = load_task("steady_monitor_riser")
+    task = load_task("level_pool_table")
     task.setup(stage, seed=seed)
     variant, _ = layout(seed)
     foot = FEET.index(variant[:-1])
@@ -28,7 +28,7 @@ def trial(ctx, seed, *, wrong):
     axis = np.array([0., -sign, 0.]) if back else np.array([1., 0., 0.])
     dx, dy, *_ = placement(seed)
     spec = task.config.objects["Wedge"]
-    initial = task.config.objects["Riser"].position
+    initial = task.config.objects["Game"].position
     centres = initial[:2] + (task._centres[:, :2] + [dx, dy])*.001
     origin = centres[raised] - axis[:2]*.129
     arrange(task.objects["Wedge"], spec, dx_mm=(origin[0]-spec.position[0])*1000,
@@ -39,11 +39,11 @@ def trial(ctx, seed, *, wrong):
     target = slide(stage, finger, None, "Y" if back else "X", start, 10000., 34., 10.)
     contacts = ["/World/Finger"]
     if back:
-        # Counter the display's weight by pressing the opposite front
-        # corner. This opens the rear gap without pinning any shelf body.
-        above = (*map(float, centres[3-raised]), .905)
+        # Counter the score rail's weight by pressing the opposite front
+        # corner. This opens the rear gap without pinning the game.
+        above = (*map(float, centres[3-raised]+[0., -.010*sign]), .905)
         hold = ram(stage, "Hold", above, (.014, .014, .012))
-        press = slide(stage, hold, None, "Z", above, 4000., 25., 13.)
+        press = slide(stage, hold, None, "Z", above, 4000., 25., 16.)
         contacts.append("/World/Hold")
     with physics() as sim:
         for _ in range(400):
@@ -52,14 +52,13 @@ def trial(ctx, seed, *, wrong):
         with patch("tasks.core.contact_sensors.robot_links", return_value=links):
             task.reset(sim)
         bodies = sim.scene.rigid_objects
-        check_mass(bodies["/World/Riser"], "monitor_riser/adjustable", variant)
-        # The steel sphere is tessellated for mass integration. Its analytic
-        # collider has radius 4 mm. Check against the exact solid sphere.
-        bead = bodies["/World/Ball"].data.default_mass.item()
-        np.testing.assert_allclose(bead, 4*np.pi*.004**3*7850/3, rtol=.007)
+        check_mass(bodies["/World/Game"], "carom_table", variant)
+        check_mass(bodies["/World/Ball"], "carom_ball", "default")
+        mass = bodies["/World/Ball"].data.default_mass.item()
+        np.testing.assert_allclose(mass, 4*np.pi*.009**3*1720/3, rtol=.007)
         initial_state = task.evaluate()
         assert not initial_state.success
-        assert (initial_state.metrics["ball_mm"] > 6.) == (foot >= 2)
+        assert (initial_state.metrics["ball_x_mm"] > 30.) == (foot >= 2)
         if back:
             # 20 mm of free travel, the opposite foot's actual deficit,
             # then 2.5 mm of spring compression to keep it seated.
@@ -68,8 +67,8 @@ def trial(ctx, seed, *, wrong):
                 press.Set(float(z))
                 sim.step(render=False)
                 assert not task.evaluate().success
-        shelf = desk_pose(body_pose(bodies["/World/Riser"]))
-        rim = task._pads(shelf)[raised]
+        bed = desk_pose(body_pose(bodies["/World/Game"]))
+        rim = task._pads(bed)[raised]
         # 2 mm pusher clearance, then slightly compress the physical contacts.
         travel = np.min((rim[:, :2]-origin*1000) @ axis[:2] - 101 + 5*(rim[:, 2]-1)) + 2.45
         stroke = np.r_[np.linspace(0., travel, 390), np.full(110, travel),
@@ -94,11 +93,12 @@ def trial(ctx, seed, *, wrong):
             ever |= state.success
         m = state.metrics
         print("Seed", seed, "foot", variant, "shim under", FEET[raised], m, flush=True)
-        assert m["play_mm"] < task.config.success.play_mm
-        assert m["wedge_under_foot"] and m["wedge_loaded"]
-        assert m["released"] and m["monitor_supported"]
-        assert (m["shelf_tilt_deg"] > 1.) == wrong
-        assert (m["ball_mm"] > 6.) == wrong
+        assert m["released"] and m["ball_on_cloth"]
+        if wrong:
+            assert m["bed_tilt_deg"] > task.config.success.tilt_deg
+        else:
+            assert m["play_mm"] < task.config.success.play_mm
+            assert m["wedge_under_foot"] and m["wedge_loaded"]
         assert state.success == ever == (not wrong)
 
 
@@ -112,7 +112,7 @@ if __name__ == "__main__":
 
         context = omni.usd.get_context()
         seen = set()
-        for seed in seeds_for("steady_monitor_riser"):
+        for seed in seeds_for("level_pool_table"):
             variant, _ = layout(seed)
             if not args.all_layouts and variant in seen:
                 continue

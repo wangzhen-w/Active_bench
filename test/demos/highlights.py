@@ -19,36 +19,21 @@ CLIPS = {
     "connect_monitor_power": (2, -34),
     "clear_printer_jam": (2, -67),
     "recover_remote": (2, -82),
-    "serve_tea_tin": (1, -92),
-    "stamp_carton": (2, -29),
-    "build_card_house": (1, -73),
+    "build_card_house": (1, -50),
     "insert_usb": (2, -88),
     "mark_surface_defect": (1, -21),
     "fit_clevis_pin": (2, -90),
-    "set_audio_mix": (1, -60),
     "pack_spare_battery": (2, -86),
     "balance_scale": (2, -60),
-    "shelve_tray": (2, -58),
-    "set_dosing_volume": (2, -72),
-    "set_timer_dial": (2, -63),
-    "complete_domino_chain": (1, -88),
-    "aim_spotlight": (2, -9),
-    "unplug_fan": (2, -64),
     "align_dual_monitors": (2, -63),
-    "steady_monitor_riser": (2, -69),
-    "clear_spray_arm": (2, -78),
-    "photograph_homework": (2, -221),
+    "photograph_homework": (2, -114),
     "hang_picture": (2, -102),
-    "water_basil": (2, 181),
-    "select_acrylic_sheet": (2, -48),
-    "inspect_casters": (2, -58),
-    "separate_hangers": (2, -69),
-    "find_album": (2, -85),
-    "load_device_stands": (1, -55),
-}
-FOUR = {
-    "aim_spotlight", "unplug_fan", "clear_spray_arm",
-    "water_basil", "inspect_casters", "separate_hangers", "select_acrylic_sheet", "load_device_stands",
+    "level_pool_table": (2, -69),
+    "play_claw_machine": (2, -75),
+    "mark_door_dent": (1, -30),
+    "recover_screw": (1, -62),
+    "unplug_mouse": (1, -46),
+    "mark_tube_leak": (1, -56),
 }
 PAPER, INK, SECONDARY = "0xf6f5f0", "0x192421", "0x526059"
 
@@ -66,11 +51,9 @@ def excerpt(folder, dest, row, *, count, draft=False):
     if fps not in VIDEO_RATES or not 0 <= start <= row["frames"] - length:
         raise ValueError(f"Invalid excerpt for {task} at {start}")
     number = row["number"]
-    multiscreen = task in FOUR
-    source = folder / row["multiview" if multiscreen else "primary"]
+    source = folder / row["primary"]
     cue = row["moments"][1]
-    # The moving clip already shows the pour. Keep both marker readings visible together.
-    second = row["moments"][2 if task == "water_basil" else 3]
+    second = row["moments"][3]
     layers = [
         "[0:v]scale=1024:768:flags=lanczos,setsar=1,pad=1600:900:36:92:color=" + PAPER + "[base]",
         "[1:v]scale=456:342:flags=lanczos[cue]",
@@ -96,7 +79,7 @@ def excerpt(folder, dest, row, *, count, draft=False):
     label(second["text"], 24, 1108, 462)
     label(f"{second['camera']} · {second['frame'] / fps:.2f} s", 20, "1564-tw", 466, SECONDARY)
     label("Active Bench    /    运动规划示范片段", 19, 36, 870, SECONDARY)
-    label("同步四视角" if multiscreen else "主动相机", 19, "1060-tw", 870, SECONDARY)
+    label("主动相机", 19, "1060-tw", 870, SECONDARY)
     label("完整回合见视频目录", 19, 1108, 870, SECONDARY)
     label(f"{number:02}  /  {count}", 19, "1564-tw", 870, SECONDARY)
 
@@ -157,7 +140,7 @@ def make(folder, font, scratch, *, webm=False):
         print("Excerpt", row["task"], flush=True)
         clips.append(excerpt(folder, scratch, row, count=len(rows)))
     (scratch / "cuts.txt").write_text("".join(f"file {c['movie']}\n" for c in clips))
-    chapters = [";FFMETADATA1", "title=Active Bench · 主动感知任务速览"]
+    chapters = [";FFMETADATA1", "title=Active Bench · 主动视角任务速览"]
     for i, clip in enumerate(clips):
         chapters += [
             "[CHAPTER]",

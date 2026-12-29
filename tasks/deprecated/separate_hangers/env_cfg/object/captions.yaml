@@ -1,0 +1,14 @@
+child_hanger/orange:
+  name: ["clothes hanger","child's hanger"]
+  color: ["orange","tangerine"]
+  material: ["plastic","polypropylene"]
+  size: ["child-sized"]
+  shape: ["rounded triangular"]
+  function: ["hanging up clothes"]
+child_hanger/teal:
+  name: ["clothes hanger","child's hanger"]
+  color: ["teal","blue-green"]
+  material: ["plastic","polypropylene"]
+  size: ["child-sized"]
+  shape: ["rounded triangular"]
+  function: ["hanging up clothes"]

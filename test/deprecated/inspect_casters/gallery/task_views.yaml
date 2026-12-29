@@ -1,0 +1,14 @@
+inspect_casters:
+  title: 给卡住的脚轮挂检修牌
+  seed: 0
+  goal: 找出花盆底托上滚动或转向卡住的脚轮，把红色检修牌套在那一组上。
+  initial: 底托翻放在桌上，四只脚轮的两根转轴从外面看都没有明显异常。
+  shots:
+    - anchor: Dolly/WheelNearLeft
+      target: [0,0,0]
+      offset: [-57,-93,60]
+      caption: 轮毂和胎纹可以帮助观察轮胎是否真的绕横轴转动。
+    - anchor: Dolly/ForkFarRight
+      target: [0,0,15]
+      offset: [-43,110,76]
+      caption: 金属轮架底部的转盘决定脚轮能否转向。

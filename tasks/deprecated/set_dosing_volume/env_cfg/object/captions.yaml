@@ -1,0 +1,14 @@
+monitor_riser/standard:
+  name: [monitor riser, desktop shelf]
+  color: [honey-coloured, light brown]
+  material: [a beech top, steel legs, rubber feet]
+  size: [desktop]
+  shape: [flat shelf, two open frames]
+  function: [raising a screen]
+dosing_gauge:
+  name: [volume gauge, dry measure]
+  color: [grey, grey and orange]
+  material: [a steel plunger rod, metal barrel, rubber seals]
+  size: [benchtop]
+  shape: [horizontal cylinder, graduated scale]
+  function: [measuring dry ingredients]

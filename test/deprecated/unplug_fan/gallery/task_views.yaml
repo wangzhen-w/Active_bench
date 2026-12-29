@@ -1,0 +1,18 @@
+unplug_fan:
+  title: 拔下沙发后面的风扇插头
+  seed: 0
+  goal: 拔掉风扇的插头，放到插座旁的搁板上。收音机保持接通。
+  initial: 边柜和沙发靠背之间有一排插座。两根黑线贴着柜后走线，正面看不到各自连着什么电器。
+  shots:
+    - anchor: Station/Fan
+      target: [0, 0, 156]
+      offset: [-465, -210, 155]
+      caption: 左边是一台小风扇，电线从底座后方绕过柜沿。
+    - anchor: Station/Radio
+      target: [0, 0, 85]
+      offset: [-425, 205, 160]
+      caption: 另一边是收音机，也接了一根相同的黑线。
+    - anchor: Station/Hub
+      target: [0, 0, 31]
+      offset: [-64, 0, 418]
+      caption: 越过边柜俯看搁板。左侧风扇的线连着靠近柜沿的插头。

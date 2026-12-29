@@ -1,0 +1,7 @@
+mixer_console:
+  name: [audio mixer, mixing console]
+  color: [graphite, dark grey]
+  material: [a laminated card, metal chassis, plastic fader caps]
+  size: [desktop]
+  shape: [flat panel, parallel faders]
+  function: [adjusting audio levels]

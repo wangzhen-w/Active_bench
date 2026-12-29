@@ -25,14 +25,3 @@ def feet(m, x, y, radius, height=2):
 def trim(x, y, z, w, d, h, radius, width):
     return (plate(x, y, z, w, d, h, radius)
             - plate(x, y, z, w - 2*width, d - 2*width, h + 1, radius - width))
-
-
-def build():
-    from . import stamp, tray_rack
-
-    stamp.build()
-    tray_rack.build()
-
-
-if __name__ == "__main__":
-    build()

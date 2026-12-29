@@ -154,22 +154,15 @@ class RoundGalleryTests(unittest.TestCase):
 
     def test_numeric_targets_belong_to_the_illustrated_layout(self):
         from tasks.definitions.insert_usb import requested_port
-        from tasks.definitions.set_dosing_volume import target_ml
-        from tasks.definitions.set_timer_dial import target_min
 
         views = yaml.safe_load((Path(__file__).parents[1] / "gallery" / "task_views.yaml").read_text())
-        for name, value, unit in (("insert_usb", requested_port, "号"),
-                                  ("set_dosing_volume", target_ml, "mL"),
-                                  ("set_timer_dial", target_min, "分钟")):
-            with self.subTest(task=name):
-                view = views[name]
-                # Titles and goals are also shown beside movies from different layouts.
-                self.assertNotRegex(view["title"] + view["goal"], rf"\d+\s*{unit}")
-                captions = " ".join(shot["caption"] for shot in view["shots"])
-                self.assertIn(f"{value(view['seed'])} {unit}", captions)
+        view = views["insert_usb"]
+        self.assertNotRegex(view["title"] + view["goal"], r"\d+\s*号")
+        captions = " ".join(shot["caption"] for shot in view["shots"])
+        self.assertIn(f"{requested_port(view['seed'])} 号", captions)
 
     def test_exported_instructions_use_the_recorded_layout(self):
-        names = ("insert_usb", "set_timer_dial", "set_dosing_volume", "connect_monitor_power")
+        names = ("insert_usb", "connect_monitor_power")
         rows = []
         for name in names:
             task = load_task(name, check_assets=False)

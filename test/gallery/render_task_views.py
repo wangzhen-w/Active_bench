@@ -12,7 +12,7 @@ import yaml
 from env.simulation.runtime import application
 from env.task_env import TaskEnv
 from tasks.core.base_task import asset_entry, body_pose, local_frame
-from tasks.registry import list_tasks
+from tasks.registry import installed_tasks
 from test.layouts.bank import seeds_for
 
 
@@ -165,5 +165,5 @@ if __name__ == "__main__":
     args = parser.parse_args()
     views = yaml.safe_load(Path(__file__).with_name("task_views.yaml").read_text())
     with application(args.renderer_gpu):
-        for task in args.tasks or list_tasks():
+        for task in args.tasks or installed_tasks():
             render(args.output, task, views[task])

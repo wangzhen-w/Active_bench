@@ -1,0 +1,14 @@
+water_basil:
+  title: 只给缺水的罗勒浇水
+  seed: 9
+  goal: 检查盆里的木签，给缺水的那盆浇水。两盆都湿时保留杯里的水。
+  initial: 两盆表土看起来一样，木签在土下的那一段还看不到。
+  shots:
+    - anchor: StakeLeft
+      target: [0,0,22]
+      offset: [-128,55,69]
+      caption: 木签一直插在土里，提起一段才能看见下方的湿痕。
+    - anchor: Cup
+      target: [0,0,30]
+      offset: [-126,68,143]
+      caption: 小杯里备好了一份水，两盆都湿时应留在杯中。

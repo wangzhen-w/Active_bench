@@ -1,0 +1,6 @@
+shelve_tray:
+  seed: 2
+  note: 移到斜向柜口前，确认下面两层已有盒子。将橙色托盘沿柜口送入顶层，把手留在外面。
+  moments:
+    - ["vacant shelf",-10,"对准柜口，确认顶层空位"]
+    - ["enter shelf",-4,"送入层架"]

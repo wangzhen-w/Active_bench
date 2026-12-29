@@ -1,0 +1,22 @@
+instruction: I need to take the wired mouse with me. Unplug it from the back of the computer, leaving the keyboard and webcam connected.
+max_steps: 900
+
+objects:
+  Desk: {asset: wired_desktop, position: [0, 0, 0.76504]}
+
+cue:
+  kind: probe
+  description: Which black lead at the back of the computer moves when the mouse slides across the desk?
+
+success:
+  depth_mm: [8.2, 10.65]
+  lateral_mm: 0.52
+  vertical_mm: 0.60
+  rotation_deg: 6
+  station_motion_mm: 25
+  clearance_mm: 18
+  settle_mm: 1.6
+  contact_n: 0.006
+  linear_mm_s: 18
+  angular_rad_s: 0.65
+  stable_s: 0.32

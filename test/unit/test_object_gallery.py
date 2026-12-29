@@ -6,7 +6,7 @@ import unittest
 import yaml
 
 from env.object_language import descriptions
-from tasks.registry import list_tasks, load_task
+from tasks.registry import installed_tasks, load_task
 from test.gallery.object_gallery import OBJECTS, catalogue, sources
 from test.layouts.bank import seeds_for
 
@@ -21,12 +21,13 @@ class ObjectCatalogueTests(unittest.TestCase):
         cls.data = catalogue()
 
     def test_all_task_assets_and_textures_included(self):
-        self.assertEqual(sorted(self.data["tasks"]), list_tasks())
+        self.assertEqual(sorted(self.data["tasks"]), installed_tasks())
         for task, row in self.data["tasks"].items():
             objects = load_task(task).config.objects.values()
             expected = {key for o in objects for key in o.asset_ids}
-            if task == "balance_scale":
-                expected.update(f"calibration_weight/{g}g" for g in (5, 10, 20, 50))
+            if task == "unplug_mouse":
+                # The wired desktop references these two separate products.
+                expected.update({"mini_pc", "compact_keyboard"})
             self.assertCountEqual(row["assets"], expected)
         files = set(sources(self.data))
         expected = set()
@@ -51,38 +52,15 @@ class ObjectCatalogueTests(unittest.TestCase):
             self.assertEqual(emission["bias"], [0.]*3)
         self.assertEqual(sha256((OBJECTS / path).read_bytes()).hexdigest(), LAKE_HASH)
 
-    def test_balance_reuses_standalone_weights_at_both_seats(self):
-        from pxr import Usd
-
-        from tasks.definitions.balance_scale import layout
-        from test.gallery.render_task_views import check_instance
-
-        task = load_task("balance_scale")
-        weights = [a for a in self.data["tasks"]["balance_scale"]["assets"]
-                   if a.startswith("calibration_weight/")]
-        self.assertEqual(weights, [f"calibration_weight/{g}g" for g in (5, 10, 20, 50)])
-        balance = self.data["products"]["beam_balance"]
-        self.assertCountEqual([b["path"] for b in balance["bodies"]],
-                              ["beam_balance/Frame", "beam_balance/Beam", "beam_balance/Poise"])
-        for key, grams in zip(weights, (5, 10, 20, 50), strict=True):
-            body, = self.data["products"][key]["bodies"]
-            self.assertEqual(body["path"], key)
-            self.assertAlmostEqual(body["mass_g"]["default"], grams, places=4)
-            seed = next(s for s in seeds_for("balance_scale") if layout(s)[:2] == (grams, grams))
-            stage = Usd.Stage.CreateInMemory()
-            task.setup(stage, seed=seed)
-            check_instance(stage, "Scale/Weight", key)
-            check_instance(stage, "Scale/RearWeight", key)
 
     def test_examples_show_the_selected_product_and_hold_other_choices_fixed(self):
         from pxr import Usd
 
-        from tasks.definitions import balance_scale, connect_monitor_power
+        from tasks.definitions import connect_monitor_power
         from test.gallery.render_task_views import check_instance
 
         views = yaml.safe_load((Path(__file__).parents[1] / "gallery" / "task_views.yaml").read_text())
         for name, family, choices in (
-            ("balance_scale", "calibration_weight", lambda seed: balance_scale.layout(seed)[1:]),
             ("connect_monitor_power", "desktop_monitor", connect_monitor_power.layout),
         ):
             row = self.data["tasks"][name]
@@ -114,8 +92,6 @@ class ObjectCatalogueTests(unittest.TestCase):
                     self.assertTrue(terms and all(isinstance(v, str) and v.strip() for v in terms))
                     self.assertGreaterEqual(len(set(terms)), 2 if field in {"name", "color", "material"} else 1)
                 self.assertEqual(len(set(obj["phrases"])), 2)
-        for length in ("medium", "long"):
-            self.assertEqual(records[f"silicone_spatula/{length}"], records["silicone_spatula/short"])
 
     def test_coating_and_wear_use_different_material_inputs(self):
         window = self.data["products"]["battery_charger"]["bodies"][0]["surfaces"]["Window"]

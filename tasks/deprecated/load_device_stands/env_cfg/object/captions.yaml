@@ -1,0 +1,28 @@
+folding_stand:
+  name: ["folding stand","desk stand"]
+  color: ["graphite","dark grey"]
+  material: ["brushed aluminium","rubber pads"]
+  size: ["palm-sized"]
+  shape: ["a tilting backrest on a broad foot"]
+  function: ["propping up a mobile device"]
+device_rack:
+  name: ["device rack","desk organiser"]
+  color: ["light brown","honey brown"]
+  material: ["beech","rubber lining"]
+  size: ["wide"]
+  shape: ["a long inclined groove"]
+  function: ["storing a phone and tablet"]
+meeting_phone:
+  name: ["phone","smartphone"]
+  color: ["silver","black"]
+  material: ["glass","metal"]
+  size: ["pocket-sized"]
+  shape: ["a tall rounded rectangle"]
+  function: ["making a call"]
+meeting_tablet:
+  name: ["tablet","tablet computer"]
+  color: ["slate blue","dark blue"]
+  material: ["glass","metal"]
+  size: ["notebook-sized"]
+  shape: ["a wide rounded rectangle"]
+  function: ["reading meeting notes"]

@@ -1,0 +1,28 @@
+acrylic_blank/6:
+  name: ["acrylic blank","sign blank"]
+  color: ["white","warm white"]
+  material: ["PMMA","cast acrylic"]
+  size: ["palm-sized"]
+  shape: ["flat rectangular"]
+  function: ["sign engraving"]
+acrylic_blank/3:
+  name: ["acrylic blank","sign blank"]
+  color: ["white","warm white"]
+  material: ["PMMA","cast acrylic"]
+  size: ["palm-sized"]
+  shape: ["flat rectangular"]
+  function: ["sign engraving"]
+cutting_mat:
+  name: ["cutting mat","work mat"]
+  color: ["teal","dark green"]
+  material: ["vinyl","PVC"]
+  size: ["desktop"]
+  shape: ["rounded rectangular"]
+  function: ["protecting the workbench"]
+engraving_tray:
+  name: ["engraving tray","job tray"]
+  color: ["ochre","mustard yellow"]
+  material: ["beech","felt"]
+  size: ["hand-sized"]
+  shape: ["low rectangular"]
+  function: ["carrying blanks to the engraver"]

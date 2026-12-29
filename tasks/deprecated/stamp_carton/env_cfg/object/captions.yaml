@@ -1,0 +1,21 @@
+shipping_carton:
+  name: [carton, shipping box]
+  color: [brown, tan]
+  material: [a cardboard lid, printed kraft paper]
+  size: [desktop]
+  shape: [cuboid, folded edges]
+  function: [packing goods]
+ink_pad:
+  name: [ink pad, stamp pad]
+  color: [navy, dark blue]
+  material: [a felt surface, plastic tray]
+  size: [palm-sized]
+  shape: [shallow rectangle]
+  function: [inking rubber stamps]
+arrow_stamp:
+  name: [hand stamp, arrow stamp]
+  color: [red, crimson]
+  material: [a rubber die, aluminium backing]
+  size: [handheld]
+  shape: [raised grip, arrow motif]
+  function: [printing a directional mark]

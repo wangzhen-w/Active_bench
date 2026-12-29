@@ -1,0 +1,7 @@
+interval_timer:
+  name: [timer, mechanical timer]
+  color: [red, dark red]
+  material: [a plastic knob, metal housing, rubber feet]
+  size: [tabletop]
+  shape: [round dial, raised pointer]
+  function: [timing intervals]

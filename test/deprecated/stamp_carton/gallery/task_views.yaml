@@ -1,0 +1,16 @@
+stamp_carton:
+  title: 在纸箱上盖箭头章
+  seed: 0
+  highlight: 2
+  goal: 在箱盖方框内盖一次章，箭头指向印有 OPEN 的一面，短暂按住后提起。
+  initial: 箱盖上的方框和章顶箭头都朝上。四面中只有一面印有 OPEN，俯视时箱盖挡住了字样。
+  shots:
+    - anchor: Stamp
+      target: [0, 0, 55]
+      offset: [-42, 0, 103]
+      up: [1, 0, 0]
+      caption: 章顶白箭头与印面方向一致，拿起时就能确定需要怎样转腕。
+    - anchor: Carton
+      target: [0, -89, 32]
+      offset: [20, -156, 77]
+      caption: 降低视线，在纸箱右侧找到 OPEN 字样。让箭头指向这一侧，再对准方框压印。

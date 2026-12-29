@@ -22,6 +22,7 @@ def shell(room, half_x, half_y):
     room.group("Ground").box("studio_floor", 0, 0, -55, 2*half_x, 2*half_y, 110)
     frame = room.group("Ceiling")
     frame.box("ivory_paint", 0, 0, room.ceiling+50, 2*half_x, 2*half_y, 100)
+    frame = room.placement.mount(frame)
     for y in (-440, 440):
         frame.cyl("satin_steel", 0, y, room.ceiling-8, 42, 16)
         frame.cyl("charcoal_powder_coat", 0, y, room.ceiling-24, 18, 16)

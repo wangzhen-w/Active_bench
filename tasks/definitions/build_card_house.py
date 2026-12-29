@@ -88,23 +88,19 @@ class BuildCardHouse(BaseTask):
             walls = sorted(floor, key=lambda name: -p.pose(name)[1, 3])
             moves.extend(zip(("L", "R"), walls))
         side = "L" if p.pose("Roof")[1, 3] > 0 else "R"
-        moves.append((side, "Roof"))
 
-        # Look from the free side of the board, so neither descending wrist
-        # obscures the windows. Change sides while one arm retracts and the
-        # other approaches. No extra swing if it also picks up the roof.
-        p.look("first wall")
-        for (arm, name), (following, _) in zip(moves, moves[1:]):
+        # Once the plan is clear, keep both rows and the supply of blocks
+        # in view. The empty hand approaches while the gaze settles.
+        p.look("work area")
+        for arm, name in moves:
             destination = p.fixture("Board", targets[name])
-            view = None if following == arm else ("turn left" if following == "L" else "turn right")
-            self._place_block(p, arm, name, destination[:3, 3], 36, 22, view=view)
+            self._place_block(p, arm, name, destination[:3, 3], 36, 22)
         roof = p.fixture("Board", targets["Roof"])
         turn = p.pose("Roof")[:2, 0] @ roof[:2, 0] < 0
         self._place_block(p, side, "Roof", roof[:3, 3], 44, 20, turn=turn)
-        p.look("verify left" if side == "L" else "verify right")
 
     @staticmethod
-    def _place_block(p, arm, name, destination, width, depth, *, turn=False, view=None):
+    def _place_block(p, arm, name, destination, width, depth, *, turn=False):
         # Close on the two X faces. The 10 mm space between the walls stays free
         # during placement and the chimney sits well outside the gable grip.
         yaw = -90 if arm == "L" else 90
@@ -143,8 +139,6 @@ class BuildCardHouse(BaseTask):
         p.grip(arm, width + .12, t=.4, wait=.16, tag=name + " ease grip")
         p.grip(arm, opening, t=.32, wait=.2, tag=name + " release")
         p.move(arm, (dx, dy, high), yaw, linear=True, t=0.92, tag=name + " withdraw")
-        if view:
-            p.look(view)
         p.home(arm, t=1.96, tag=name + " clear")
 
     def _evaluate(self):
