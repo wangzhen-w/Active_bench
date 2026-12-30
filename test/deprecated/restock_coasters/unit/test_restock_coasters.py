@@ -16,6 +16,7 @@ class ScoringTests(unittest.TestCase):
             stock, required = restock_coasters.layout(seed)
             for spares in (restock_coasters.SPARES, restock_coasters.SPARES[::-1]):
                 e = Episode("restock_coasters", seed)
+                self.assertEqual(e.task.seed, seed)
                 base = e.start["Holder"] @ e.task._deck
                 support = "Holder"
                 for k in restock_coasters.ORIGINAL[:stock]:

@@ -69,6 +69,7 @@ class ReplenishSocketCase(BaseTask):
     def setup(self, stage, *, seed):
         from pxr import UsdGeom
 
+        self.seed = seed
         order, self.size = layout(seed)
         specs = self.config.objects
         self._target = f"Spare{self.size}"

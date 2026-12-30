@@ -39,7 +39,7 @@ class ArchiveTests(unittest.TestCase):
                 config = yaml.safe_load((folder / f"tasks/config/{name}.yaml").read_text())
                 products = {obj["asset"] for obj in config["objects"].values()}
                 shared = {
-                    "reset_service_panel": {"monitor_riser"},
+                    "reset_service_panel": {"monitor_riser/standard"},
                     "set_dosing_volume": {"monitor_riser/standard"},
                     "steady_monitor_riser": {"furniture_wedge"},
                 }.get(name, set())

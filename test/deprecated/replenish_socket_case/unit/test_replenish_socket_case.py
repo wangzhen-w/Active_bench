@@ -137,6 +137,7 @@ class AssetTests(unittest.TestCase):
         task = load_task("replenish_socket_case")
         for seed in seeds_for("replenish_socket_case"):
             task.setup(self.stage, seed=seed)
+            self.assertEqual(task.seed, seed)
             order, missing = case.layout(seed)
             self.assertNotIn(f"Stored{missing}", task.objects)
             for i, size in enumerate(order):

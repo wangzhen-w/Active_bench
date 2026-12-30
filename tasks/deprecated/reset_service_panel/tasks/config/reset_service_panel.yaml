@@ -2,7 +2,7 @@ instruction: Hold down the button for the channel shown on the service display f
 max_steps: 850
 
 objects:
-  Riser: {asset: monitor_riser, position: [-0.147, 0.010, 0.76504]}
+  Riser: {asset: monitor_riser/standard, position: [-0.147, 0.010, 0.76504]}
   Console: {asset: service_console, position: [-0.147, 0.010, 0.85508], yaw: -74}
 
 cue:

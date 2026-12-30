@@ -250,7 +250,7 @@ class InstrumentGeometryTests(unittest.TestCase):
 
         for name in LAYOUTS:
             task = load_task(name)
-            root = next(iter(task.config.objects.values())).entry.parent
+            root = task.config.objects[task.config.device].entry.parent
             for path in sorted(root.glob("*/object.usda")):
                 stage = Usd.Stage.Open(str(path))
                 link = stage.GetDefaultPrim()

@@ -43,6 +43,7 @@ class RestockCoasters(BaseTask):
     Config = StackConfig
 
     def setup(self, stage, *, seed):
+        self.seed = seed
         stock, add = layout(seed)
         self._stock = ORIGINAL[:stock]
         self._disks = self._stock + SPARES
