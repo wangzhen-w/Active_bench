@@ -13,7 +13,7 @@ from env.scene.config import load_config
 from tasks.registry import load_task
 from test.demos.catalog import CATALOG, frames_per_step, moments
 from test.demos.contacts import check_report
-from test.demos.views import load_views, samples
+from test.demos.views import MAX_ROLL_DEG, load_views, peak_roll_deg, samples
 from test.layouts.bank import seeds_for
 
 
@@ -109,7 +109,7 @@ def motion(actions, state, poses, fps, stride=1):
         and np.allclose(np.linalg.det(r), 1.0, atol=5e-5)
     ):
         raise ValueError("Invalid rigid transform")
-    roll = np.abs(np.degrees(np.arctan2(r[:, 2, 0], r[:, 2, 1]))).max()
+    roll = peak_roll_deg(r)
     travel, rotation = _increments(poses)
     # Compare peak speeds at video rate, but integrate travel between policy observations.
     path, turn = _increments(poses[::stride]) if stride > 1 else (travel, rotation)
@@ -119,7 +119,7 @@ def motion(actions, state, poses, fps, stride=1):
     errors = np.max(np.abs(actions - state[stride::stride]), axis=0)
     camera = errors[14:].max()
     arm = max(errors[:6].max(), errors[7:13].max())
-    if np.any(r[:, 2, 1] <= 0) or roll > 8.0 or speed > 75.0:
+    if np.any(r[:, 2, 1] <= 0) or roll > MAX_ROLL_DEG or speed > 75.0:
         raise ValueError(f"Review camera motion. Roll {roll:.2f} deg, rotation speed {speed:.2f} deg/s")
     if camera > 0.01 or arm > 0.04:
         raise ValueError(f"Review tracking errors. Camera {camera:.4f} rad, working arm {arm:.4f} rad")
@@ -216,6 +216,11 @@ def check(root, *, gallery=None, layout=None):
     expected = (task, CATALOG[task]["seed"]) if layout is None else layout
     scene = record["scene"]
     defaults = load_config()
+    # A task can require a dedicated room with its own clean material palette.
+    # Resume checks also run before Kit starts, so resolve this without opening USD.
+    room = spec.room or defaults.room.default
+    palette = defaults.tabletop.by_room.get(room)
+    finish = spec.finish or (palette[0] if palette else defaults.tabletop.default)
     lamps = defaults.lamps.default
     if spec.cue.lamps and lamps not in spec.cue.lamps:
         lamps = spec.cue.lamps[0]
@@ -226,9 +231,9 @@ def check(root, *, gallery=None, layout=None):
         and record["seed"] in seeds_for(task)
         and scene.get("seed") is None
         and scene["mode"] == "clean"
-        and scene["room"] == defaults.room.default
+        and scene["room"] == room
         and scene["table"] == (spec.table or defaults.table.default)
-        and scene["finish"] == defaults.tabletop.default
+        and scene["finish"] == finish
         and scene["lamps"] == lamps
         and record["instruction"] == definition.instruction_for(record["seed"])
     ):

@@ -139,6 +139,10 @@ class LightingTests(unittest.TestCase):
 
         records = [sample(i) for i in range(25)]
         self.assertEqual(sample(0), records[0])
+        self.assertNotIn("satin_steel", {r["finish"] for r in records})
+        worktop = [sample(i, limits={"finish": ["satin_steel"]}) for i in range(8)]
+        self.assertEqual({r["finish"] for r in worktop}, {"satin_steel"})
+        self.assertEqual({r["room"] for r in worktop}, {"maker_workshop", "inspection_lab"})
         self.assertEqual({r["table"] for r in records}, {"rectangular_table"})
         for axis in ("room", "lamps", "floor", "wall", "sky", "finish"):
             self.assertGreater(len({r[axis] for r in records}), 1, axis)

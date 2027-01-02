@@ -1,0 +1,16 @@
+instruction: Lock the lid on the food flask so it won't come off in my bag. Leave the flask upright.
+max_steps: 1175
+room: pantry_studio
+objects:
+  Flask: {asset: lunch_flask, position: [-0.128, -0.077, 0.76504]}
+  Lid: {asset: flask_lid, position: [-0.128, -0.077, 0.88208]}
+cue:
+  kind: probe
+  description: The locking tabs are concealed inside the neck. A small twist can let the lid drop. Only then can the tabs turn under the lip.
+success:
+  contact_n: 0.025
+  support_n: 0.6
+  flask_mm: 8
+  stable_s: 0.6
+  linear_mm_s: 4
+  angular_rad_s: 0.09

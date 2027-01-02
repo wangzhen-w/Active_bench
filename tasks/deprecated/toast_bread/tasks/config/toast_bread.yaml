@@ -1,0 +1,20 @@
+instruction: Toast the bread until it's golden brown and lay it flat on the breakfast plate.
+max_steps: 1200
+room: pantry_studio
+objects:
+  Toaster: {asset: slot_toaster, position: [-0.132,  0.054, 0.76504]}
+  Slice:   {asset: sandwich_slice, position: [-0.132, 0.054, 0.83921]}
+  Plate:   {asset: breakfast_plate, position: [-0.065, -0.192, 0.76504]}
+cue:
+  kind: probe
+  description: Only the crust shows in the slot. Is the cut face already golden brown, or does the slice need longer?
+success:
+  contact_n: 0.02
+  support_n: 0.13
+  golden: [0.58, 0.88]
+  edge_mm: 89
+  height_mm: 1.6
+  tilt_deg: 5
+  linear_mm_s: 3
+  angular_rad_s: 0.12
+  stable_s: 0.55

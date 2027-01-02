@@ -215,7 +215,7 @@ def render(folder, cases, *, mode, verbose, standalone, suite, check_contacts=Fa
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("output", type=Path)
-    parser.add_argument("tasks", nargs="*", help="Task names, core or all (default)")
+    parser.add_argument("tasks", nargs="*", help=f"Task names or one suite ({', '.join(DEMO_SUITES)}), default all")
     parser.add_argument(
         "--mode",
         choices=["record", "sample", "probe"],

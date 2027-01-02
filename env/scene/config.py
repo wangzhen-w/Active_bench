@@ -18,15 +18,15 @@ class AssetSelection:
 
 
 @dataclass
-class SurfaceSelection(AssetSelection):
-    # Narrow the material pool for a room. First entry is its preferred finish.
-    by_room: dict[str, list[str]] = field(default_factory=dict)
-
-
-@dataclass
 class RestrictedSelection(AssetSelection):
     # These assets must be explicitly requested by a task or a scene override.
     task_only: list[str] = field(default_factory=list)
+
+
+@dataclass
+class SurfaceSelection(RestrictedSelection):
+    # Narrow the material pool for a room. First entry is its preferred finish.
+    by_room: dict[str, list[str]] = field(default_factory=dict)
 
 
 @dataclass

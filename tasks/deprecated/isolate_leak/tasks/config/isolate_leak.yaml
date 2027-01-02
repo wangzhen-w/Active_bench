@@ -1,0 +1,19 @@
+instruction: One of the drip irrigation fittings is seeping. Shut off that branch and keep water flowing to the other pot. Put away anything you use.
+max_steps: 1325
+room: pantry_studio
+objects:
+  Station: {asset: irrigation_station, position: [0, 0, 0.76504]}
+  PotA: {asset: herb_pot, position: [-0.144, 0.169, 0.76504]}
+  PotB: {asset: herb_pot, position: [-0.144, -0.169, 0.76504]}
+  Tray: {asset: towel_tray, position: [-0.164, -0.338, 0.76504]}
+  Pad: {asset: sponge_wand, position: [-0.126, -0.338, 0.77022]}
+cue:
+  kind: tool
+  description: A film under one union is too thin to see. Pressing absorbent paper to the fittings leaves a dark, spreading print where the paper picked up water.
+success:
+  contact_n: 0.024
+  wick_n: 0.022
+  support_n: 0.075
+  linear_mm_s: 3.0
+  angular_rad_s: 0.15
+  stable_s: 0.4

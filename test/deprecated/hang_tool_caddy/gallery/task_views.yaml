@@ -1,0 +1,14 @@
+hang_tool_caddy:
+  title: 把工具篮挂平
+  seed: 0
+  goal: 把备用电池收进工具篮一端的格子里，让工具篮水平地挂在架子上。
+  initial: 工具篮的底仓封着，上面两端的格子都空着。桌上还有一块备用电池。
+  shots:
+    - anchor: Caddy/Basket
+      target: [0, 0, 64]
+      offset: [-248, -52, 69]
+      caption: 拎起提手，看看两端谁高谁低。
+    - anchor: Stand
+      target: [-69, 0, 114]
+      offset: [-225, -84, 98]
+      caption: 让电池落在轻的那端，挂好后看看篮子是否水平。

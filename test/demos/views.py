@@ -10,6 +10,13 @@ from scipy.interpolate import PchipInterpolator
 from env.motion.motion import smoothstep
 
 
+MAX_ROLL_DEG = 8.
+
+
+def peak_roll_deg(poses):
+    return np.abs(np.degrees(np.arctan2(poses[:, 2, 0], poses[:, 2, 1]))).max()
+
+
 def samples(joints, steps):
     spline = PchipInterpolator(np.linspace(0.0, 1.0, len(joints)), joints, axis=0)
     return spline(smoothstep(np.arange(1, steps + 1) / steps))
@@ -83,21 +90,37 @@ def load_views(task, seed=None, camera=None):
     if offsets is None:
         return views
     head = camera or _head()
-    shifts = {}
-    for tag, delta in offsets(seed).items():
-        q = np.asarray(views[tag]["q"][-1])
+    translations = offsets(seed)
+    if unknown := translations.keys() - views.keys():
+        raise ValueError(f"{task}: unknown camera stops {sorted(unknown)}")
+
+    def translate(tag, q, delta):
+        if not np.any(delta):
+            return q
         goal = head.fk(q)
         goal[:3, 3] += delta
         solved = head.refine(goal, q)
         if solved is None:
             raise ValueError(f"{task} seed {seed}: unreachable lens position for {tag}")
-        shifts[tag] = solved - q
+        return solved
+
+    start = np.zeros(3)
+    last = head.home
     previous = np.zeros(6)
     for tag, view in views.items():
-        end = shifts.get(tag, np.zeros(6))
+        end = np.asarray(translations.get(tag, (0., 0., 0.)))
         q = np.asarray(view["q"])
         u = np.arange(1, len(q) + 1)[:, None] / len(q)
-        q = q + (1-u)*previous + u*end
-        view["q"] = np.clip(q, head.low, head.high).tolist()
-        previous = end
+        shift = translate(tag, q[-1], end) - q[-1]
+        adjusted = np.clip(q + (1-u)*previous + u*shift, head.low, head.high)
+        # Preserve the original blend unless the shifted swing tips the
+        # horizon past the same limit used to accept the recording.
+        path = samples(np.vstack([last, adjusted]), round(view["t"] * 50))
+        if peak_roll_deg(np.stack([head.fk(row) for row in path])) > MAX_ROLL_DEG:
+            # Apply the translations at either end in lens coordinates.
+            # Keep the middle third of the swing clear of joint limits.
+            delta = smoothstep(np.maximum(1-3*u, 0.))*start + smoothstep(np.maximum(3*u-2, 0.))*end
+            adjusted = np.stack([translate(tag, knot, d) for knot, d in zip(q, delta, strict=True)])
+        view["q"] = adjusted.tolist()
+        start, previous, last = end, shift, adjusted[-1]
     return views

@@ -1,0 +1,21 @@
+floor_registers:
+  name: [floor vents, twin registers]
+  color: [cream, off-white]
+  material: [a wooden surround, painted metal grilles]
+  size: [small]
+  shape: [rows of rectangular slots]
+  function: [circulating air]
+vent_deflector:
+  name: [air deflector, register hood]
+  color: [teal, blue-green]
+  material: [moulded plastic, rubber feet]
+  size: [handheld]
+  shape: [a curved hood, open mouth]
+  function: [redirecting a draft]
+clipped_receipt:
+  name: [shop receipt, clipped till slip]
+  color: [white and orange, cream with black type]
+  material: [paper, plastic clip]
+  size: [pocket]
+  shape: [short paper strip]
+  function: [listing purchases]

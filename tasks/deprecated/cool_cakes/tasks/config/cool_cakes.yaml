@@ -1,0 +1,21 @@
+instruction: Move the fully baked mini cakes, still in their tins, to the cooling rack. Leave any with wet batter on the baking tray. Put back anything you use.
+max_steps: 2125
+room: pantry_studio
+objects:
+  Tray: {asset: baking_sheet, position: [-0.106, -0.158, 0.76504]}
+  Near: {asset: mini_loaf, position: [-0.176, -0.158, 0.77025]}
+  Far: {asset: mini_loaf, position: [-0.036, -0.158, 0.77025]}
+  Rack: {asset: wire_cooling_rack, position: [-0.106, 0.005, 0.76504]}
+  Block: {asset: probe_block, position: [-0.106, -0.293, 0.76504]}
+  ProbeA: {asset: cake_probe, position: [-0.176, -0.293, 0.78026]}
+  ProbeB: {asset: cake_probe, position: [-0.036, -0.293, 0.78026]}
+cue:
+  kind: tool
+  description: A browned surface can cover a wet centre. Batter clings to the part of a tester that goes through that pocket and becomes visible as the tester comes out.
+success:
+  contact_n: 0.024
+  test_load_n: 0.024
+  support_n: 0.075
+  linear_mm_s: 3.0
+  angular_rad_s: 0.15
+  stable_s: 0.4

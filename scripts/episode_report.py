@@ -3,6 +3,7 @@
 import numpy as np
 
 from scripts.episode_plan import episode_key
+from tasks.categories import CATEGORY_BY_CUE
 from tasks.registry import list_tasks
 
 
@@ -55,12 +56,15 @@ def suite_report(runs, fixed=None):
     if unknown:
         raise ValueError(f"Unknown tasks in report: {', '.join(sorted(unknown))}")
     results = {}
-    groups = {}
+    categories = {}
+    cues = {}
     for name, report in runs.items():
         if report["task"] != name:
             raise ValueError(f"Incorrect task key for {name}")
         results[name] = compare_task(report, fixed[name]) if fixed is not None else report
-        groups.setdefault(report["task_config"]["cue"]["kind"], []).append(name)
+        kind = report["task_config"]["cue"]["kind"]
+        cues.setdefault(kind, []).append(name)
+        categories.setdefault(CATEGORY_BY_CUE[kind], []).append(name)
 
     def aggregate(names):
         entries = [results[n] for n in names]
@@ -72,7 +76,12 @@ def suite_report(runs, fixed=None):
                     macro_fixed_success_rate=float(np.mean([r["fixed_success_rate"] for r in entries])),
                     macro_success_delta_pp=float(np.mean([r["success_delta_pp"] for r in entries])))
 
-    return {"summary": aggregate(results), "by_cue": {k: aggregate(v) for k, v in groups.items()}, "tasks": results}
+    return {
+        "summary": aggregate(results),
+        "by_category": {key: aggregate(names) for key, names in categories.items()},
+        "by_cue": {key: aggregate(names) for key, names in cues.items()},
+        "tasks": results,
+    }
 
 
 def compare(active, fixed):

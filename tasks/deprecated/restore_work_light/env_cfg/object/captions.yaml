@@ -1,0 +1,28 @@
+ceramic_fuse:
+  name: [cartridge fuse, ceramic fuse]
+  color: [white, cream]
+  material: [ceramic, nickel-plated end caps]
+  size: [small]
+  shape: [short cylinder]
+  function: [protecting a circuit]
+fuse_tray:
+  name: [fuse rack, parts tray]
+  color: [grey, charcoal]
+  material: [plastic, rubber feet]
+  size: [compact]
+  shape: [three pairs of notches]
+  function: [holding fuses]
+fuse_checker:
+  name: [fuse tester, continuity checker]
+  color: [yellow, amber]
+  material: [plastic housing, brass contacts]
+  size: [handheld]
+  shape: [rectangular with a round light]
+  function: [testing continuity]
+battery_work_light:
+  name: [work light, battery lamp]
+  color: [orange, burnt orange]
+  material: [moulded plastic, brass contacts]
+  size: [portable]
+  shape: [a square lamp with a carry handle]
+  function: [lighting a work area]

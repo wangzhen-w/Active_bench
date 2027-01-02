@@ -1,0 +1,19 @@
+instruction: Keep the draft off my chair. Fit the deflector over the floor vent blowing air out, with its opening facing the way it does now. Leave the return vent clear.
+max_steps: 1480
+room: maker_workshop
+objects:
+  Floor: {asset: floor_registers, position: [-0.148, -0.043, 0.76504], yaw: 90}
+  Slip: {asset: clipped_receipt, position: [-0.153, -0.286, 0.76506], yaw: 90}
+  Hood: {asset: vent_deflector, position: [-0.144, 0.208, 0.76505], yaw: 90}
+cue:
+  kind: tool
+  description: The two grilles look the same. The free end of a light receipt rises in the supply stream and bends down at the return.
+success:
+  contact_n: 0.015
+  support_n: 0.35
+  lift_mm: 22
+  offset_mm: 5.5
+  yaw_deg: 4.0
+  stable_s: 0.48
+  linear_mm_s: 4
+  angular_rad_s: 0.085

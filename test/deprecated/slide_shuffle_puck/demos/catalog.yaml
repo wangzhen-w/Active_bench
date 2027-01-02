@@ -1,0 +1,6 @@
+slide_shuffle_puck:
+  seed: 0
+  note: 先用蓝球滑一次，看看球台有多滑。按蓝球停下的位置调整力度，让红球越过出手线，停在靶心。
+  moments:
+    - ["watch Blue", -2, "看蓝球离手后又滑了多远"]
+    - ["watch Red", -2, "红球停在白点上方"]

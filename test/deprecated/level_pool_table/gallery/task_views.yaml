@@ -1,0 +1,14 @@
+level_pool_table:
+  title: 垫平台球桌
+  seed: 3
+  goal: 用楔垫垫平晃动的迷你台球桌。
+  initial: 红球会向低处滚，但停在库边并不能说明桌面已经水平。
+  shots:
+    - anchor: Game
+      target: [-75, 167, 5]
+      offset: [-202, 54, 14]
+      caption: 看前脚下有没有缝隙。
+    - anchor: Game
+      target: [0, 0, 99]
+      offset: [-215, 10, 298]
+      caption: 轻压翘角，结合红球的滚动方向判断短脚。

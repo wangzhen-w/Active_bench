@@ -1,0 +1,20 @@
+instruction: Fit the polarising filter to the camera for a photo through a shop window. Leave the ordinary grey filter in the tray.
+max_steps: 2040
+room: maker_workshop
+objects:
+  Tray: {asset: filter_tray, position: [-0.146, 0.192, 0.76504]}
+  Near: {asset: photographic_filter, position: [-0.146, 0.141, 0.78108]}
+  Far: {asset: photographic_filter, position: [-0.146, 0.243, 0.78108]}
+  Phone: {asset: lcd_handset, position: [-0.150, 0.000, 0.76504]}
+  Camera: {asset: field_camera, position: [-0.149, -0.186, 0.76504]}
+cue:
+  kind: tool
+  description: The two filters have the same grey tint under room lighting. Only a polariser varies in transmission as it turns against the white LCD.
+success:
+  contact_n: 0.014
+  support_n: 0.16
+  lift_mm: 30
+  fixture_mm: 8
+  stable_s: 0.52
+  linear_mm_s: 3
+  angular_rad_s: 0.075

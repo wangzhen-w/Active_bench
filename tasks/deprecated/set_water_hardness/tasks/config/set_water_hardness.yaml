@@ -1,0 +1,18 @@
+instruction: Set and save the coffee machine's water hardness for the water in the cup. Don't spill any water. Put back anything you use.
+max_steps: 1375
+room: pantry_studio
+objects:
+  Machine: {asset: espresso_machine, position: [-0.014, 0.148, 0.76504]}
+  Cup: {asset: water_tumbler, position: [-0.084, -0.109, 0.76504]}
+  Holder: {asset: test_strip_holder, position: [-0.189, -0.240, 0.76504]}
+  Strip: {asset: hardness_tester, position: [-0.161, -0.240, 0.77725]}
+cue:
+  kind: tool
+  description: Dissolved minerals are invisible. The wetted reagent squares change colour after a delay, and the stand has a key to the four machine settings.
+success:
+  contact_n: 0.025
+  support_n: 0.032
+  press_mm: 1.65
+  linear_mm_s: 3.0
+  angular_rad_s: 0.12
+  stable_s: 0.4

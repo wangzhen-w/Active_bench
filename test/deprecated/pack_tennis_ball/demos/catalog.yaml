@@ -1,0 +1,7 @@
+pack_tennis_ball:
+  seed: 5
+  panels: {action: right, outcome: observer}
+  note: 两只球看起来一样。第一只落下后只弹起一点，第二只却高高弹回。再捡起第二只，放入球筒。
+  moments:
+    - ["rebound 1", -1, "第二只球弹得高"]
+    - ["pack ball", -1, "好球落进球筒"]

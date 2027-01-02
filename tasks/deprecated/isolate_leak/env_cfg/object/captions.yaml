@@ -1,0 +1,28 @@
+irrigation_station:
+  name: [drip watering system, irrigation unit]
+  color: [sage green, brass]
+  material: [a plastic reservoir, brass fittings, rubber tubing]
+  size: [countertop]
+  shape: [a raised tank with two curved outlets]
+  function: [watering two plants independently]
+herb_pot:
+  name: [potted herb, basil plant]
+  color: [green, terracotta]
+  material: [clay, soil, basil leaves]
+  size: [small]
+  shape: [round pot with a flared rim]
+  function: [growing fresh herbs]
+sponge_wand:
+  name: [cleaning pad, hand sponge]
+  color: [cream, teal]
+  material: [absorbent paper, cellulose sponge, a plastic grip]
+  size: [handheld]
+  shape: [a wide pad on a short handle]
+  function: [mopping up drips]
+towel_tray:
+  name: [drip tray, sponge tray]
+  color: [cream, ivory]
+  material: [plastic, rubber feet]
+  size: [small]
+  shape: [shallow rectangle with a raised rim]
+  function: [holding a damp cleaning pad]

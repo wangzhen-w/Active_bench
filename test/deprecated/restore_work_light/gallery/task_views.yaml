@@ -1,0 +1,14 @@
+restore_work_light:
+  title: 让工作灯重新亮起来
+  seed: 7
+  goal: 给电池工作灯的空座装上能用的保险管，其他管子放回架上。
+  initial: 三支同规格保险管的陶瓷外壳不透光，看不出内部熔丝是否完好。
+  shots:
+    - anchor: Tester
+      target: [28, 0, 29]
+      offset: [-120, -60, 142]
+      caption: 看两头金属帽有没有搭稳，再看测试器的绿灯。
+    - anchor: Lamp
+      target: [20, 0, 83]
+      offset: [-250, -55, 110]
+      caption: 确认工作灯亮起，松手后仍能照明。

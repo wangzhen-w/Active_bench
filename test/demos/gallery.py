@@ -9,6 +9,7 @@ import tempfile
 import numpy as np
 import yaml
 
+from tasks.categories import CATEGORY_BY_CUE, CATEGORY_LABELS
 from tasks.registry import CORE_TASKS, load_task
 from test.demos.catalog import CAMERAS, CATALOG, DEMO_SUITES, PANEL_ORIGINS, moments, select_tasks
 from test.demos.check import check, final_view
@@ -16,7 +17,6 @@ from test.demos.compat import digest, video_sources
 
 HERE = Path(__file__).resolve().parent
 ROOMS = {"maker_workshop": "装配车间", "inspection_lab": "检验室", "pantry_studio": "茶水间", "arcade_hall": "娃娃机厅"}
-CUES = {"hidden": "遮挡与隐藏", "viewpoint": "观察角度", "glare": "反光与材质", "probe": "主动试探与借物观察"}
 
 
 def stills(movie, four, episode, labels, panels):
@@ -126,7 +126,7 @@ def collect(folder, partial, suite):
             goal=views[task]["goal"],
             note=plan["note"],
             instruction=data["instruction"],
-            category=CUES[key],
+            category=CATEGORY_LABELS[CATEGORY_BY_CUE[key]],
             cue=key,
             room=ROOMS[scene["room"]],
             scene_seed=scene.get("seed"),

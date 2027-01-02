@@ -28,12 +28,11 @@ CLIPS = {
     "align_dual_monitors": (2, -63),
     "photograph_homework": (2, -114),
     "hang_picture": (2, -102),
-    "level_pool_table": (2, -69),
+    "steady_monitor_riser": (1, -20),
     "play_claw_machine": (2, -75),
     "mark_door_dent": (1, -30),
-    "recover_screw": (1, -62),
+    "recover_screw": (1, -76),
     "unplug_mouse": (1, -46),
-    "mark_tube_leak": (1, -56),
 }
 PAPER, INK, SECONDARY = "0xf6f5f0", "0x192421", "0x526059"
 
@@ -74,10 +73,10 @@ def excerpt(folder, dest, row, *, count, draft=False):
     label(f"{number:02}", 27, "69-tw/2", 42, PAPER)
     label(row["title"], 36, 121, 33)
     label(row["room"] + "   /   " + row["category"], 22, "1060-tw", 45, SECONDARY)
-    label(cue["text"], 24, 1108, 41)
-    label(f"{cue['camera']} · {cue['frame'] / fps:.2f} s", 20, "1564-tw", 45, SECONDARY)
-    label(second["text"], 24, 1108, 462)
-    label(f"{second['camera']} · {second['frame'] / fps:.2f} s", 20, "1564-tw", 466, SECONDARY)
+    # Leave the whole panel width for the caption, even when it uses a wrist view.
+    for still, top in ((cue, 25), (second, 451)):
+        label(still["text"], 24, 1108, top)
+        label(f"{still['camera']} · {still['frame'] / fps:.2f} s", 18, 1108, top + 34, SECONDARY)
     label("Active Bench    /    运动规划示范片段", 19, 36, 870, SECONDARY)
     label("主动相机", 19, "1060-tw", 870, SECONDARY)
     label("完整回合见视频目录", 19, 1108, 870, SECONDARY)
@@ -140,7 +139,7 @@ def make(folder, font, scratch, *, webm=False):
         print("Excerpt", row["task"], flush=True)
         clips.append(excerpt(folder, scratch, row, count=len(rows)))
     (scratch / "cuts.txt").write_text("".join(f"file {c['movie']}\n" for c in clips))
-    chapters = [";FFMETADATA1", "title=Active Bench · 主动视角任务速览"]
+    chapters = [";FFMETADATA1", "title=Active Bench · 主动感知任务速览"]
     for i, clip in enumerate(clips):
         chapters += [
             "[CHAPTER]",

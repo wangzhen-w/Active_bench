@@ -103,6 +103,12 @@ class MarkDoorDent(TransferTask):
         frame[:3, :3] = frame[:3, :3] @ p.rotation("z", angle)
         above = frame[:3, 3] + frame[:3, :3] @ [-31, 0, 76]
         rot = frame[:3, :3] @ grip
+        try:
+            p.chains[side].solve(above, seed=p.current(side)[:6], rot=rot)
+        except ValueError:
+            # The opposite corner can lie beyond the fully extended elbow.
+            # Approach a little lower and extend the last 24 mm on descent.
+            above = frame[:3, 3] + frame[:3, :3] @ [-55, 0, 60]
         p.move(side, above, rot=rot, t=2.16, linear=True, wait=.24, tag="carry ring")
         p.guide(side, "Ring", frame, (0, 0, 7), 1.04, "lower ring")
         p.guide(side, "Ring", frame, (0, 0, .6), .52, "surround dent")

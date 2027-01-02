@@ -1,0 +1,28 @@
+drywall_panel:
+  name: [partition, wall panel]
+  color: [cream, off-white]
+  material: [timber edging, painted plasterboard, skirting board]
+  size: [wide]
+  shape: [upright rectangle]
+  function: [dividing a workbench]
+magnetic_finder:
+  name: [stud finder, magnetic detector]
+  color: [charcoal, dark grey]
+  material: [a red swinging magnet, rubber grip, brass pivot]
+  size: [handheld]
+  shape: [upright handle, circular weight]
+  function: [locating ferrous metal]
+layout_crayon:
+  name: [marking crayon, carpenter's crayon]
+  color: [red, scarlet]
+  material: [a wax tip, paper sleeve]
+  size: [pocket]
+  shape: [flat-sided stick]
+  function: [marking a surface]
+crayon_rest:
+  name: [crayon stand, marker rest]
+  color: [honey-coloured, light brown]
+  material: [a beech cradle, rubber feet]
+  size: [small]
+  shape: [low channel]
+  function: [holding a marking stick]

@@ -1,0 +1,21 @@
+slot_toaster:
+  name: [toaster, single-slot toaster]
+  color: [teal, blue-green]
+  material: [brushed steel trim, an enamel body, a plastic lever]
+  size: [compact]
+  shape: [a rounded case, one long slot]
+  function: [toasting bread]
+sandwich_slice:
+  name: [bread slice, slice of bread]
+  color: [cream and tan, light brown]
+  material: [a soft crumb, a thin crust]
+  size: [thick-cut]
+  shape: [a square slice, a rounded top]
+  function: [making toast, making sandwiches]
+breakfast_plate:
+  name: [side plate, breakfast plate]
+  color: [ivory and blue, cream]
+  material: [a glazed rim, stoneware]
+  size: [small]
+  shape: [round, a shallow well]
+  function: [serving breakfast]

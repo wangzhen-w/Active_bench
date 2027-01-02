@@ -9,7 +9,7 @@ from env.robot.config import profile_path
 from env.simulation.runtime import application
 from env.task_env import TaskEnv
 from scripts.episode_plan import add_robot_options, cases, select_layouts, start
-from tasks.registry import list_tasks, load_task
+from tasks.registry import SUITES, list_tasks, load_task
 from test.layouts.bank import DEVELOPMENT_ROUNDS, development_layouts
 from test.layouts.scenes import REFERENCE_SCENES
 
@@ -38,7 +38,7 @@ def check(env, layouts, scene_seeds=None):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     add_robot_options(parser)
-    parser.add_argument("task", help="Task ID, core or all")
+    parser.add_argument("task", help=f"Task ID or suite ({', '.join(SUITES)})")
     parser.add_argument("--seed", type=int, help="Development experiment seed (default 0)")
     count = parser.add_mutually_exclusive_group()
     count.add_argument("--rounds", type=int)
@@ -49,7 +49,7 @@ def main():
     parser.add_argument("--scene-seeds", nargs="+", type=int)
     parser.add_argument("--measure-visibility", action="store_true")
     args = parser.parse_args()
-    names = list_tasks(args.task) if args.task in ("core", "all") else [args.task]
+    names = list_tasks(args.task) if args.task in SUITES else [args.task]
     scenes = args.scene_seeds
     if args.scene_mode == "random" and scenes is None:
         scenes = REFERENCE_SCENES

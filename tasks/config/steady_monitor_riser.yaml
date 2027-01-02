@@ -1,0 +1,19 @@
+instruction: Steady the rocking monitor stand with the wedge. Leave the monitor in place and the red ball inside the green ring.
+max_steps: 1800
+objects:
+  Riser: {asset: monitor_riser/adjustable, position: [-0.069, 0, 0.76504]}
+  Monitor: {asset: desktop_monitor/portable, position: [-0.033, 0, 0.87908]}
+  Ball: {asset: level_ball, position: [-0.125, 0, 0.88428]}
+  Wedge: {asset: furniture_wedge, position: [-0.240, 0, 0.76504]}
+cue:
+  kind: probe
+  description: Does the red ball move towards the green ring or roll away when the lifted front corner is pressed?
+success:
+  contact_n: 0.02
+  play_mm: 0.55
+  tilt_deg: 0.2
+  ball_mm: 2.0
+  rest_drift_mm: 0.1
+  riser_shift_mm: 14
+  load_shift_mm: 23
+  stable_s: 0.8

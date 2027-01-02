@@ -99,7 +99,8 @@ class FetchSpiceTin(BaseTask):
         grip = p.rotation("x", -90*direction) @ front
         start = axle[:3, :3] @ grip
         finish = p.pose("Wheel/Stand")[:3, :3] @ p.rotation("x", self.bottom) @ grip
-        p.move("L", centre - (55, 0, 0), rot=start, gap=44, t=2.56, tag="reach for handwheel")
+        # Clear the handle without folding the wrist into the forearm.
+        p.move("L", centre - (40, 0, 0), rot=start, gap=44, t=2.56, tag="reach for handwheel")
         p.move("L", centre, rot=start, linear=True, t=.92, tag="align with pads")
         p.grip("L", 21.6, tag="grasp handwheel")
         p.look("follow the wheel")

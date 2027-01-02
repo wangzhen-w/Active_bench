@@ -1,0 +1,14 @@
+prepare_induction_hob:
+  title: 给电磁炉配锅
+  seed: 3
+  goal: 把适合电磁炉的锅正放在炉面中央，另一口留在架上，用过的小物件放回沥水盘。
+  initial: 沥水架上两口小锅的锅底都呈银色，右侧盘里有枚奶酪形冰箱贴。
+  shots:
+    - anchor: RightStand
+      target: [-16, 0, 78]
+      offset: [-172, 65, 60]
+      caption: 从侧面看清冰箱贴松手后是留在锅底还是落进沥水盘。
+    - anchor: Hob
+      target: [14, 0, 56]
+      offset: [-120, 45, 176]
+      caption: 端锅时跟住白色圆圈，放稳后看一眼炉面识别灯。

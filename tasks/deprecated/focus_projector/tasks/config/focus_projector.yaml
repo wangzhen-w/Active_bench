@@ -1,0 +1,17 @@
+instruction: We're about to show our holiday slides. Bring the picture into sharp focus and leave the projector and screen in place.
+max_steps: 900
+room: pantry_studio
+objects:
+  Projector: {asset: album_projector, position: [-0.180, -0.056, 0.76504]}
+  Screen: {asset: tabletop_screen, position: [0.369, -0.012, 0.76504]}
+cue:
+  kind: probe
+  description: The same soft image can lie on either side of focus. Which way do the edges change when the wheel turns, and when are they sharpest?
+success:
+  contact_n: 0.02
+  support_n: 5.
+  blur_diameter_mm: 3.5
+  shift_mm: 7.
+  linear_mm_s: 2.5
+  angular_rad_s: 0.04
+  stable_s: 0.6

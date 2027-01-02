@@ -1,0 +1,14 @@
+isolate_leak:
+  title: 关掉渗水的支路
+  seed: 0
+  goal: 把滴灌机渗水的那一路关掉，别断了另一盆的水。用过的东西放回原处。
+  initial: 两个橙色阀柄分别控制一盆罗勒，接头的外表看起来一样。
+  shots:
+    - anchor: Station
+      target: [-82, 0, 112]
+      offset: [-221, -38, 96]
+      caption: 管口下方只有一条细窄的缝，渗出一点水也很难直接看见。
+    - anchor: Pad
+      target: [-26, 0, 13]
+      offset: [-112, 35, 148]
+      caption: 清洁垫上的吸水纸是干的，下面是蓝绿色的海绵。

@@ -6,13 +6,14 @@ from collections.abc import Hashable
 from contextlib import nullcontext
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Annotated, Literal
+from typing import Annotated
 
 import numpy as np
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from env.paths import ASSETS
 from env.seed import sample_choice
+from tasks.categories import CueKind
 
 
 class Config(BaseModel):
@@ -59,7 +60,7 @@ class ObjectConfig(Config):
 
 
 class Cue(Config):
-    kind: Literal["hidden", "viewpoint", "glare", "probe"]
+    kind: CueKind
     description: str = Field(min_length=1)
     # A glossy surface can depend on a specific family of real luminaires.
     lamps: list[Name] | None = Field(default=None, min_length=1)
@@ -86,6 +87,7 @@ class TaskConfig(Config):
     cue: Cue
     room: Name | None = None
     table: Name | None = None
+    finish: Name | None = None
 
     @property
     def scene_limits(self):
@@ -95,6 +97,8 @@ class TaskConfig(Config):
             limits["room"] = [self.room]
         if self.table:
             limits["table"] = [self.table]
+        if self.finish:
+            limits["finish"] = [self.finish]
         if self.cue.lamps:
             limits["lamps"] = self.cue.lamps
         return limits

@@ -12,6 +12,7 @@ import numpy as np
 from PIL import Image
 from scipy.spatial.transform import Rotation
 
+from tasks.categories import CATEGORY_BY_CUE, CATEGORY_LABELS
 from tasks.definitions.balance_scale import BalanceScale
 from tasks.registry import installed_tasks, list_tasks, load_task
 from test.demos.catalog import CATALOG, moments, select_tasks
@@ -20,7 +21,7 @@ from test.demos.compat import video_sources
 from test.demos.compilation import timecode, timeline
 from test.demos.contacts import ArmContacts
 from test.demos.driver import Pilot
-from test.demos.gallery import CUES, ROOMS, complete_gallery, lens_series, stills
+from test.demos.gallery import ROOMS, complete_gallery, lens_series, stills
 from test.demos.highlights import CLIPS
 from test.demos.kinematics import TABLE_HEIGHT, offline_chains
 from test.demos.record import Filming, Recorder, observer_pose
@@ -149,6 +150,8 @@ class DemoTests(unittest.TestCase):
         self.assertEqual(select_tasks([]), select_tasks(["all"]))
         self.assertCountEqual(select_tasks(["all"]), list_tasks())
         self.assertEqual(select_tasks(["core"]), list_tasks("core"))
+        for category in CATEGORY_LABELS:
+            self.assertEqual(select_tasks([category]), list_tasks(category))
         explicit = ["recover_remote", "connect_monitor_power"]
         self.assertEqual(select_tasks(explicit), explicit)
         for invalid in (["all", "recover_remote"], ["core", "core"], explicit * 2, ["unknown"],
@@ -163,10 +166,10 @@ class DemoTests(unittest.TestCase):
         for name, entry in CATALOG.items():
             with self.subTest(task=name):
                 task = load_task(name)
-                self.assertIn(task.config.cue.kind, CUES)
+                self.assertIn(CATEGORY_BY_CUE[task.config.cue.kind], CATEGORY_LABELS)
                 if task.config.room:
                     self.assertIn(task.config.room, ROOMS)
-                self.assertIn(entry["seed"], seeds_for(name))
+                self.assertEqual(entry["seed"], seeds_for(name)[0])
                 self.assertIn("play_once", vars(type(task)))
                 signature(task.play_once).bind(object())
                 self.assertEqual(len(entry["moments"]), 2)
@@ -304,6 +307,30 @@ class DemoTests(unittest.TestCase):
             path.write_text(json.dumps(record))
             with self.assertRaisesRegex(ValueError, "scene"):
                 check(root, layout=(name, seed))
+
+    def test_claw_recording_requires_the_arcade_and_its_clean_finish(self):
+        name = "play_claw_machine"
+        task = load_task(name)
+        seed = CATALOG[name]["seed"]
+        scene = dict(mode="clean", room="arcade_hall", table="robot_island",
+                     finish="warm_gray_metal", lamps="bench_key")
+        record = dict(
+            task=name, mode="record", seed=seed, instruction=task.instruction_for(seed), scene=scene,
+            result=dict(success=True, reason="success", steps=50, seconds=2),
+            frames=51, fps=25, time_step=.04, phases=[[0, "initial"], [50, "end"]],
+        )
+        with TemporaryDirectory() as tmp, patch("test.demos.check.probe"), patch(
+            "test.demos.check.check_trace", return_value=dict(roll_deg=1, camera_error_rad=0)
+        ):
+            root = Path(tmp)
+            path = root / "result.json"
+            path.write_text(json.dumps(record))
+            self.assertEqual(check(root, layout=(name, seed)), record)
+            for field, wrong in (("room", "maker_workshop"), ("finish", "white_oak"),
+                                 ("table", "rectangular_table")):
+                with self.subTest(field=field), self.assertRaisesRegex(ValueError, "scene"):
+                    path.write_text(json.dumps(dict(record, scene={**scene, field: wrong})))
+                    check(root, layout=(name, seed))
 
     def test_phone_stills_match_framing_and_shutter(self):
         from PIL import Image
@@ -546,6 +573,31 @@ class DemoTests(unittest.TestCase):
                     self.assertGreater(np.linalg.norm(read - card), 400.)
                     self.assertLess(stats["travel_m"], .55)
                     self.assertGreater(stops["work area"][2, 3], 340.)
+
+    def test_repositioned_computer_and_phone_preserve_the_camera_horizon(self):
+        try:
+            import pxr.Usd  # noqa: F401
+        except ImportError:
+            self.skipTest("Run with scripts/usd_python.sh for the assembled kinematics")
+
+        camera = offline_chains()["C"]
+        # Off-centre layouts on both sides of each near-vertical camera swing.
+        for name, seeds in (("insert_usb", (359530972, 1819098238)),
+                            ("photograph_homework", (1158924901, 871313707))):
+            nominal = load_views(name)
+            for seed in seeds:
+                with self.subTest(task=name, seed=seed):
+                    offsets = load_task(name).camera_offsets(seed)
+                    start = camera.home
+                    for tag, view in load_views(name, seed, camera).items():
+                        commands = samples(np.array([start, *view["q"]]), round(view["t"] * 50))
+                        frames = np.stack([camera.fk(q) for q in commands])
+                        roll = np.arctan2(frames[:, 2, 0], frames[:, 2, 1])
+                        self.assertLess(np.max(np.abs(np.degrees(roll))), 8.)
+                        target = camera.fk(nominal[tag]["q"][-1])
+                        target[:3, 3] += offsets.get(tag, (0., 0., 0.))
+                        np.testing.assert_allclose(frames[-1], target, atol=1e-4)
+                        start = commands[-1]
 
     def test_reflection_crosses_each_sample_for_every_registered_lamp_position(self):
         try:

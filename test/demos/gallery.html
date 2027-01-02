@@ -102,11 +102,11 @@ h2{font-size:18px;display:flex;align-items:baseline;gap:10px}#size{font:13px var
 footer{font-size:13px;line-height:1.9;color:var(--muted);padding:20px 0 44px}footer p+p{margin-top:4px}
 @media(min-width:1400px){.shell{max-width:1240px}.grid{grid-template-columns:minmax(0,1.68fr) minmax(350px,1fr)}}
 @media(max-width:970px){.shell{width:94%}.grid{grid-template-columns:minmax(0,1.6fr) minmax(286px,1fr);gap:20px}
-.item{padding:11px 10px;gap:10px}.thumb{width:76px}.rowtext b{font-size:14px}.tools,.collection{padding-inline:12px}#stats{display:none}.moments{gap:8px}.heading{margin:20px 0}.tabs button{min-width:76px;padding-inline:10px}}
+.item{padding:11px 10px;gap:10px}.thumb{width:76px}.rowtext b{font-size:14px}.tools,.collection{padding-inline:12px}#stats{display:none}.moments{gap:8px}.shot time{font-size:10px;right:3px;bottom:3px}.heading{margin:20px 0}.tabs button{min-width:76px;padding-inline:10px}}
 @media(max-width:770px){.shell{width:calc(100% - 32px)}.head{min-height:59px}.brand{font-size:17px;gap:6px}.brand svg{width:26px}.brand span{display:none}nav{gap:11px;font-size:12px}.grid{display:flex;flex-direction:column;gap:21px}
 .rail{position:relative}.heading{align-items:flex-start;flex-direction:column;gap:14px;margin:20px 0 13px}#note{font-size:14px;margin-top:6px}.id{font-size:11px}
 .tabs{width:100%;background:none;gap:8px;padding:0}.tabs button{padding:7px 12px;flex:1;font-size:13px}.tabs button[aria-pressed=false]{background:#e8e8e2}
-.shot time{font-size:10px;right:3px;bottom:3px}.shot span{font-size:12px}.timebar{margin:11px 0 10px;font-size:12px}.timebar{gap:6px;flex-wrap:wrap}.timebar .nav{gap:5px}.timebar #rate{padding-inline:4px}
+.shot span{font-size:12px}.timebar{margin:11px 0 10px;font-size:12px}.timebar{gap:6px;flex-wrap:wrap}.timebar .nav{gap:5px}.timebar #rate{padding-inline:4px}
 #pair{padding:12px;width:min(96vw,650px)}
 #pair .top{display:grid;grid-template-columns:1fr auto;gap:8px}
 #pairTitle{font-size:16px}
@@ -117,6 +117,7 @@ footer{font-size:13px;line-height:1.9;color:var(--muted);padding:20px 0 44px}foo
 #list{max-height:65vh}.item{padding:12px 14px;gap:14px}.thumb{width:95px}.facts{gap:14px;margin-top:20px;padding:16px 0}
 .metadata,.links{gap:7px 13px}.collection{padding:13px 14px}.screen,.rail{border-radius:10px}#play span{font-size:13px;gap:8px;padding:9px 14px}#play svg{width:13px}
 }
+@media(max-width:450px){.moments{grid-template-columns:repeat(2,minmax(0,1fr));row-gap:12px}}
 @media(max-width:370px){#size{display:none}}
 @media(max-width:365px){.head{gap:5px}.brand{font-size:15px}.brand svg{width:21px}nav{font-size:11px}.timebar{gap:6px;flex-wrap:wrap}.shot span{font-size:11px}}
 #sheets{display:none}
@@ -134,11 +135,11 @@ footer{font-size:13px;line-height:1.9;color:var(--muted);padding:20px 0 44px}foo
   .folioRow{height:267px;display:grid;grid-template-columns:320px repeat(4,1fr);gap:17px;
             padding-block:6px;align-items:center;border-bottom:1px solid var(--hair)}
   .folioRow img{width:100%;aspect-ratio:4/3;object-fit:contain;border-radius:6px;display:block}
-  .folioInfo{padding-right:14px;display:flex;flex-direction:column;height:229px}
+  .folioInfo{padding-right:14px;display:flex;flex-direction:column;height:236px}
   .folioId{font:15px/1.5 var(--mono);color:var(--rust);margin-bottom:7px;letter-spacing:.3px}
   .folioInfo h2{font-size:23px;line-height:1.35}
-  .folioInfo p{font-size:17px;line-height:1.6;color:#424c47;margin-top:10px}
-  .folioInfo small{font-size:15px;margin-top:auto;line-height:1.65;color:var(--muted)}
+  .folioInfo p{font-size:16.5px;line-height:1.45;color:#424c47;margin-top:10px}
+  .folioInfo small{font-size:15px;margin-top:auto;line-height:1.45;color:var(--muted)}
   .folioLabel{margin-top:4px;min-height:35px;align-items:baseline;gap:8px;font-size:14px;line-height:1.25}
   .folioLabel b{text-wrap:balance}
   .folioLabel time{white-space:nowrap;color:var(--muted)}
@@ -148,7 +149,7 @@ footer{font-size:13px;line-height:1.9;color:var(--muted);padding:20px 0 44px}foo
 </head>
 <body>
 <header><div class="shell head">
-  <div class="brand"><svg viewBox="0 0 36 36" role="img" aria-label="Active Bench"><rect width="36" height="36" rx="9" fill="#192321"/><path d="M6 15V8h8m8 0h8v7m0 6v7h-8m-8 0H6v-7" stroke="#f7f6f2" stroke-width="2" fill="none"/><circle cx="18" cy="18" r="5" fill="#efb64c"/></svg>Active Bench<span>主动视角任务录像</span></div>
+  <div class="brand"><svg viewBox="0 0 36 36" role="img" aria-label="Active Bench"><rect width="36" height="36" rx="9" fill="#192321"/><path d="M6 15V8h8m8 0h8v7m0 6v7h-8m-8 0H6v-7" stroke="#f7f6f2" stroke-width="2" fill="none"/><circle cx="18" cy="18" r="5" fill="#efb64c"/></svg>Active Bench<span>主动感知任务录像</span></div>
   <nav><span id="stats"></span><a id="review" hidden href="changes/index.html">画面对照</a><a id="highlights" hidden href="highlights.mp4">精选片段</a><a id="rooms" hidden href="rooms/index.html">场景照明</a></nav>
 </div></header>
 <main class="shell">
@@ -280,7 +281,7 @@ function list(reveal=false){
 }
 function comparePair(start){
   $("pairTitle").textContent=current.title;
-  $("middle").hidden=current.cue!=="probe";
+  $("middle").hidden=!["probe","tool"].includes(current.cue);
   ["before","middle","after"].forEach((id,i)=>$(id).setAttribute("aria-pressed",String(i===start)));
   const pictures=current.moments.slice(start,start+2).map(m=>{
     const box=make("figure"), a=make("a"), caption=make("figcaption");
@@ -293,7 +294,7 @@ function comparePair(start){
   $("images").replaceChildren(...pictures);
 }
 $("compare").onclick=()=>{
-  v.pause();comparePair(current.cue==="probe"?1:0);$("pair").showModal();
+  v.pause();comparePair(["probe","tool"].includes(current.cue)?1:0);$("pair").showModal();
 };
 $("pairClose").onclick=()=>$("pair").close();
 $("before").onclick=()=>comparePair(0);

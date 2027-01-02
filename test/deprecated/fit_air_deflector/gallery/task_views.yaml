@@ -1,0 +1,14 @@
+fit_air_deflector:
+  title: 把冷风从椅边引开
+  seed: 1
+  goal: 给向外吹风的地板风口装上导风罩，保持开口朝向，另一个风口留空。
+  initial: 两片格栅看起来一样。旁边有一张夹住一头的购物小票。
+  shots:
+    - anchor: Slip/Clip
+      target: [55, 0, 13]
+      offset: [-55, 118, 85]
+      caption: 夹子固定一端，另一端可以随气流摆动。
+    - anchor: Floor
+      target: [0, 0, 33]
+      offset: [-226, 22, 210]
+      caption: 对照两片格栅上方小票的弯曲方向。

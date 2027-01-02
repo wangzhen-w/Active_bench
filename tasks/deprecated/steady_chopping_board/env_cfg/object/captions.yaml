@@ -1,0 +1,21 @@
+chopping_block:
+  name: [cutting board, chopping block]
+  color: [honey brown, striped brown]
+  material: [laminated wood, rubber feet]
+  size: [countertop]
+  shape: [rectangular board with rounded corners]
+  function: [preparing food]
+offset_spatula:
+  name: [offset spatula, icing spatula]
+  color: [silver and black, steel grey]
+  material: [stainless steel blade, riveted handle]
+  size: [handheld]
+  shape: [flat blade with a raised handle]
+  function: [lifting and spreading food]
+board_shim:
+  name: [levelling shim, packing wedge]
+  color: [orange, tangerine]
+  material: [moulded plastic, textured polymer]
+  size: [small]
+  shape: [a flat strip with a tapered end]
+  function: [packing out a gap]

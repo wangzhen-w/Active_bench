@@ -97,22 +97,24 @@ class LevelPlatform(BaseTask):
         # Grip near the facing edge so the wrist camera clears the raised leaf.
         lean = p.rotation("x", 52.0) @ p.vertical(90)
         item = self.item
+        # Hold the near edge to clear the raised leaf. The centre of mass must
+        # reach the pedestal before the fingers open.
         inset = -25.5
-        p.pick("R", item, (0.0, -22.0, 24.0), lean, 49.0, 34.0, 85.0)
+        p.pick("R", item, (0.0, -26.0, 22.0), lean, 49.0, 34.0, 85.0)
         seat = p.fixture("Bench/Frame", self._seat)
         # Bring the spacer level before crossing the edge. Insert it partway
         # so links 3 and 5 stay clear as the wrist folds. Push the last few mm below.
-        p.guide("R", item, seat, (0, -92.0, 10), 1.96, "approach gap")
-        p.guide("R", item, seat, (0, inset, 10), 1.36, "insert spacer")
+        p.guide("R", item, seat, (0, -92.0, 6), 1.96, "approach gap")
+        p.guide("R", item, seat, (0, inset, 6), 1.36, "insert spacer")
         p.guide("R", item, seat, (0, inset, 0.7), 0.52, "seat spacer")
         p.grip("R", 50.0, t=0.4, wait=0.24, tag="release spacer")
 
         # Withdraw the fingers, then push the near face until the whole block is on the seat.
-        push = p.rotation("x", 59.0) @ p.vertical(90)
-        start = seat[:3, 3] + (0, -88, 17)
+        push = p.rotation("z", -6.0) @ p.rotation("x", 60.0) @ p.vertical(90)
+        start = seat[:3, 3] + (0, -88, 13.5)
         self._withdraw_spacer(p, start, 1.36, "clear spacer")
         p.grip("R", 8.0, t=0.48, tag="prepare to centre")
-        p.move("R", seat[:3, 3] + (0, -36.8, 17), rot=push, linear=True, t=1.32, tag="centre spacer")
+        p.move("R", seat[:3, 3] + (-1.4, -39.5, 13.5), rot=push, linear=True, t=1.32, tag="centre spacer")
         self._withdraw_spacer(p, start, 0.92, "back away")
         p.home("R", t=2.2)
 

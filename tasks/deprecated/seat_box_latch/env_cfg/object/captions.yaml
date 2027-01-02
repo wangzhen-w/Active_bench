@@ -1,0 +1,14 @@
+jewel_case:
+  name: [jewellery case, wooden box]
+  color: [walnut brown and gold, warm brown]
+  material: [polished wood, brass, suede]
+  size: [small]
+  shape: [rectangular box, hinged lid]
+  function: [keeping rings and earrings]
+inking_pad:
+  name: [inking pad, marking pad]
+  color: [red and tan, bright red]
+  material: [felt, wooden handle]
+  size: [palm-sized]
+  shape: [flat head with a short handle]
+  function: [transferring an impression]

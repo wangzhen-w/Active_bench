@@ -1,0 +1,14 @@
+light_display:
+  title: 只给帆船亮灯
+  seed: 11
+  goal: 打开展柜中帆船所在格的灯，另两格保持熄灯。
+  initial: 三格展柜都未点亮，遥控器的三个键外形相同。
+  shots:
+    - anchor: Display
+      target: [0, -4, 79]
+      offset: [0, -285, 51]
+      caption: 降到展柜正面，认清帆船所在格。每按一下，留意实际亮起的是哪一格。
+    - anchor: Remote/Case
+      target: [0, 0, 21]
+      offset: [-85, 0, 104]
+      caption: 三枚有电源符号的按键各管一格，可以再次按下把灯关掉。

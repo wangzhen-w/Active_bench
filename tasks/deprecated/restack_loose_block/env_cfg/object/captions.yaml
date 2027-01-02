@@ -1,0 +1,14 @@
+beech_stack_block:
+  name: [stacking block, timber block]
+  color: [honey brown, pale blond]
+  material: [beech wood, a satin finish]
+  size: [palm-sized]
+  shape: [a long rectangular brick, rounded edges]
+  function: [building a tower, playing a stacking game]
+blue_stack_block:
+  name: [blue stacking block, timber block]
+  color: [blue, ocean blue]
+  material: [stained beech, a pair of ivory end marks]
+  size: [palm-sized]
+  shape: [a long rectangular brick, rounded edges]
+  function: [building a tower, playing a stacking game]

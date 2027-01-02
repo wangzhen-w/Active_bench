@@ -1,0 +1,22 @@
+instruction: Get the battery work light shining again. Its fuse holder is empty and the spare fuses are mixed up. Fit a working fuse and leave the others in the rack.
+max_steps: 2220
+room: maker_workshop
+objects:
+  Rack: {asset: fuse_tray, position: [-0.151, 0.201, 0.76504]}
+  First: {asset: ceramic_fuse, position: [-0.151, 0.137, 0.80573]}
+  Second: {asset: ceramic_fuse, position: [-0.151, 0.201, 0.80573]}
+  Third: {asset: ceramic_fuse, position: [-0.151, 0.265, 0.80573]}
+  Tester: {asset: fuse_checker, position: [-0.173, 0.024, 0.76504]}
+  Lamp: {asset: battery_work_light, position: [-0.163, -0.117, 0.76504]}
+cue:
+  kind: tool
+  description: The wire inside each opaque cartridge is invisible. A green pilot lights only when an intact fuse completes the circuit across the two test contacts.
+success:
+  contact_n: 0.012
+  terminal_n: 0.006
+  support_n: 0.095
+  lift_mm: 22
+  fixture_mm: 7
+  stable_s: 0.5
+  linear_mm_s: 3
+  angular_rad_s: 0.075

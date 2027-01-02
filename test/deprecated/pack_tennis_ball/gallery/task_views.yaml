@@ -1,0 +1,14 @@
+pack_tennis_ball:
+  title: 挑出有弹性的网球
+  seed: 5
+  goal: 把仍有弹性的网球装进敞开的球筒，另一只留在桌上。
+  initial: 两只练习球都是黄绿色，外面包着同样的绒布。
+  shots:
+    - anchor: BallA
+      target: [0, 0, 0]
+      offset: [-135, 55, 91]
+      caption: 从侧面留意球落回桌面后又弹起来多高。
+    - anchor: Tube
+      target: [0, 0, 99]
+      offset: [132, -33, 106]
+      caption: 看清橙色筒沿和开口，把有弹性的那只装进去。

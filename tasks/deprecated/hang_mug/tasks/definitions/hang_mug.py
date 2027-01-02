@@ -58,7 +58,7 @@ class HangMug(TransferTask):
         # Mirror the workstation with the visible handle side. The loop
         # faces the shelf and every peg occurs with each handed layout.
         side = 1 if handle < 0 else -1
-        arrange(shelf, self.config.objects["Shelf"], dy_mm=-110 * side)
+        arrange(shelf, self.config.objects["Shelf"], dy_mm=-125 * side)
         select_variant(shelf, "Hook", peg)
         self._peg = local_frame(shelf, "Peg")
         arrange(self.objects["Mug"], self.config.objects["Mug"], dy_mm=18 * side, yaw_deg=handle)
@@ -90,7 +90,7 @@ class HangMug(TransferTask):
         target = goal @ np.linalg.solve(cup, hand)
         rot = target[:3, :3]
         x, y, z = target[:3, 3]
-        p.move(side, (x - 131, y, z), rot=rot, t=2.04, linear=True, tag="eye level")
+        p.move(side, (x - 124, y, z), rot=rot, t=2.04, linear=True, tag="eye level")
         p.move(side, (x - 55, y, z), rot=rot, t=1.56, linear=True, tag="thread peg")
         p.move(side, (x - 55, y, z - 3), rot=rot, t=0.4, linear=True, tag="lower mug")
         p.grip(side, 78, t=0.56, wait=0.32, tag="drop handle")

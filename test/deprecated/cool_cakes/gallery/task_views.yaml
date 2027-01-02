@@ -1,0 +1,14 @@
+cool_cakes:
+  title: 晾好烤熟的小蛋糕
+  seed: 5
+  goal: 烤透的小蛋糕连模具移上晾架，中心还有湿面糊的留在烤盘里，试针放回原处。
+  initial: 烤盘里有两只表面金黄的小蛋糕，一旁摆着空晾架和两支木柄试针。
+  shots:
+    - anchor: Tray
+      target: [0, 0, 24]
+      offset: [-90, -65, 218]
+      caption: 模具里的表皮已经上色，里面烤得怎么样还看不出来。
+    - anchor: Block
+      target: [0, 0, 63]
+      offset: [-120, -145, 145]
+      caption: 木座上有两支试针，深色针尖很容易看出有没有沾上面糊。

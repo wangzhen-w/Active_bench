@@ -1,0 +1,28 @@
+photographic_filter:
+  name: [camera filter, photographic filter]
+  color: [grey, smoky grey]
+  material: [optical glass, knurled aluminium]
+  size: [palm-sized]
+  shape: [round, a thin disc in a ring]
+  function: [filtering incoming light]
+filter_tray:
+  name: [filter holder, lens accessory tray]
+  color: [black, charcoal]
+  material: [moulded plastic, cork]
+  size: [portable]
+  shape: [two padded circles]
+  function: [protecting optical filters]
+lcd_handset:
+  name: [phone, smartphone]
+  color: [blue, black with a white display]
+  material: [glass, aluminium]
+  size: [handheld]
+  shape: [a slim rounded rectangle]
+  function: [displaying images]
+field_camera:
+  name: [camera, compact camera]
+  color: [black, dark grey]
+  material: [rubber, metal, glass]
+  size: [handheld]
+  shape: [rectangular body, round lens]
+  function: [taking photos]

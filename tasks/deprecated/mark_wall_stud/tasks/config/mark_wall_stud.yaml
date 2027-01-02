@@ -1,0 +1,21 @@
+instruction: We're fitting a shelf on this partition. Mark the centre of the hidden steel stud with one short vertical red line and put the tools down.
+max_steps: 1660
+room: maker_workshop
+objects:
+  Wall: {asset: drywall_panel, position: [-0.062, 0.0, 0.76504]}
+  Finder: {asset: magnetic_finder, position: [-0.137, -0.244, 0.76505]}
+  Rest: {asset: crayon_rest, position: [-0.182, 0.243, 0.76504]}
+  Crayon: {asset: layout_crayon, position: [-0.182, 0.243, 0.82308]}
+cue:
+  kind: tool
+  description: The magnet swings towards steel under unbroken plaster. Crossing from opposite sides distinguishes the centre of the stud from its wider capture range.
+success:
+  point_n: 0.035
+  contact_n: 0.018
+  centre_mm: 11
+  width_mm: 11
+  min_length_mm: 34
+  max_length_mm: 90
+  stable_s: 0.48
+  linear_mm_s: 4
+  angular_rad_s: 0.09

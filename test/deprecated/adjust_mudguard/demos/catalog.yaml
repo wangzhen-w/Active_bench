@@ -1,0 +1,7 @@
+adjust_mudguard:
+  panels: {cue: right}
+  seed: 3
+  note: 轻拨轮胎，看到胎面白线偏向一边，轮子跟着慢下来。靠近看清蹭到的是挡泥板哪一侧，沿滑槽挪开一点。再拨一下，看橙色反光片能不能转回来。
+  moments:
+    - ["reach guard", -2, "轮胎蹭到了挡泥板的左侧"]
+    - ["watch wheel", -1, "松手后，轮子顺畅转过一整圈"]

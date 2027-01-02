@@ -7,7 +7,23 @@ from unittest.mock import Mock, patch
 import numpy as np
 
 from env.camera.viewfinder import Viewfinder
+from tasks.definitions.photograph_homework import shutter_yaw
 from tasks.registry import load_task
+
+
+class ShutterClearanceTests(TestCase):
+    def test_wrist_camera_clears_lamp_handle_with_minimal_rotation(self):
+        # Offsets span the lamp swing and independent stand and shutter positions.
+        for dx in (59., 68., 79.3, 96., 120., 151.):
+            for dy in (-26., -29.7, -41., -55., -73.):
+                delta = np.array([dx, dy])
+                yaw = np.radians(shutter_yaw(delta))
+                housing = 68. * np.array([np.cos(yaw), np.sin(yaw)])
+                if np.linalg.norm(delta - [68., 0.]) >= 41.:
+                    self.assertAlmostEqual(yaw, 0.)
+                else:
+                    self.assertGreater(yaw, 0.)
+                    self.assertAlmostEqual(np.linalg.norm(delta - housing), 41.)
 
 
 class DisplayTests(TestCase):

@@ -424,6 +424,12 @@ class ObjectTests(unittest.TestCase):
                 }:
                     self.assertTrue(prim.IsA(UsdGeom.Cube))
                     offset = .00024
+                elif ((asset in {"shear_pivot", "pivot_nut"} and prim.GetName().startswith("Flight"))
+                      or (asset, prim.GetName()) == ("shear_pivot", "Core")):
+                    # Narrow lead-in and thread clearances on the two mating surfaces.
+                    self.assertTrue(prim.IsA(UsdGeom.Mesh))
+                    self.assertEqual(prim.GetParent(), stage.GetDefaultPrim().GetChild("Collision"))
+                    offset = .000012
                 elif prim.GetName() in bearing_faces.get(asset, ()):
                     self.assertEqual(prim.GetParent().GetPath(), stage.GetDefaultPrim().GetPath().AppendChild("Collision"))
                     self.assertTrue(prim.IsA(UsdGeom.Cube))

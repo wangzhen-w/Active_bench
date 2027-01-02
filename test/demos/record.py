@@ -10,42 +10,34 @@ from env.task_env import TaskEnv
 from test.demos.kinematics import ARMS
 
 
+# World-space eye and aim points in metres for the independent recording camera.
+# A high three-quarter view from the far side shows both working arms and the moving head.
+DEFAULT_AIM = (-0.138, 0.031, 0.875)
+DEFAULT_VIEW = ((0.57, -0.4, 1.49), DEFAULT_AIM)
+OBSERVER_VIEWS = {
+    "align_dual_monitors": ((-.88, .63, 1.24), (-.20, -.094, .87)),
+    "clear_printer_jam": ((-0.35, -0.71, 1.39), DEFAULT_AIM),
+    # View the cable side in profile. From the opposite corner the
+    # camera arm passes directly between the observer and the socket.
+    "connect_monitor_power": ((-0.135, 0.92, 1.35), (-0.145, 0.063, 0.982)),
+    "hang_picture": ((-.81, -.82, 1.385), (-.16, 0., 1.015)),
+    "steady_monitor_riser": ((-.75, .72, 1.31), (-.18, .015, .925)),
+    "mark_door_dent": ((.74, .69, 1.78), (-.022, .01, .823)),
+    "photograph_homework": ((.79, .48, 1.48), (-.11, -.07, .93)),
+    # Stand in the aisle. Include the hanging winch, the control panel,
+    # the return bin, and the separate robot support in one continuous shot.
+    "play_claw_machine": ((-1.43139, 2.24967, 1.328), (.046, .092, .897)),
+    "recover_remote": ((-0.42, 0.75, 1.26), DEFAULT_AIM),
+    # Look across the shears, clear of the upright machine and the moving head.
+    "recover_screw": ((.195, -.84, 1.498), (.004, -.025, .868)),
+    # Look past the mouse to the wire crossovers, the socket and the loose plug.
+    "unplug_mouse": ((-.533, -.727, 1.543), (-.14, -.032, .877)),
+}
+
+
 def observer_pose(name):
-    # A high three-quarter view from the far side shows both working arms and the moving head.
-    eye = np.array([0.57, -0.4, 1.49])
-    at = np.array([-0.138, 0.031, 0.875])
-    if name == "play_claw_machine":
-        # Stand in the aisle. Include the hanging winch, the control panel,
-        # the return bin, and the separate robot support in one continuous shot.
-        eye = np.array([-1.43139, 2.24967, 1.328])
-        at = np.array([.046, .092, .897])
-    if name == "mark_tube_leak":
-        eye = np.array([.38, .21, 1.42])
-        at = np.array([-.127, -.082, .85])
-    if name == "mark_door_dent":
-        eye = np.array([.74, .69, 1.78])
-        at = np.array([-.022, .01, .823])
-    if name == "recover_remote":
-        eye = np.array([-0.42, 0.75, 1.26])
-    if name == "clear_printer_jam":
-        eye = np.array([-0.35, -0.71, 1.39])
-    if name == "connect_monitor_power":
-        # View the cable side in profile. From the opposite corner the
-        # camera arm passes directly between the observer and the socket.
-        eye = np.array([-0.135, 0.92, 1.35])
-        at = np.array([-0.145, 0.063, 0.982])
-    if name == "align_dual_monitors":
-        eye = np.array([-.88, .63, 1.24])
-        at = np.array([-.20, -.094, .87])
-    if name == "level_pool_table":
-        eye = np.array([-.75, .72, 1.31])
-        at = np.array([-.18, .015, .925])
-    if name == "photograph_homework":
-        eye = np.array([.79, .48, 1.48])
-        at = np.array([-.11, -.07, .93])
-    if name == "hang_picture":
-        eye = np.array([-.81, -.82, 1.385])
-        at = np.array([-.16, 0., 1.015])
+    position, target = OBSERVER_VIEWS.get(name, DEFAULT_VIEW)
+    eye, at = np.array(position), np.array(target)
     z = eye - at
     z /= np.linalg.norm(z)
     x = np.cross([0.0, 0.0, 1.0], z)

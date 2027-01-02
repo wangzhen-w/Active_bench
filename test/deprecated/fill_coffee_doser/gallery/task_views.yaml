@@ -1,0 +1,14 @@
+fill_coffee_doser:
+  title: 咖啡豆加到金线
+  seed: 0
+  goal: 给透明量仓补充咖啡豆，到金色刻度带内就停下，等豆子落稳。
+  initial: 机器的侧面有一支拨杆，正面透过小窗能看见量仓和金色刻度。
+  shots:
+    - anchor: Doser/Housing
+      target: [0, 0, 50]
+      offset: [-124, 18, 24]
+      caption: 靠近正面看豆子落下的速度，留意松手后还有多少豆子落进仓内。
+    - anchor: Doser/Lever
+      target: [-96, 0, 0]
+      offset: [-120, -33, 90]
+      caption: 侧面的拨杆松手后会自动回位，这时仓里还会落下几颗豆子。

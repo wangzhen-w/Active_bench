@@ -1,0 +1,14 @@
+steady_chopping_board:
+  title: 垫稳晃动的砧板
+  seed: 1
+  goal: 在短的前脚下放一块橙色薄垫，四脚都要吃力。把抹刀放回台面。
+  initial: 两只前脚在木板边沿下方，单看木板上面很难找出哪只没落地。
+  shots:
+    - anchor: Board
+      target: [-69, 0, 12]
+      offset: [-255, 0, 25]
+      caption: 伏低看板沿下方，留意刀片到哪里停住。
+    - anchor: Shim
+      target: [57, 0, 3]
+      offset: [-42, -114, 53]
+      caption: 垫片有薄尖和一段平面。让脚落在平面上。

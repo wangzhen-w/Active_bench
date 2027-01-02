@@ -1,0 +1,14 @@
+restack_loose_block:
+  title: 抽积木，叠高塔
+  seed: 1
+  goal: 把松动的蓝色积木抽出来，交错搭在塔顶，其余积木留在原位。
+  initial: 上下五层积木交错搭在一起。三块蓝色积木在正中一层。
+  shots:
+    - anchor: BlueB/Block
+      target: [0, 0, 12]
+      offset: [-156, 54, 48]
+      caption: 从另一头观察三块积木各自滑出来多少。
+    - anchor: TopB
+      target: [0, 0, 18]
+      offset: [-140, 160, 142]
+      caption: 把抽出的积木转过九十度，横放在顶层的三块积木上。

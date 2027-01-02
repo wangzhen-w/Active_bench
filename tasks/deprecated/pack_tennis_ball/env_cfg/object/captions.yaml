@@ -1,0 +1,14 @@
+tennis_ball:
+  name: [tennis ball, practice ball]
+  color: [yellow-green, fluorescent yellow]
+  material: [felt, rubber]
+  size: [palm-sized]
+  shape: [spherical, curved seam]
+  function: [tennis practice]
+tennis_tube:
+  name: [tennis ball tube, tennis canister]
+  color: [ivory, navy blue and orange]
+  material: [moulded plastic, metal base]
+  size: [two-ball]
+  shape: [cylindrical, open-topped]
+  function: [carrying tennis balls]

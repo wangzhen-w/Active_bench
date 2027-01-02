@@ -1,0 +1,14 @@
+top_up_oil:
+  title: 给空压机补油
+  seed: 3
+  goal: 把停机空压机的油位补到绿带，结束时油尺要插到底。
+  initial: 黄色油尺插在机壳上，旁边有一瓶接了软管的润滑油和一对吸油毡。
+  shots:
+    - anchor: Dipstick
+      target: [0, 0, 111]
+      offset: [-166, 72, 86]
+      caption: 插在机壳里的油尺可能沾着飞溅的旧油。擦干再量，才能看清新油线。
+    - anchor: Compressor/Plunger
+      target: [0, 0, -13]
+      offset: [-138, 96, 118]
+      caption: 压泵时，一部分油会先填满软管。再量一次，看看还差多少。

@@ -1,0 +1,14 @@
+adjust_mudguard:
+  title: 调好蹭胎的挡泥板
+  seed: 3
+  goal: 沿安装槽调好橙色挡泥板，让车轮松手后能顺畅转过一整圈。
+  initial: 滑板车的轮组架在维修架上。轮子静止时，胎面白线和挡泥板看起来对齐。
+  shots:
+    - anchor: Fork/Stand
+      target: [-46, 0, 95]
+      offset: [-42, 0, 123]
+      caption: 轻拨轮胎，沿胎面白线看哪侧的缝隙逐渐合拢。
+    - anchor: Fork/Stand
+      target: [0, 0, 76]
+      offset: [-37, 184, 78]
+      caption: 用橙色反光片作参照，复查车轮能否自己转过原先卡住的位置。

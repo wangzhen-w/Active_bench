@@ -119,7 +119,7 @@ class SweepCoffeeBeans(BaseTask):
             guide("R", "Brush", [px, py+depth-13., 47.], .76, tag+" lift")
 
         guide("R", "Brush", [x, mouth-181., 1.], .48, "start")
-        sweep(x, mouth, 85., "first")
+        sweep(x, mouth, 74., "first")
         guide("R", "Brush", [x, -80., 47.], 1.44, "brush aside")
         guide("L", "Pan", [x, mouth, 25.], .88, "pan up")
         guide("L", "Pan", [x, mouth+122., 25.], 1.44, "inspect counter")

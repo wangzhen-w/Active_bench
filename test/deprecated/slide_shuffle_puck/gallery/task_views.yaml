@@ -1,0 +1,14 @@
+slide_shuffle_puck:
+  title: 红球停在靶心
+  seed: 0
+  goal: 在深色线前放手，让红球滑到靶心并盖住白点。
+  initial: 左边是带刻度的蓝色练习道，右边是红球和圆靶。两条道共用同一块球台。
+  shots:
+    - anchor: Board
+      target: [-24, 57, 18]
+      offset: [-98, 34, 215]
+      caption: 观察蓝球从出手到停下滑过几格，再决定红球出手的速度。
+    - anchor: Board
+      target: [128, -57, 18]
+      offset: [-82, -55, 150]
+      caption: 确认红球停稳，盖住靶心的小白点。

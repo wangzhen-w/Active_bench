@@ -6,7 +6,7 @@ import unittest
 import numpy as np
 
 from tasks.core.sightlines import sightlines
-from tasks.definitions import align_dual_monitors, photograph_homework
+from tasks.definitions import align_dual_monitors, photograph_homework, steady_monitor_riser
 from test.layouts.bank import seeds_for
 from test.layouts.factors import assert_factors
 from test.physics.fixtures import Episode, pose
@@ -20,6 +20,15 @@ class WorkspaceLayouts(unittest.TestCase):
         assert_factors(self, settings,
                        (-22, -16, 16, 22), (-18, -11, 11, 18), (-8, -4, 4, 8), (-7, 7), (-5, 5))
 
+
+    def test_riser_crosses_foot_height_and_load_with_independent_placements(self):
+        seeds = seeds_for("steady_monitor_riser")
+        feet = [f+str(h) for f in steady_monitor_riser.FEET for h in (5, 8)]
+        assert_factors(self, map(steady_monitor_riser.layout, seeds), feet, (-7, 7))
+        placements = [steady_monitor_riser.placement(s) for s in seeds]
+        self.assertEqual(len({p[:2] for p in placements}), len(seeds))
+        self.assertEqual(len({p[2:] for p in placements}), len(seeds))
+        self.assertTrue(np.all(np.abs(placements) <= [12, 12, 9, 22, 4]))
 
     def test_clipboard_offset_and_skew_vary_independently(self):
         cases = list(map(photograph_homework.layout, seeds_for("photograph_homework")))
@@ -111,6 +120,166 @@ class MonitorTests(unittest.TestCase):
         self.assertEqual(e.tick().failure, "left_screen_moved")
         e.bodies["Stand/Left"].set(e.start["Stand/Left"])
         self.assertEqual(e.tick().failure, "left_screen_moved")
+
+
+@USD
+class WedgeTests(unittest.TestCase):
+    def test_the_red_bead_rolls_inside_a_clear_sealed_level(self):
+        from pxr import UsdGeom, UsdPhysics, UsdShade
+
+        e = Episode("steady_monitor_riser", seed=3)
+        bead = e.task.objects["Ball"]
+        self.assertTrue(bead.HasAPI(UsdPhysics.RigidBodyAPI))
+        self.assertFalse(UsdPhysics.RigidBodyAPI(bead).GetKinematicEnabledAttr().Get())
+        sphere = UsdGeom.Sphere(bead.GetChild("Collision").GetChild("Ball"))
+        radius = sphere.GetRadiusAttr().Get()*1000
+        self.assertAlmostEqual(radius, 4.)
+        centre = np.linalg.solve(e.start["Riser"], e.start["Ball"])[:3, 3]*1000
+        # As with the monitor, spawn one contact offset above the surface.
+        np.testing.assert_allclose(centre-e.task._level, [0., 0., .04], atol=.001)
+        shelf = e.task.objects["Riser"]
+        cap = shelf.GetChild("Collision").GetChild("Lens")
+        self.assertTrue(cap.HasAPI(UsdPhysics.CollisionAPI))
+        ceiling = np.min(np.asarray(UsdGeom.Mesh(cap).GetPointsAttr().Get())[:, 2])*1000
+        # Enough space to roll to the rim without being pinned by the lid,
+        # but no room for the bead to get over the wall of the dish.
+        visual = shelf.GetChild("Visuals")
+        bowl = np.asarray(UsdGeom.Mesh(visual.GetChild("LevelBowl")).GetPointsAttr().Get())*1000
+        wall = np.asarray(UsdGeom.Mesh(visual.GetChild("LevelMount")).GetPointsAttr().Get())*1000
+        self.assertGreater(ceiling-bowl[:, 2].max(), 2*radius)
+        self.assertLess(ceiling, wall[:, 2].max())
+        ring = np.asarray(UsdGeom.Mesh(visual.GetChild("Target")).GetPointsAttr().Get())*1000
+        r = np.linalg.norm(ring[:, :2]-centre[:2], axis=1)
+        np.testing.assert_allclose([r.min(), r.max()], [5, 7], atol=.02)
+        # A cloudy lid masks the real bead even from a geometrically clear viewpoint.
+        material = UsdShade.MaterialBindingAPI(visual.GetChild("Lens")).ComputeBoundMaterial()[0]
+        surface = material.ComputeSurfaceSource()[0]
+        self.assertLess(surface.GetInput("opacity").Get(), surface.GetInput("opacityThreshold").Get())
+
+    def test_head_sees_the_bead_and_both_front_and_rear_gaps(self):
+        from env.camera.config import load_config
+        from test.demos.kinematics import offline_chains
+        from test.demos.views import load_views
+
+        lens = load_config().cameras["cam_head"]
+        half = np.asarray(lens.resolution)/2
+        focal = half/np.tan(np.radians(lens.fov)/2)
+        head = offline_chains()["C"]
+        plan = load_views("steady_monitor_riser")
+        # At the level hold, the 8 mm bead should span at least 15 pixels.
+        # The 4 mm strip under a raised shoe must also clear the shelf lip.
+        for seed in seeds_for("steady_monitor_riser"):
+            dx, dy, *_ = steady_monitor_riser.placement(seed)
+            centre = np.array([-69+dx, dy, 0.])
+            board = centre + np.array([[[-93, -198, 98], [93, 198, 114]]])
+            for side, sign in (("L", 1), ("R", -1)):
+                for phase in ("watch", "level", "insert", "check"):
+                    with self.subTest(seed=seed, side=side, phase=phase):
+                        eye = head.fk(plan[phase+" "+side]["q"][-1])
+                        if phase in ("level", "check"):
+                            points = centre + [-56, 0, 119.2] + np.array([
+                                [-4, 0, 0], [4, 0, 0], [0, -20, 0], [0, 20, 0], [-20, 0, 0], [20, 0, 0]
+                            ])
+                            span = 15.
+                        else:
+                            x = 75 if phase == "insert" else -75
+                            points = centre + [x, sign*167, 0] + np.array([
+                                [0, 0, 1], [0, 0, 5], [0, 0, 8], [0, 0, 13], [-7, 0, 4], [7, 0, 4]
+                            ])
+                            span = 3.5
+                        self.assertTrue(sightlines(points, eye[:3, 3][None], [(np.eye(4), board)]).all())
+                        local = (points-eye[:3, 3]) @ eye[:3, :3]
+                        self.assertTrue((local[:, 2] < 0).all())
+                        pixels = focal*local[:, :2]/-local[:, 2:]
+                        self.assertGreater(np.min(half-abs(pixels)), 90.)
+                        self.assertGreater(np.linalg.norm(pixels[0]-pixels[1]), span)
+
+    def test_a_level_shelf_can_rock_and_a_shim_can_be_too_deep(self):
+        e = Episode("steady_monitor_riser", seed=2)
+        e.loads["Monitor", "Riser"] = 12.
+        e.loads["Wedge", "Table/tabletop"] = .35
+        e.hold("Wedge")
+        level = e.tick()
+        self.assertAlmostEqual(level.metrics["shelf_tilt_deg"], 0.)
+        self.assertAlmostEqual(level.metrics["play_mm"], 8.04, places=3)
+        self.assertFalse(level.success)
+        # Contact with an 8 mm gap occurs 35 mm in from the 1 mm tip.
+        seated = e.start["Riser"] @ pose(x=-75-10-101+35, y=-167)
+        for offset in (pose(x=-12), pose(x=12), pose(y=35)):
+            e.bodies["Wedge"].set(seated @ offset)
+            self.assertFalse(e.wait().success)
+        e.bodies["Wedge"].set(seated)
+        self.assertFalse(e.wait().success, "The taper has to bear the weight of the shelf")
+        e.loads["Wedge", "Riser"] = -1.
+        e.fingers["Riser"] = 1
+        self.assertFalse(e.wait().success)
+        e.fingers.clear()
+        e.bodies["Ball"].set(e.start["Ball"] @ pose(x=4))
+        self.assertFalse(e.wait().success)
+        e.bodies["Ball"].set(e.start["Ball"])
+        self.assertTrue(e.wait().success)
+        # A contact impulse alone can briefly perturb the reported angular
+        # velocity while the shelf, indicator and load stay in place.
+        e.bodies["Riser"].data.root_ang_vel_w[0, 1] = .027
+        self.assertTrue(e.tick().success)
+        e.bodies["Riser"].data.root_ang_vel_w.zero_()
+        # Small movements can remain within all the position tolerances.
+        # The entire assembly must settle for another full dwell.
+        for name, change in (("Riser", pose(y=.15)), ("Monitor", pose(yaw=.05)), ("Ball", pose(x=.15))):
+            e.bodies[name].set(e.start[name] @ change)
+            moving = e.tick()
+            self.assertFalse(moving.success)
+            self.assertGreater(moving.metrics["rest_drift_mm"], .1)
+            e.bodies[name].set(e.start[name])
+            self.assertTrue(e.wait().success)
+        # A shim that still makes contact but creeps sideways loses credit.
+        e.bodies["Wedge"].set(seated @ pose(y=.15))
+        self.assertFalse(e.tick().success)
+        self.assertTrue(e.wait().success)
+        e.bodies["Wedge"].set(seated @ pose(y=.15, yaw=.2))
+        self.assertFalse(e.tick().success)
+        self.assertTrue(e.wait().success)
+        e.bodies["Monitor"].set(e.start["Monitor"] @ pose(z=-114))
+        self.assertEqual(e.tick().failure, "monitor_fell")
+
+    def test_insertion_from_the_back_also_counts(self):
+        e = Episode("steady_monitor_riser", seed=3)
+        e.loads["Monitor", "Riser"] = 12.
+        e.loads["Wedge", "Table/tabletop"] = .35
+        e.loads["Wedge", "Riser"] = -1.
+        e.hold("Wedge")
+        e.bodies["Wedge"].set(e.start["Riser"] @ pose(x=75+10+101-35, y=-167, yaw=180))
+        self.assertTrue(e.wait().success)
+
+    def test_wrong_diagonal_stops_rocking_but_cannot_level_the_shelf(self):
+        from scipy.spatial.transform import Rotation
+
+        e = Episode("steady_monitor_riser", seed=3)
+        e.loads["Monitor", "Riser"] = 12.
+        e.loads["Wedge", "Table/tabletop"] = 2.
+        e.loads["Wedge", "Riser"] = -1.
+        e.hold("Wedge")
+        # With the back right support 8 mm shorter, the board tilts about
+        # the other diagonal. Raise the centre just enough to clear the rims
+        # of the three pads on the desk.
+        normal = np.array([-8/150, 8/334, 1.])
+        normal /= np.linalg.norm(normal)
+        tilt = pose(z=10*np.linalg.norm(normal[:2]))
+        tilt[:3, :3] = Rotation.align_vectors([[0., 0., 1.]], [normal])[0].as_matrix()
+        shelf = e.start["Riser"]
+        for obj in ("Riser", "Monitor", "Ball"):
+            e.bodies[obj].set(shelf @ tilt @ np.linalg.inv(shelf) @ e.start[obj])
+        # The wedge sits under the opposite front left foot. Compute the
+        # tangency of the taper to the circular rim in shelf coordinates.
+        x, y, z = np.array([-75., 167., 0.]) @ tilt[:3, :3].T + tilt[:3, 3]*1000
+        radius = 10*np.linalg.norm(np.array([1., 0., 5.]) @ tilt[:3, :2])
+        e.bodies["Wedge"].set(shelf @ pose(x=x-101+5*(z-1)-radius, y=y))
+        wrong = e.wait()
+        self.assertTrue(wrong.metrics["wedge_loaded"])
+        self.assertLess(wrong.metrics["play_mm"], .06)
+        self.assertGreater(wrong.metrics["shelf_tilt_deg"], 3.)
+        self.assertLess(wrong.metrics["ball_mm"], .1)
+        self.assertFalse(wrong.success, "Even a transiently centred bead cannot hide a tilted stand")
 
 
 @USD

@@ -28,8 +28,7 @@ def trial(ctx, seed, *, wrong):
     finger = ram(stage, "Press", start, (.014, .014, .016))
     push = slide(stage, finger, None, "Z", start, 4100., 24., 9.)
     with physics() as sim:
-        for _ in range(125):
-            sim.step(render=False)
+        task.settle(sim, round(.4 / sim.control_dt))
         task.reset(sim)
         bodies = sim.scene.rigid_objects
         check_mass(bodies["/World/Bear"], "plush_bear", "default")

@@ -1,0 +1,10 @@
+mark_wall_stud:
+  title: 标出墙内的龙骨
+  seed: 0
+  goal: 在墙上标出钢龙骨中心，给装搁板的人留一条红色竖线。
+  initial: 墙板封闭，油漆完整，固定面没有露出金属。
+  shots:
+    - anchor: Finder/Handle
+      target: [0, 0, 40]
+      offset: [-153, 117, 58]
+      caption: 提起探测器靠近墙面，观察支轴下方的红色磁摆。

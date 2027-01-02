@@ -1,0 +1,14 @@
+serve_boiled_egg:
+  title: 摆好早餐熟鸡蛋
+  seed: 3
+  goal: 把熟鸡蛋竖着放进蓝色蛋杯，生的留在桌上。
+  initial: 两颗一样的褐壳鸡蛋搁在桌上，早餐蛋杯还是空的。
+  shots:
+    - anchor: LeftEgg/Shell
+      target: [0, 0, 0]
+      offset: [-18, -76, 165]
+      caption: 短暂停住后松手，让蛋壳上的红印帮忙看清还有没有转动。
+    - anchor: Cup
+      target: [0, 0, 48]
+      offset: [-122, 95, 96]
+      caption: 把煮熟的那颗扶正，放进蛋杯里。

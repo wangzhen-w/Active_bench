@@ -168,28 +168,47 @@ class LayoutTests(unittest.TestCase):
                     self.assertTrue(np.all(abs(rays[:, :2]) < -rays[:, 2:] * screen))
 
     @unittest.skipUnless(find_spec("pxr"), "Run with bash scripts/usd_python.sh")
-    def test_passive_cable_meets_at_every_pivot_without_initial_preload(self):
+    def test_continuous_cord_resists_bending_and_twisting(self):
         from pxr import Usd, UsdGeom, UsdPhysics
+
         stage = Usd.Stage.CreateInMemory()
         load_task("connect_monitor_power").setup(stage, seed=0)
+        lead = stage.GetPrimAtPath("/World/Lead")
+        cord = sorted(child.GetName() for child in lead.GetChildren() if child.GetName().startswith("Cord"))
+        self.assertGreater(len(cord), 2)
         cache = UsdGeom.XformCache()
-        joints = [UsdPhysics.SphericalJoint(p) for p in stage.Traverse() if p.IsA(UsdPhysics.SphericalJoint)]
-        self.assertGreater(len(joints), 2)
-        for joint in joints:
-            # Both origins must coincide and both cone axes must start within the limit.
+        bends = []
+        for first, second in zip(["Plug", *cord], [*cord, "Adapter"], strict=True):
+            joint = UsdPhysics.Joint(lead.GetChild(second).GetChild("Flex"))
             frames = []
-            for index in (0, 1):
+            for index, name in enumerate((first, second)):
+                body = lead.GetChild(name)
                 target, = getattr(joint, f"GetBody{index}Rel")().GetTargets()
-                body = stage.GetPrimAtPath(target)
+                self.assertEqual(target, body.GetPath())
                 self.assertTrue(body.HasAPI(UsdPhysics.RigidBodyAPI))
                 world = cache.GetLocalToWorldTransform(body)
                 pos = getattr(joint, f"GetLocalPos{index}Attr")().Get()
                 rotation = getattr(joint, f"GetLocalRot{index}Attr")().Get()
-                frames.append((np.asarray(world.Transform(pos)),
-                               np.asarray(world.TransformDir(rotation.Transform((1., 0., 0.))))))
+                axes = [world.TransformDir(rotation.Transform(tuple(axis))) for axis in np.eye(3)]
+                frames.append((np.asarray(world.Transform(pos)), np.array(axes).T))
             np.testing.assert_allclose(frames[0][0], frames[1][0], atol=1e-6)
-            limit = joint.GetConeAngle0LimitAttr().Get()
-            self.assertGreater(frames[0][1] @ frames[1][1], np.cos(np.deg2rad(limit)))
+            # The exit ramps can bend under gravity. No joint starts against a stop.
+            angles = Rotation.from_matrix(frames[0][1].T @ frames[1][1]).as_rotvec(degrees=True)
+            for axis, angle in zip("XYZ", angles, strict=True):
+                lock = UsdPhysics.LimitAPI(joint.GetPrim(), "trans"+axis)
+                self.assertGreater(lock.GetLowAttr().Get(), lock.GetHighAttr().Get())
+                limit = UsdPhysics.LimitAPI(joint.GetPrim(), "rot"+axis)
+                self.assertLess(limit.GetLowAttr().Get(), angle)
+                self.assertGreater(limit.GetHighAttr().Get(), angle)
+                drive = UsdPhysics.DriveAPI(joint.GetPrim(), "rot"+axis)
+                self.assertGreater(drive.GetStiffnessAttr().Get(), 0.)
+                self.assertGreater(drive.GetDampingAttr().Get(), 0.)
+                if axis == "Y":
+                    bends.append((drive.GetStiffnessAttr().Get(), drive.GetDampingAttr().Get()))
+        # The moulded sleeve at each end spreads the bend over several links.
+        for end in (bends, bends[::-1]):
+            self.assertTrue(np.all(np.diff(end[:4], axis=0) < 0.))
+        np.testing.assert_allclose(bends[3:-3], np.broadcast_to(bends[3], (len(bends)-6, 2)))
 
     @unittest.skipUnless(find_spec("pxr"), "Run with bash scripts/usd_python.sh")
     def test_cable_rolls_on_its_jacket_and_each_pivot_is_counted_once(self):
@@ -197,7 +216,7 @@ class LayoutTests(unittest.TestCase):
 
         stage = Usd.Stage.CreateInMemory()
         load_task("connect_monitor_power").setup(stage, seed=0)
-        radius, pitch = .0027, .024
+        radius, pitch = .00245, .013
         jacket = UsdGeom.Capsule.Get(stage, "/World/Lead/Cord00/Collision/Cable")
         self.assertTrue(jacket.GetPrim().HasAPI(UsdPhysics.CollisionAPI))
         self.assertEqual(jacket.GetAxisAttr().Get(), "X")
@@ -206,6 +225,8 @@ class LayoutTests(unittest.TestCase):
         centre = jacket.GetLocalTransformation().ExtractTranslation()
         np.testing.assert_allclose(centre, [-pitch / 2, 0., 0.], atol=1e-7)
         body = stage.GetPrimAtPath("/World/Lead/Cord00")
+        self.assertAlmostEqual(body.GetAttribute("cable:radius").Get(), jacket.GetRadiusAttr().Get())
+        self.assertAlmostEqual(body.GetAttribute("cable:pitch").Get(), jacket.GetHeightAttr().Get())
         mass = UsdPhysics.MassAPI(body).GetMassAttr().Get()
         # The hemispherical end fits into the concave end of the next link.
         # Allow the cross-section error of the 40-sided visible cylinder.

@@ -1,0 +1,28 @@
+cycle_tube:
+  name: [bicycle inner tube, bike tube]
+  color: [black, charcoal grey]
+  material: [butyl rubber, a brass valve]
+  size: [small bicycle]
+  shape: [inflated ring, inward-facing valve]
+  function: [holding air inside a tyre]
+wash_basin:
+  name: [wash basin, bowl of water]
+  color: [ivory, teal]
+  material: [enamelled steel, rubber base]
+  size: [countertop]
+  shape: [rolled rim, open round bowl]
+  function: [immersing parts in water]
+tyre_chalk:
+  name: [tyre marker, marking crayon]
+  color: [yellow, gold]
+  material: [wax, a ribbed polymer jacket]
+  size: [handheld]
+  shape: [cylindrical handle, blunt tip]
+  function: [marking rubber]
+chalk_holder:
+  name: [crayon stand, marker holder]
+  color: [charcoal, dark grey]
+  material: [metal, rubber liner]
+  size: [small]
+  shape: [round socket, broad foot]
+  function: [holding a marker upright]

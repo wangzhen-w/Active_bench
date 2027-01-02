@@ -1,0 +1,21 @@
+instruction: Put the hard-boiled egg upright in the blue egg cup for breakfast. Leave the raw egg on the counter.
+max_steps: 1150
+room: pantry_studio
+objects:
+  LeftEgg:  {asset: breakfast_egg, position: [-0.131,  0.091, 0.787], yaw: 62}
+  RightEgg: {asset: breakfast_egg, position: [-0.132, -0.091, 0.787], yaw:  16}
+  Cup:      {asset: stoneware_egg_cup, position: [0.054, 0, 0.76504]}
+cue:
+  kind: probe
+  description: Does the shell stay still after briefly stopping its rotation, or does it start turning again?
+success:
+  contact_n: 0.02
+  support_n: 0.22
+  lift_mm: 35
+  offset_mm: 4.0
+  height_mm: 3.0
+  tilt_deg: 12
+  cup_motion_mm: 10
+  linear_mm_s: 3
+  angular_rad_s: 0.12
+  stable_s: 0.5

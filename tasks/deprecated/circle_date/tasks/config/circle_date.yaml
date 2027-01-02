@@ -1,0 +1,21 @@
+instruction: Circle June {day} on the calendar in {colour} ink. Leave the rest of the calendar clean and put the pens back in the stand.
+max_steps: 1875
+objects:
+  Calendar: {asset: month_planner, position: [-0.100, 0.038, 0.76504]}
+  Notes: {asset: canary_jotter, position: [-0.130, -0.185, 0.76504]}
+  Stand: {asset: pen_organizer, position: [-0.143, -0.284, 0.76504]}
+  PenA: {asset: roller_marker, position: [-0.225, -0.284, 0.77222]}
+  PenB: {asset: roller_marker, position: [-0.143, -0.284, 0.77222]}
+  PenC: {asset: roller_marker, position: [-0.061, -0.284, 0.77222]}
+cue:
+  kind: tool
+  description: The steel points and refillable barrels look alike. A stroke on the notepad reveals the refill colour before an irreversible mark on the calendar.
+success:
+  contact_n: 0.025
+  pressure_n: 0.060
+  support_n: 0.060
+  inner_mm: 10.2
+  outer_mm: 18.6
+  stable_s: 0.32
+  linear_mm_s: 3.0
+  angular_rad_s: 0.18

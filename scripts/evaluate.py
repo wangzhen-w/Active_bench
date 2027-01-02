@@ -22,7 +22,7 @@ from env.task_env import TaskEnv
 from scripts.episode_log import EpisodeLog, read_report
 from scripts.episode_plan import add_robot_options, cases, scene_pool, select_layouts, start
 from scripts.episode_report import compare, suite_report
-from tasks.registry import list_tasks, load_task
+from tasks.registry import SUITES, list_tasks, load_task
 from tasks.rounds import DEFAULT_ROUNDS
 
 
@@ -136,13 +136,13 @@ def argument_parser():
     parser = argparse.ArgumentParser(prog="python -m scripts.evaluate", description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
     listing = commands.add_parser("list", help="List task IDs, cue types, instructions and observation challenges")
-    listing.add_argument("suite", nargs="?", choices=("core", "all"), default="all")
+    listing.add_argument("suite", nargs="?", choices=SUITES, default="all")
     show = commands.add_parser("describe", help="Validate the config and object entries without starting Isaac")
     show.add_argument("task")
     plan = commands.add_parser("plan", help="Print reproducible layout seeds by round without starting Isaac")
     run = commands.add_parser("run", help="Evaluate an external policy")
     for cmd in (plan, run):
-        cmd.add_argument("task", help="A task ID, 'core' for a varied selection or 'all' for the full benchmark")
+        cmd.add_argument("task", help=f"A task ID or a suite ({', '.join(SUITES)})")
         cmd.add_argument("--seed", type=int, help="One experiment seed per run (default 0)")
         count = cmd.add_mutually_exclusive_group()
         count.add_argument("--rounds", type=int, help=f"Distinct layouts per task and scene (default {DEFAULT_ROUNDS})")
@@ -183,7 +183,7 @@ def main():
     if args.command == "describe":
         print(load_task(args.task).config.model_dump_json(indent=2))
         return
-    suite = args.task in ("core", "all")
+    suite = args.task in SUITES
     tasks = list_tasks(args.task) if suite else [args.task]
     configs = {name: load_task(name, check_assets=args.command != "plan").config for name in tasks}
     selection = dict(seed=args.seed, rounds=args.rounds, seeds=args.seeds)

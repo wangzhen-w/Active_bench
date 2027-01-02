@@ -104,13 +104,17 @@ def load_scene_preset(config=DEFAULT_SCENE_CONFIG):
     lighting = _lighting(sections, rooms, config)
     task_only = {}
     lamps = {name for profile in lighting.values() for name in profile["lamps"]["choices"]}
-    for axis, names in (("room", rooms), ("table", tables), ("lamps", lamps)):
-        restricted = sections[axis].task_only
-        if not isinstance(restricted, list) or not set(restricted) <= set(names) or defaults[axis] in restricted:
+    surfaces = _surfaces(sections, config)
+    pools = {"room": rooms, "table": tables, "lamps": lamps}
+    pools.update({axis: spec["choices"] for axis, spec in surfaces.items()})
+    for axis, names in pools.items():
+        rule = sections["tabletop" if axis == "finish" else axis]
+        restricted = rule.task_only
+        if not isinstance(restricted, list) or not set(restricted) <= set(names) or rule.default in restricted:
             raise ValueError(f"{config}: invalid {axis}.task_only {restricted!r}. "
                              "Use available assets and keep the default unrestricted.")
         task_only[axis] = restricted
-    return ScenePreset(defaults, assets, _surfaces(sections, config), lighting, task_only)
+    return ScenePreset(defaults, assets, surfaces, lighting, task_only)
 
 
 def scene_options(config=DEFAULT_SCENE_CONFIG):

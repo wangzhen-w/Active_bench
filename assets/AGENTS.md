@@ -14,7 +14,7 @@ Aim for the appearance of a real, working space photographed by the robot. Judge
 ### Review in simulation
 
 1. Compare native Isaac Sim RGB frames with real references. For before-and-after comparisons, hold the layout, scene seed, camera pose, exposure, resolution and antialiasing fixed. Judge asset changes separately from DLAA, sharpening or higher resolution. Keep reference images and any postprocessed illustrations separate from simulator evidence.
-2. Check the full room, the robot's initial head and wrist views, and a moving approach to the relevant detail. Watch for flicker, sliding textures and inconsistent reflections. Use [free camera views](../docs/scenes.md) for inspection and label them explicitly.
+2. Check the full room, the robot's initial head and wrist views, and a moving approach to the relevant detail. Watch for flicker, sliding textures and inconsistent reflections. Use free camera views for inspection and label them explicitly.
 3. Preserve the intended need to move the camera. Verify that the cue stays hidden or ambiguous where intended and becomes legible from a reachable view. Keep decorative details independent of the answer. Check ordinary labels and reflection-dependent cues under the task lighting.
 4. Keep cosmetic detail separate from the physical model. Recheck collision, mass, contact and clearance when a change affects functional geometry. Preserve support heights, mounting points, optical centers and task criteria. Document approximations and the sources and licenses of external assets.
 
@@ -22,7 +22,7 @@ Aim for the appearance of a real, working space photographed by the robot. Judge
 
 Store object models, materials, and textures in `object/`. Compare the loaded model with the real object. Keep editable product definitions under [code_assets_gen/objects](../code_assets_gen/objects). Describe the appearance and function of each product and rigid component in [descriptions.yaml](../code_assets_gen/objects/descriptions.yaml), without disclosing hidden episode choices.
 
-The simulator loads the composed USD. Keep contact properties and mass distributions there. Export `properties.yaml` as an inspection record. Put source references, assumptions and simplifications in the generator and USD documentation. Maintain filename-relative texture and geometry references. See [material conventions](../docs/materials.md).
+The simulator loads the composed USD. Keep contact properties and mass distributions there. Export `properties.yaml` as an inspection record. Put source references, assumptions and simplifications in the generator and USD documentation. Maintain filename-relative texture and geometry references.
 
 | Property | What to verify |
 | --- | --- |
@@ -101,7 +101,7 @@ Record the installed bracket in [camera/bracket_sources.yaml](camera/bracket_sou
 
 ## Scene assets
 
-Preserve the common support height, mounting locations, camera settings and room-specific palettes. Keep visible and collision surfaces in agreement. Register material estimates in [scene_materials.py](../code_assets_gen/scene_materials.py). When changing a lamp, check both reflection-dependent clues and ordinary labels at the benchmark exposure. See [scene assembly and rebuilds](../docs/scenes.md).
+Preserve the common support height, mounting locations, camera settings and room-specific palettes. Keep visible and collision surfaces in agreement. Register material estimates in [scene_materials.py](../code_assets_gen/scene_materials.py). When changing a lamp, check both reflection-dependent clues and ordinary labels at the benchmark exposure.
 
 | Directory | Contents |
 | --- | --- |

@@ -1,0 +1,18 @@
+instruction: One of the two tennis balls has gone dead. Pack the one that's still good for practice in the open tube. Leave the other ball on the table and the tube upright in place.
+max_steps: 1100
+objects:
+  BallA: {asset: tennis_ball, position: [-0.130, -0.071, 0.79804]}
+  BallB: {asset: tennis_ball, position: [-0.130, -0.197, 0.79804]}
+  Tube: {asset: tennis_tube, position: [-0.147, -0.358, 0.76504]}
+cue:
+  kind: probe
+  description: From the same height, which ball still rebounds well off the hard tabletop?
+success:
+  contact_n: 0.02
+  lift_mm: 38
+  support_n: 0.18
+  station_motion_mm: 14
+  height_mm: 0.85
+  linear_mm_s: 3
+  angular_rad_s: 0.12
+  stable_s: 0.6

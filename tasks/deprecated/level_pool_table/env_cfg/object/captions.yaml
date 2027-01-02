@@ -1,0 +1,21 @@
+carom_table:
+  name: [billiards table, carom table]
+  color: [green, emerald]
+  material: [a felt playing surface, beech rails, rubber cushions]
+  size: [tabletop]
+  shape: [rectangular bed, four legs]
+  function: [playing billiards]
+carom_ball:
+  name: [billiard ball, carom ball]
+  color: [red, scarlet]
+  material: [a glossy resin shell, phenolic resin core]
+  size: [miniature]
+  shape: [sphere]
+  function: [playing billiards]
+furniture_wedge:
+  name: [wedge, furniture shim]
+  color: [orange, red-orange]
+  material: [a textured polymer surface, moulded grip]
+  size: [handheld]
+  shape: [tapered tip, ridged heel]
+  function: [stabilising furniture]

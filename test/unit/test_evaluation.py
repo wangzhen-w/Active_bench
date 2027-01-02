@@ -37,7 +37,7 @@ class TaskDiscoveryTests(unittest.TestCase):
         self.assertEqual(len(core), len(set(core)))
         self.assertLess(set(core), set(full))
         self.assertTrue({"connect_monitor_power", "recover_remote", "clear_printer_jam",
-                         "balance_scale", "level_pool_table", "mark_surface_defect"} <= set(core))
+                         "balance_scale", "steady_monitor_riser", "mark_surface_defect"} <= set(core))
         self.assertTrue({"insert_usb", "photograph_homework"} <= set(full) - set(core))
         with self.assertRaises(ValueError):
             registry.list_tasks("unknown")
@@ -47,11 +47,26 @@ class TaskDiscoveryTests(unittest.TestCase):
                 main()
             self.assertEqual([row.split("\t", 1)[0] for row in output.getvalue().splitlines()], names)
 
+    def test_categories_partition_the_active_tasks_and_share_the_same_layout_plan(self):
+        probe = {"unplug_mouse", "balance_scale", "steady_monitor_riser"}
+        tool = {"recover_screw"}
+        all_tasks = set(registry.list_tasks())
+        self.assertEqual(len(all_tasks), 17)
+        for category, members in (("viewpoint", all_tasks - probe - tool), ("probe", probe), ("tool", tool)):
+            with self.subTest(category=category):
+                self.assertCountEqual(registry.list_tasks(category), members)
+                output = StringIO()
+                with patch("sys.argv", ["evaluate", "plan", category, "--rounds", "2"]), redirect_stdout(output):
+                    main()
+                self.assertEqual(json.loads(output.getvalue()), {
+                    name: list(select_layouts(name, rounds=2)) for name in members
+                })
+
     def test_archived_tasks_cannot_be_loaded_planned_or_scored(self):
         self.assertEqual(registry.installed_tasks(), registry.list_tasks())
         self.assertIn("balance_scale", registry.list_tasks())
         self.assertEqual(registry.load_task("balance_scale", check_assets=False).config.cue.kind, "probe")
-        for name in ("water_basil", "find_album"):
+        for name in ("water_basil", "find_album", "mark_tube_leak"):
             with self.subTest(task=name):
                 self.assertNotIn(name, registry.list_tasks())
                 with self.assertRaisesRegex(ValueError, "Unknown task"):
@@ -597,6 +612,8 @@ class EvaluationTests(unittest.TestCase):
         delta = compare(active, fixed)
         self.assertEqual(delta["summary"]["macro_success_delta_pp"], 40.)
         self.assertEqual(delta["by_cue"]["hidden"]["macro_success_delta_pp"], -20.)
+        self.assertEqual(delta["by_category"], {"viewpoint": delta["summary"]})
+        self.assertEqual(active["by_category"], {"viewpoint": active["summary"]})
         self.assertEqual(delta["tasks"]["insert_usb"]["seeds"]["fixed_only"], [4])
         with self.assertRaises(ValueError):
             compare(active, fixed["tasks"]["fit_clevis_pin"])
@@ -731,7 +748,9 @@ class ResumeTests(unittest.TestCase):
             self.assertEqual(result["summary"]["tasks"], len(names))
             self.assertEqual(result["summary"]["pairs"], total)
             self.assertEqual(result["summary"]["macro_success_delta_pp"], 0.)
-            self.assertEqual(set(result["by_cue"]), {"hidden", "viewpoint", "glare", "probe"})
+            self.assertEqual(set(result["by_cue"]), {"hidden", "viewpoint", "glare", "probe", "tool"})
+            self.assertEqual({k: v["tasks"] for k, v in result["by_category"].items()},
+                             {"viewpoint": 13, "probe": 3, "tool": 1})
             self.assertEqual(sorted(result["tasks"]), names)
 
             # A fixed stand is a separate hardware profile, even when the head stays still in both runs.

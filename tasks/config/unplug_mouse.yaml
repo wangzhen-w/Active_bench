@@ -1,5 +1,6 @@
 instruction: I need to take the wired mouse with me. Unplug it from the back of the computer, leaving the keyboard and webcam connected.
 max_steps: 900
+room: inspection_lab
 
 objects:
   Desk: {asset: wired_desktop, position: [0, 0, 0.76504]}

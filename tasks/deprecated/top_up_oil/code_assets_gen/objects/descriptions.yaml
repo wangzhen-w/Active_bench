@@ -1,0 +1,8 @@
+compressor_pump: A single-cylinder compressor pump on a skid with a connected oil dispenser.
+compressor_pump/Case: The finned compressor head, crankcase, hose and oil bottle share a metal skid.
+compressor_pump/Plunger: A round hand plunger with a black pressure pad and a return spring.
+oil_dipstick: A graduated metal blade with a yellow pull handle and a sealing flange.
+dipstick_wiper: A weighted cradle with two absorbent blue pads.
+dipstick_wiper/Bed: Two guide blocks and a steel foot on non-slip pads.
+dipstick_wiper/Front: A pale blue felt pad on the front slide.
+dipstick_wiper/Back: A pale blue felt pad on the rear slide.

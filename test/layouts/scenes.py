@@ -12,7 +12,6 @@ from env.scene.layout import load_scene_preset
 # Cross the workshop, lab and pantry with each development layout.
 REFERENCE_SCENES = (1, 24, 49)
 
-# Deliberate changes to the reference scenes also require updating docs/scenes.md.
 PROFILES = {
     None: ("maker_workshop", "rectangular_table", "white_oak", "overcast", "bench_key"),
     1: ("maker_workshop", "rectangular_table", "white_oak", "sunny", "inspection_bars"),

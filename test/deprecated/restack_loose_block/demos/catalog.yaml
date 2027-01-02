@@ -1,0 +1,6 @@
+restack_loose_block:
+  seed: 1
+  note: 轻敲蓝色积木的端头，看看哪一块最容易滑出来。抽出它，转个方向搭到塔顶。
+  moments:
+    - ["push end through", 0, "蓝色积木从另一端探了出来"]
+    - ["free the ends", 0, "积木在塔顶横放稳了"]

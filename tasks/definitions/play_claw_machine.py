@@ -8,16 +8,16 @@ from pydantic import PositiveFloat
 from env.seed import sample_choice, sample_uniform, sample_xy
 from tasks.core.base_task import BaseTask, Config, Outcome, StableRelease, TaskConfig, body_pose, report_contacts
 from tasks.core.contact_sensors import Contacts
+from tasks.core.settling import settle_bodies
 from tasks.core.transfer_task import arrange
 
 FRONT = ("Bear", "Kitten", "Penguin", "Bunny")
+# Keep each animal recognisable across dye lots.
 COATS = {
-    "Bunny2": "cream", "Kitten2": "toffee", "Frog2": "honey", "Penguin2": "pink",
-    "Bunny3": "cream", "Frog3": "blue", "Kitten3": "honey", "Bunny4": "mint",
-    "Frog1": "cream", "Frog4": "pink", "Kitten4": "cream", "Frog5": "mint", "Penguin9": "cream",
-    "Kitten5": "pink", "Penguin5": "honey", "Frog6": "cream", "Kitten6": "mint",
-    "Penguin6": "pink", "Kitten7": "toffee", "Bunny7": "cream",
-    "Kitten8": "toffee", "Penguin8": "mint",
+    "Bunny2": "cream", "Bunny3": "pink", "Bunny4": "cream", "Bunny7": "pink",
+    "Kitten2": "honey", "Kitten4": "cream", "Kitten6": "cream", "Kitten7": "honey",
+    "Kitten8": "cream", "Frog2": "mint", "Frog4": "mint", "Frog5": "mint",
+    "Penguin2": "blue", "Penguin4": "blue", "Penguin6": "blue", "Penguin9": "blue",
 }
 
 
@@ -46,6 +46,8 @@ class CraneController:
 
     home = np.array([222., -63.])
     chute = np.array([119., 222.])
+    lower_mm = np.array([114., -218.])
+    upper_mm = np.array([316., 63.])
     short_mm = 181.
     long_mm = 516.
     open_deg = -26.
@@ -63,7 +65,7 @@ class CraneController:
         if self.elapsed is None:
             if key_mm < 3.5:
                 speed = 16. * np.sign(stick_mm)*np.clip(np.abs(stick_mm) - 2.2, 0., 8.)
-                self.xy = np.clip(self.xy + speed * dt, [114., -218.], [316., 63.])
+                self.xy = np.clip(self.xy + speed * dt, self.lower_mm, self.upper_mm)
                 return self.xy, self.short_mm, self.open_deg
             self.elapsed = 0.
         self.elapsed += dt
@@ -78,12 +80,12 @@ class CraneController:
             # tines open until the main lift, when they snap shut together.
             self.take_up_mm = np.clip(span_mm-14., self.short_mm, self.cable_mm)
         t = self.elapsed-self.stop
-        # Start winding just before the last few degrees of closure. The
-        # rubber shoes then carry the load instead of squeezing it along the deck.
+        # Close progressively while the shoes slide under the prize. Start
+        # the main lift in the last 70 ms of closure, before moving sideways.
         length = (self.cable_mm + (self.take_up_mm-self.cable_mm)*ramp(t, .035, .56)
-                  + (self.short_mm-self.take_up_mm)*ramp(t, .69, 1.72))
+                  + (self.short_mm-self.take_up_mm)*ramp(t, .89, 1.72))
         # Spread the tines fully over the chute before returning to travel width.
-        opening = (self.open_deg*(1.-ramp(t, .08, .68))
+        opening = (self.open_deg*(1.-ramp(t, .08, .88))
                    + self.release_deg*ramp(t, 7.35, .48)
                    + (self.open_deg-self.release_deg)*ramp(t, 8.87, .49))
         xy = self.xy+ramp(t, 2.94, 3.9)*(self.chute-self.xy)
@@ -176,6 +178,12 @@ class PlayClawMachine(BaseTask):
             template = np.array(points.Get())
             self._leads.append((points, template, template[:, 2]/abs(template[-1, 2])))
 
+    def settle(self, simulation, steps):
+        # The loose layer rolls off the shoulders below it while the
+        # cabinet is stocked. Wait for the last prize, not just the bear.
+        toys = {"/World/" + name: 145. for name in self.objects if name != "Crane"}
+        settle_bodies(simulation, steps, toys)
+
     def _reset(self, simulation):
         self._dt = simulation.settings.dt
         self._case = simulation.scene.rigid_objects["/World/Crane/Case"]
@@ -254,7 +262,8 @@ class PlayClawMachine(BaseTask):
     def play_once(self, p):
         """Steer each axis by observation. Let the load stop swinging before pressing GO."""
         p.look("front glass")
-        axes = p.pose("Crane/Case")[:3, :3]
+        case = p.pose("Crane/Case")
+        axes = case[:3, :3]
         rot = axes @ p.rotation("y", -37) @ p.vertical(0)
         centre = p.pose("Crane/Stick")[:3, 3] + [0, 0, 73]
         p.move("L", centre+[0, 0, 51], gap=54, rot=rot, t=2.28)
@@ -264,27 +273,47 @@ class PlayClawMachine(BaseTask):
             if axis == 0:
                 p.look("side glass")
             unit = axes[:, axis]
-            # The bear can settle at a tilt. Project its centre of mass onto
-            # this travel axis in the pilot's millimetre frame.
+            # Aim at the projected centre of the stuffed body. Its feet
+            # sit forward of the belly, and the bear may be leaning.
             bear = p.pose("Bear")
-            goal = unit @ (bear[:3, 3] + bear[:3, :3] @ (1000.*self._com[:3]))
+            point = bear[:3, 3] + bear[:3, :3] @ (1000. * self._com[:3])
+            # A tilted prize can lean beyond the rail. Let the carriage
+            # coast to its stop instead of driving into it and swinging the claw.
+            position = unit @ (point - case[:3, 3])
+            reachable = np.clip(position, CraneController.lower_mm[axis], CraneController.upper_mm[axis])
+            goal = unit @ case[:3, 3] + reachable
             direction = np.sign(goal - unit @ p.pose("Crane/Trolley")[:3, 3])
             offset = unit*direction*8.
             p.move("L", centre+offset, rot=rot, t=.28, wait=0, linear=True, tag=f"steer {axis}")
+            # The stick takes .28 s to come back to neutral. Estimate the
+            # remaining travel at the observed speed, including the different
+            # coast times of the trolley and bridge under the hanging load.
+            coast = .18 if axis == 1 else .13
+            # Use the nearest control tick for a free target. At a travel
+            # limit, make sure the claw can reach it before easing off.
+            if reachable == position:
+                coast += .02
+            previous = unit @ p.pose("Crane/Trolley")[:3, 3]
             for _ in range(75):
-                if direction*(goal - unit @ p.pose("Crane/Trolley")[:3, 3]) < 12.5:
-                    break
                 p.hold(.04)
+                current = unit @ p.pose("Crane/Trolley")[:3, 3]
+                velocity = (current - previous) / .04
+                if direction*(goal - current - coast*velocity) <= 0:
+                    break
+                previous = current
             p.move("L", centre, rot=rot, t=.28, wait=.36, linear=True, tag=f"align {axis}")
         p.grip("L", 53)
         p.move("L", centre+[0, 0, 54], rot=rot, t=.64, linear=True)
+        # Follow the hands back to the console. The right hand can press
+        # GO without reaching across the stick or blocking the camera.
         p.look("drop key")
-        button = p.pose("Crane/Button")[:3, 3]
-        p.move("L", button+[-5, 0, 63], gap=2, rot=rot, t=.96, linear=True)
-        p.move("L", button+[-5, 0, 16.3], rot=rot, t=.8, linear=True, tag="press")
-        p.move("L", button+[-5, 0, 67], rot=rot, t=.56, linear=True)
-        p.look("follow claw")
         p.home("L", t=2.04)
+        button = p.pose("Crane/Button")[:3, 3]
+        p.move("R", button+[-5, 0, 63], gap=2, rot=rot, t=2.28, tag="over button")
+        p.move("R", button+[-5, 0, 16.3], rot=rot, t=.8, linear=True, tag="press")
+        p.move("R", button+[-5, 0, 67], rot=rot, t=.56, linear=True)
+        p.look("follow claw")
+        p.home("R", t=2.04)
         p.hold(3.88, tag="carry")
         p.hold(2.68, tag="over chute")
         p.look("return bin")

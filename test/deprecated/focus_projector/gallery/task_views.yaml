@@ -1,0 +1,14 @@
+focus_projector:
+  title: 调清旅行幻灯
+  seed: 2
+  goal: 家人想看旅行幻灯，把幕布上的画面调清楚，投影机和幕布留在原位。
+  initial: 投影机顶上有只带橙色标记的旋钮。幕布上有一幅模糊的湖景。
+  shots:
+    - anchor: Screen
+      target: [0, 0, 220]
+      offset: [-355, 18, 51]
+      caption: 远山、湖面和小船糊在一起，光看这幅图分不清该往哪边调。
+    - anchor: Projector/Body
+      target: [40, -51, 108]
+      offset: [-110, 51, 132]
+      caption: 看着幕布试转调焦轮，比较字的轮廓和山脊上的雪线。

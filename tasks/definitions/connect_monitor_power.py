@@ -7,7 +7,9 @@ from env.object_language import describe
 from env.seed import sample_choice, sample_xy
 from tasks.core.base_task import BaseTask, Config, Outcome, StableRelease, body_pose, local_frame
 from tasks.core.base_task import report_contacts, select_variant
+from tasks.core.cable_surface import attach_cable_surfaces
 from tasks.core.contact_sensors import Contacts
+from tasks.core.settling import settle_bodies
 from tasks.core.transfer_task import WorkstationConfig, arrange, corner_motion_mm
 
 
@@ -80,6 +82,15 @@ class ConnectMonitorPower(BaseTask):
         self._grip = local_frame(plug, "Grip")
         report_contacts(plug)
 
+    def settle(self, simulation, steps):
+        # Each link starts at a pivot. Track both ends via the next pivot
+        # and the adapter, ignoring axial rotation of the round cable.
+        lead = {name: 0. for name in simulation.scene.rigid_objects if name.startswith("/World/Lead/Cord")}
+        lead.update({"/World/Lead/Plug": 40., "/World/Lead/Adapter": 95.})
+        attach_cable_surfaces(simulation, self.objects["Lead"], {"Cord": .042},
+                              jacket="Insulation", direction=-1)
+        settle_bodies(simulation, steps, lead)
+
     def _reset(self, simulation):
         bodies = simulation.scene.rigid_objects
         self._monitor = bodies["/World/Monitor"]
@@ -118,7 +129,10 @@ class ConnectMonitorPower(BaseTask):
         p.grip("L", 25.5, t=.36, wait=.2, tag="unload grip")
         p.grip("L", 43., t=.52, wait=.56, tag="release plug")
         tcp = p.chains["L"].fk(p.current("L")[:6])
-        p.move("L", tcp[:3, 3] - (55, 0, 9), rot=tcp[:3, :3], linear=True, t=.92, tag="clear plug")
+        # Tilt the open pads down as the wrist backs out. Holding the
+        # insertion angle folds the wrist against the forearm at near ports.
+        withdraw = p.rotation("y", 8.) @ tcp[:3, :3]
+        p.move("L", tcp[:3, 3] - (55, 0, 9), rot=withdraw, linear=True, t=.92, tag="clear plug")
 
     def _evaluate(self):
         limits = self.config.success

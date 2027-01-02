@@ -1,0 +1,14 @@
+fit_polarizer:
+  title: 给相机装偏振镜
+  seed: 42
+  goal: 准备隔着橱窗拍照，把偏振镜装上相机，普通减光镜留在托盘里。
+  initial: 托盘里有两片相似的灰色滤镜，手机亮着白屏，旁边放着一台镜头朝上的相机。
+  shots:
+    - anchor: Tray
+      target: [0, 0, 21]
+      offset: [-67, -36, 238]
+      caption: 从软木托盘上看，两片滤镜都呈烟灰色。
+    - anchor: Camera
+      target: [0, 0, 80]
+      offset: [-110, 45, 159]
+      caption: 镜头前缘有一圈略高的卡座，用来放入滤镜。

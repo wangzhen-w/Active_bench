@@ -1,0 +1,14 @@
+mark_tube_leak:
+  title: 标出内胎漏点
+  seed: 20
+  goal: 这条自行车内胎总是慢慢漏气，帮我找到漏气的地方，用黄色蜡笔做个记号。
+  initial: 稍充了气的自行车内胎平放在工作台上，旁边是一盆清水和一支黄色轮胎蜡笔。
+  shots:
+    - anchor: Basin
+      target: [-18, 182, 35]
+      offset: [296, -33, 384]
+      caption: 内胎平放在盆旁，气门嘴朝着内圈。
+    - anchor: Chalk
+      target: [0, 0, 46]
+      offset: [-122, 104, 98]
+      caption: 拿住蜡笔的防滑笔套，用露出的笔尖在橡胶上标记。

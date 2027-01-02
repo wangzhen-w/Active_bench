@@ -1,0 +1,7 @@
+coffee_doser:
+  name: [coffee bean dispenser, whole-bean doser]
+  color: [green, dark teal]
+  material: [brushed metal trim, clear plastic drawer, ivory lever]
+  size: [countertop]
+  shape: [rectangular dispenser, narrow front window]
+  function: [portioning coffee beans]

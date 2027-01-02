@@ -10,7 +10,8 @@ from zipfile import ZIP_DEFLATED, ZIP_STORED, ZipFile
 import yaml
 
 from code_assets_gen.scene_materials import SURFACES
-from test.gallery.build_task_gallery import LABELS, STATES
+from tasks.categories import CATEGORY_BY_CUE, CATEGORY_LABELS
+from test.gallery.build_task_gallery import STATES
 from test.gallery.build_task_gallery import build as task_gallery
 from test.gallery.material_gallery import assemble as material_gallery
 from test.gallery.object_gallery import assemble as object_gallery
@@ -42,10 +43,11 @@ def assemble(root, webm=False):
         path = folder/"views.json"
         record = json.loads(path.read_text(encoding="utf-8"))
         shot = record["shots"][spec.get("highlight", 1)-1]
-        data["tasks"].append(dict(id=name, kind=LABELS[record["kind"]], title=record["title"],
+        category = CATEGORY_BY_CUE[record["kind"]]
+        data["tasks"].append(dict(id=name, kind=CATEGORY_LABELS[category], title=record["title"],
                                   seed=record["seed"], goal=spec["goal"], initial=spec["initial"],
                                   cue=shot["file"], caption=shot["caption"], state=STATES[shot["state"]]))
-        counts[record["kind"]] += 1
+        counts[category] += 1
         files.extend([path, *(folder/(k+".png") for k in record["cameras"]),
                       *(folder/v["file"] for v in record["shots"])])
         files.extend(folder/v["file"] for v in record.get("examples", {}).values())

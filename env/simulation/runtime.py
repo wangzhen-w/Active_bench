@@ -177,6 +177,7 @@ class SimulationRuntime:
         self.physics_steps = 0
         self._time_origin = context.current_time
         self._joint_compensators = []
+        self._visual_updates = []
         self._initial_state = None
 
     @classmethod
@@ -255,7 +256,13 @@ class SimulationRuntime:
     def current_time(self):
         return self.context.current_time - self._time_origin
 
+    def add_visual_update(self, update):
+        """Refresh geometry from the last completed physics step before each exposure."""
+        self._visual_updates.append(update)
+
     def render(self):
+        for update in self._visual_updates:
+            update()
         self.context.render()
 
     def step(self, *, render=True, on_render=None):
@@ -283,6 +290,7 @@ class SimulationRuntime:
         return rendered
 
     def stop(self):
+        self._visual_updates.clear()
         self.context.clear_all_callbacks()
         self.context.clear_instance()
         self.context.stop()

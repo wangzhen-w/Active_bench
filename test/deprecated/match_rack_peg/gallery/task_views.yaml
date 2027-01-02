@@ -1,0 +1,10 @@
+match_rack_peg:
+  title: 给木架补一根销
+  seed: 0
+  goal: 把木架缺的那根销补好，插到底后和旁边的旧销一样高。
+  initial: 孔口一样大，孔底多深却很难看清。手边有三根不同长度的木销。
+  shots:
+    - anchor: Rail
+      target: [0, 35, 75]
+      offset: [-166, 65, 96]
+      caption: 窄尺抵到孔底时，孔沿对应的刻度就是埋在木架里的长度。

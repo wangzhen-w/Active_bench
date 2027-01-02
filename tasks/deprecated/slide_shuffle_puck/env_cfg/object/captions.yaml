@@ -1,0 +1,21 @@
+lane_shuffleboard:
+  name: [tabletop shuffleboard, puck board]
+  color: [warm blond, navy and maple]
+  material: [lacquered maple, rubber feet]
+  size: [tabletop, about half a metre long]
+  shape: [a long rectangle, a low raised rim]
+  function: [playing shuffleboard, aiming at a bull's-eye]
+shuffle_puck/red:
+  name: [red puck, scoring puck]
+  color: [red, scarlet and silver]
+  material: [steel, a coloured plastic cap]
+  size: [palm-sized]
+  shape: [a squat cylinder, a round disc]
+  function: [sliding down a lane, scoring a point]
+shuffle_puck/blue:
+  name: [blue puck, practice puck]
+  color: [blue, blue and silver]
+  material: [steel, a coloured plastic cap]
+  size: [palm-sized]
+  shape: [a squat cylinder, a round disc]
+  function: [sliding down a lane, practising a shot]

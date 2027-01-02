@@ -19,7 +19,7 @@ class Surface:
 
 # Dry indoor surfaces. Pair coefficients use PhysX's default arithmetic mean unless
 # the other body specifies a higher-priority combine mode. These are engineering
-# priors, not measurements of the pictured products. See docs/materials.md.
+# priors, not measurements of the pictured products.
 WOOD = Surface(690, .48, .34, .12)
 PAINT = Surface(1250, .48, .34, .07)
 PLASTIC = Surface(1050, .42, .30, .14)

@@ -1,0 +1,7 @@
+chill_unsealed_jar:
+  panels: {cue: right}
+  seed: 1
+  note: 靠近这排果酱罐，第一只盖子按不动，第二只中央一按就陷下去，松手又弹回来。把这罐果酱平稳放上冰袋。
+  moments:
+    - ["press 1", -3, "第二只盖子中间凹了下去"]
+    - ["clear jar", -3, "没封住的那罐放进保冷盒"]

@@ -1,0 +1,16 @@
+instruction: This bicycle tube loses air slowly. Find the puncture and mark the spot with the yellow tyre crayon.
+max_steps: 2550
+room: maker_workshop
+objects:
+  Basin: {asset: wash_basin, position: [-0.133, -0.157, 0.76504]}
+  Tube: {asset: cycle_tube, position: [-0.180, 0.257, 0.7831]}
+  Stand: {asset: chalk_holder, position: [0.084, -0.333, 0.76504]}
+  Chalk: {asset: tyre_chalk, position: [0.084, -0.333, 0.77410]}
+cue:
+  kind: tool
+  description: Air escaping from a pinhole becomes visible as a stream of bubbles when that section goes under water.
+success:
+  pressure_n: 0.045
+  mark_mm: 20
+  spread_mm: 20
+  stable_s: 0.32

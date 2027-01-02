@@ -1,0 +1,14 @@
+set_water_hardness:
+  title: 给咖啡机设置水硬度
+  seed: 11
+  goal: 按杯里这份水的硬度设置好咖啡机并保存。水别洒出来，试纸用完放回座里。
+  initial: 咖啡机的水硬度设置界面亮着，旁边放着一杯水和一支带橙色把手的试纸。
+  shots:
+    - anchor: Holder
+      target: [-10, 0, 16]
+      offset: [-40, -16, 123]
+      caption: 试纸座上有四组比色样例，从一格红到四格红分别对应一至四档。
+    - anchor: Machine
+      target: [-48, 0, 191]
+      offset: [-65, 0, 152]
+      caption: 面板上的亮条指示当前档位，确认键把选好的档位存进咖啡机。

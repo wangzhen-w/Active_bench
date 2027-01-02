@@ -1,0 +1,34 @@
+instruction: Slide the loose blue block out of the tower and lay it crosswise on top. Keep the other blocks in place.
+max_steps: 1100
+objects:
+  BaseA: {asset: beech_stack_block, position: [-0.088, 0.021, 0.76504], yaw: 90}
+  BaseB: {asset: beech_stack_block, position: [-0.060, 0.021, 0.76504], yaw: 90}
+  BaseC: {asset: beech_stack_block, position: [-0.032, 0.021, 0.76504], yaw: 90}
+  SecondA: {asset: beech_stack_block, position: [-0.060, -0.007, 0.78708]}
+  SecondB: {asset: beech_stack_block, position: [-0.060, 0.021, 0.78708]}
+  SecondC: {asset: beech_stack_block, position: [-0.060, 0.049, 0.78708]}
+  BlueA: {asset: blue_stack_block, position: [-0.088, 0.021, 0.80912], yaw: 90}
+  BlueB: {asset: blue_stack_block, position: [-0.060, 0.021, 0.80912], yaw: 90}
+  BlueC: {asset: blue_stack_block, position: [-0.032, 0.021, 0.80912], yaw: 90}
+  FourthA: {asset: beech_stack_block, position: [-0.060, -0.007, 0.83116]}
+  FourthB: {asset: beech_stack_block, position: [-0.060, 0.021, 0.83116]}
+  FourthC: {asset: beech_stack_block, position: [-0.060, 0.049, 0.83116]}
+  TopA: {asset: beech_stack_block, position: [-0.088, 0.021, 0.85320], yaw: 90}
+  TopB: {asset: beech_stack_block, position: [-0.060, 0.021, 0.85320], yaw: 90}
+  TopC: {asset: beech_stack_block, position: [-0.032, 0.021, 0.85320], yaw: 90}
+cue:
+  kind: probe
+  description: Which block slides furthest after a brief tap on the end?
+success:
+  contact_n: 0.01
+  support_n: 0.14
+  lift_mm: 35
+  offset_mm: 7
+  height_mm: 2.0
+  tilt_deg: 5
+  heading_deg: 7
+  other_block_mm: 8
+  tower_mm: 5
+  linear_mm_s: 3
+  angular_rad_s: 0.12
+  stable_s: 0.45

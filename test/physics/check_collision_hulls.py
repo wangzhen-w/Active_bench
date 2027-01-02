@@ -6,7 +6,7 @@ import numpy as np
 from scipy.spatial import ConvexHull
 
 from env.simulation.runtime import application
-from tasks.registry import list_tasks, load_task
+from tasks.registry import SUITES, list_tasks, load_task
 from test.layouts.bank import seeds_for
 
 
@@ -103,9 +103,9 @@ def check(name):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("task", help="Task ID, core or all")
+    parser.add_argument("task", help=f"Task ID or suite ({', '.join(SUITES)})")
     parser.add_argument("--renderer-gpu", type=int, default=0)
     args = parser.parse_args()
     with application(args.renderer_gpu):
-        for task_name in list_tasks(args.task) if args.task in ("core", "all") else [args.task]:
+        for task_name in list_tasks(args.task) if args.task in SUITES else [args.task]:
             check(task_name)

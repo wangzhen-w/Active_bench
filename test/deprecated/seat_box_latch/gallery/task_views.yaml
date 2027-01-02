@@ -1,0 +1,14 @@
+seat_box_latch:
+  title: 调好首饰盒的扣座
+  seed: 6
+  goal: 调整铜扣座，让首饰盒能合上并保持闭合。
+  initial: 盒盖靠弹簧撑开，盒沿上有一只带长孔的黄铜扣座。
+  shots:
+    - anchor: Case/Box
+      target: [-62, 0, 65]
+      offset: [-164, 37, 112]
+      caption: 从盒子前侧观察扣针和扣座之间的距离。
+    - anchor: Pad
+      target: [-26, 0, 8]
+      offset: [-67, 82, 123]
+      caption: 印色垫伸进盒盖下，扣针沾上红色后能在铜片上留下接触印。

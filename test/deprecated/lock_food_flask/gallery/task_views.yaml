@@ -1,0 +1,14 @@
+lock_food_flask:
+  title: 锁紧保温饭罐
+  seed: 8
+  goal: 把饭罐盖锁好，装进包里也不会松脱。
+  initial: 饭罐的盖子已经放上去，银色钢圈上还露着一段橙色边。
+  shots:
+    - anchor: Flask
+      target: [0, 0, 108]
+      offset: [-175, 74, 80]
+      caption: 从侧面能看见盖子露出钢圈多少。
+    - anchor: Lid
+      target: [0, 0, 19]
+      offset: [-91, 0, 209]
+      caption: 旋钮旁有锁紧方向的箭头，卡槽在罐口里面。

@@ -1,0 +1,14 @@
+lunch_flask:
+  name: [food flask, insulated lunch pot]
+  color: [deep green, teal]
+  material: [stainless steel, rubber]
+  size: [half litre]
+  shape: [cylinder with a wide neck]
+  function: [keeping lunch warm]
+flask_lid:
+  name: [twist lid, food flask cap]
+  color: [cream, orange]
+  material: [moulded plastic, rubber]
+  size: [palm sized]
+  shape: [round cap with a thick knob]
+  function: [closing a food flask]

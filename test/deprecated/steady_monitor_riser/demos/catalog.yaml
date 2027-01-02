@@ -1,6 +1,0 @@
-steady_monitor_riser:
-  seed: 3
-  note: 轻压翘起的左前角，观察水平仪里的红珠是否回到中心。扶稳架子，把楔垫从侧面送入右后脚下。
-  moments:
-    - ["level L",-4,"轻压前，红珠滚向右后方"]
-    - ["seat wedge",-2,"楔面刚好抵住架脚"]

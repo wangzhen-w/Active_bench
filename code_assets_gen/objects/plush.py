@@ -13,11 +13,11 @@ from .plush_skin import Pattern
 
 # Dye colours for the main pile, contrasting panels and trim, then the cut size.
 KINDS = {
-    "bear": ("cd8950", "ffe4c2", "00c5cd", 1.),
-    "bunny": ("f7aeb9", "ffe9d7", "df536c", .90),
-    "cat": ("f9ebd5", "ed9551", "825444", .94),
-    "penguin": ("91b4e3", "fff4df", "ffb434", .97),
-    "frog": ("a1d5a2", "f4ebc3", "49845a", .93),
+    "bear": ("bd7235", "ffe6bc", "00c9cf", 1.),
+    "bunny": ("f881a6", "fff2df", "df536c", .90),
+    "cat": ("fff3da", "ee8335", "493c42", .94),
+    "penguin": ("284874", "fff4df", "ffb022", .97),
+    "frog": ("72be7d", "f4ebc3", "49845a", .93),
 }
 
 REFERENCES = [
@@ -91,7 +91,9 @@ def make(kind):
               "pile move with it. Original grey velboa swatch generated with OpenAI ImageGen. "
               "Fibre lengths and dye colours are estimates.", ESTIMATES], REFERENCES)
     stage = Usd.Stage.Open(str(m.path / "object.usda"))
-    stage.GetDefaultPrim().GetAttribute("physxRigidBody:angularDamping").Set(1.6)
+    # The long, floppy ears dissipate energy when a rabbit rolls over.
+    rotation_loss = 2.2 if kind == "bunny" else 1.6
+    stage.GetDefaultPrim().GetAttribute("physxRigidBody:angularDamping").Set(rotation_loss)
     if kind != "bear":
         coats(stage)
     stage.GetRootLayer().Save()

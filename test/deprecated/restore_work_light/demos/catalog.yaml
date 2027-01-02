@@ -1,0 +1,6 @@
+restore_work_light:
+  seed: 7
+  note: 把第一支保险管架上黄色测试器，指示灯没有反应。放回原处再试第二支，绿灯亮了。把这支装到工作灯的空座里。
+  moments:
+    - ["read Second", -4, "同样搭住两端，这次绿灯亮了"]
+    - ["work light on", -6, "工作灯重新照亮台面"]

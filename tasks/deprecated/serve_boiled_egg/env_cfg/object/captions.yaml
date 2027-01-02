@@ -1,0 +1,14 @@
+breakfast_egg:
+  name: [egg, hen's egg]
+  color: [tan, light brown]
+  material: [a speckled shell, a red packing stamp]
+  size: [palm-sized]
+  shape: [oval, rounded at one end]
+  function: [serving breakfast]
+stoneware_egg_cup:
+  name: [egg cup, breakfast egg holder]
+  color: [blue, deep blue]
+  material: [glazed stoneware, a cream lip]
+  size: [small]
+  shape: [a round bowl, a flared foot]
+  function: [holding a boiled egg upright]

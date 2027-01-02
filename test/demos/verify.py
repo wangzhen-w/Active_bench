@@ -232,7 +232,7 @@ def viewing_guide(gallery, report):
         if gallery[flag]:
             links.append(f"[{title}]({path})")
     lines = [
-        "# Active Bench 主动视角任务录像",
+        "# Active Bench 主动感知任务录像",
         "",
         " · ".join(links),
         "",

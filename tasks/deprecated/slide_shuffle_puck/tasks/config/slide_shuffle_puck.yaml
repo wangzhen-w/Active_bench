@@ -1,0 +1,19 @@
+instruction: Slide the red puck so it comes to rest covering the white centre dot. Let go before the dark line.
+max_steps: 950
+objects:
+  Board: {asset: lane_shuffleboard, position: [0.005, 0, 0.76504]}
+  Blue: {asset: shuffle_puck/blue, position: [-0.201, 0.057, 0.78308]}
+  Red: {asset: shuffle_puck/red, position: [-0.201, -0.057, 0.78308]}
+cue:
+  kind: probe
+  description: How far does a known practice stroke glide on today's surface before it stops?
+success:
+  contact_n: 0.02
+  support_n: 0.35
+  dot_clearance_mm: 13
+  board_motion_mm: 5
+  height_mm: 1
+  tilt_deg: 5
+  linear_mm_s: 3
+  angular_rad_s: 0.08
+  stable_s: 0.5

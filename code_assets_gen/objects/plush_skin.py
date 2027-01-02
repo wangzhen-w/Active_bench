@@ -187,18 +187,29 @@ class Pattern:
             hem = np.cos(v)
         x = self.face(y, z) + .36 - 2.8*(np.cos(u)*hem)**.57
         self.cloth.grid("Patch", np.stack((x, y, z), axis=-1), patch=True)
+        if self.kind == "cat":
+            # Asymmetric charcoal panel from the kitten's dark ear over its crown.
+            z = 90 + 13.7*np.sin(v)
+            y = -self.radii(z)[1]*np.sin(.69-.36*np.sin(v)+.58*np.sin(u)*np.cos(v))
+            x = self.face(y, z) + .38 - 2.65*(np.cos(u)*np.cos(v))**.57
+            self.cloth.grid("Trim", np.stack((x, y, z), axis=-1), patch=True)
 
     def scarf(self):
         """Ribbed winter scarf tied over one shoulder. The ends have short tassels."""
         cloth = self.cloth
         u, v = np.meshgrid(np.linspace(-np.pi, np.pi, 97), np.linspace(-np.pi, np.pi, 25))
-        z = 39.5 + 2.2*np.sin(u) + 1.15*np.cos(3*u+.4) + 8.75*signed_power(np.sin(v), .65)
-        w = 3.65 + 5.6*signed_power(np.cos(v), .69) + .38*np.sin(2*v+4*u)
+        z = 39.5 + 2.2*np.sin(u) + 1.15*np.cos(3*u+.4) + 10.25*signed_power(np.sin(v), .65)
+        w = 4.3 + 5.7*signed_power(np.cos(v), .69) + .38*np.sin(2*v+4*u)
         p = np.stack((-(40+w)*np.cos(u), (42+w)*np.sin(u), z), axis=-1)
         cloth.grid("Trim", p)
-        cloth.pad("Trim", (-43.7, -23, 39.1), (9.2, 12, 9.6), (-14, 0, 21), shape=.8, count=28)
+        cloth.pad("Trim", (-43.7, -23, 39.1), (10.2, 13.5, 11.2), (-14, 0, 21), shape=.8, count=28)
         for x, y, roll, yaw in ((-47., -15., 27, 15), (-40., -32., -31, 32)):
-            cloth.pad("Trim", (x, y, 27.), (4.7, 8.3, 15.2), (roll, -4, yaw), shape=.63, taper=-.18)
+            angles = (roll, -4, yaw)
+            cloth.pad("Trim", (x, y, 27.), (4.9, 9., 15.2), angles, shape=.63, taper=-.18)
+            # Cream stripe knitted into each end just above the fringe.
+            angle = np.radians(roll)
+            hem = (x+.3, y+8*np.sin(angle), 27.-8*np.cos(angle))
+            cloth.pad("Cream", hem, (4.7, 8.4, 2.35), angles, shape=.48, taper=-.13)
             end = y + 14*np.sin(np.radians(roll))
             for d in range(-6, 7, 2):
                 x0 = x+1.2-d*np.sin(np.radians(yaw))

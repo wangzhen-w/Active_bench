@@ -1,0 +1,43 @@
+peg_rail/25: &peg_rail
+  name: [peg rail, wooden rack]
+  color: [dark brown, walnut-coloured]
+  material: [a pale beech peg, walnut block, brass screws]
+  size: [small]
+  shape: [rectangular rail, round socket]
+  function: [holding items on upright pegs]
+peg_rail/45: *peg_rail
+peg_rail/65: *peg_rail
+beech_pin/65: &pin
+  name: [peg, wooden pin]
+  color: [pale brown, honey-coloured]
+  material: [a satin beech finish, turned wood]
+  size: [short]
+  shape: [cylinder, chamfered foot]
+  function: [fitting a wooden rack]
+beech_pin/85:
+  <<: *pin
+  size: [medium]
+beech_pin/105:
+  <<: *pin
+  size: [long]
+pin_caddy:
+  name: [peg holder, bench caddy]
+  color: [brown, dark brown]
+  material: [three bored wooden pockets, rubber base]
+  size: [small]
+  shape: [rounded block]
+  function: [storing pegs upright]
+depth_rule:
+  name: [depth rule, measuring stick]
+  color: [yellow and silver, yellow-handled]
+  material: [a graduated steel blade, rubber grip]
+  size: [pocket]
+  shape: [slender]
+  function: [checking hole depth]
+rule_foot:
+  name: [rule stand, slotted base]
+  color: [blue, navy]
+  material: [an aluminium body, rubber sole]
+  size: [small]
+  shape: [rectangular]
+  function: [storing a rule upright]

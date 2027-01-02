@@ -1,16 +1,16 @@
-instruction: One play left. Please win the only bear wearing a turquoise scarf.
+instruction: One play left. Please win the brown bear with the turquoise scarf.
 max_steps: 1250
 room: arcade_hall
 table: robot_island
 objects:
-  Crane: {asset: claw_machine, position: [0.052, 0.156, 0.00004], yaw: -16}
+  Crane: {asset: claw_machine, position: [0.052, 0.0815, 0.00004], yaw: 0}
   # Positions of the loose toys are relative to the cabinet. The first four trade places.
   Bear: {asset: plush_bear, position: [0.145, -0.130, 0.772]}
   Kitten: {asset: plush_cat, position: [0.145, 0.016, 0.772]}
   Penguin: {asset: plush_penguin, position: [0.295, -0.130, 0.772]}
   Bunny: {asset: plush_bunny, position: [0.295, 0.016, 0.772]}
   Frog1: {asset: plush_frog, position: [0.082, -0.280, 0.776], yaw: -26}
-  Bunny2: {asset: plush_bunny, position: [0.201, -0.278, 0.776], yaw: 13}
+  Bunny2: {asset: plush_bunny, position: [0.201, -0.278, 0.776], yaw: -24}
   Kitten2: {asset: plush_cat, position: [0.326, -0.282, 0.776], yaw: -34}
   # Back row stands on the felt-covered step.
   Frog2: {asset: plush_frog, position: [0.481, -0.277, 0.829], yaw: 8}

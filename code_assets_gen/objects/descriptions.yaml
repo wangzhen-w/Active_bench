@@ -62,14 +62,15 @@ gallery_partition: A freestanding gallery partition with a shallow picture ledge
 gallery_partition/Frame: The linen faced panel, ash perimeter trim, ledge and weighted runners.
 gallery_partition/Hook: A brass picture hook with a raised retaining lip and countersunk fixing holes.
 framed_botanical: A framed botanical print with two cork-faced carrying handles, steel hangers and felt stand-offs.
-carom_table: A small pocketless billiards table with green baize, sight diamonds and four rubber feet.
-carom_ball: A polished red miniature carom ball.
+monitor_riser/adjustable: A beech monitor shelf on four adjustable feet with a mechanical ball level.
+desktop_monitor/portable: A compact black monitor on a brushed aluminium pedestal with a curved base.
+level_ball: A red enamelled steel ball which rolls in the level on the monitor shelf.
 claw_machine: A freestanding glass prize crane with a pivoting joystick, suspended three-finger grab, coin acceptor and a low retrieval hatch.
-plush_bear: A honey brown stuffed bear with a turquoise scarf, cream muzzle and stitched paws.
-plush_bunny: A peach pink velour rabbit with long ears and a small flower.
-plush_penguin: A blue stuffed penguin with flippers, a pale belly and tangerine beak.
+plush_bear: A honey brown teddy bear with a turquoise scarf, cream fringe stripes, round ears and a pale muzzle.
+plush_bunny: A rose pink velour rabbit with long ears and a small flower.
+plush_penguin: A navy blue stuffed penguin with flippers, a pale belly and tangerine beak.
 plush_frog: A mint green plush frog with embroidered eyes, a wide smile and webbed feet.
-plush_cat: A cream calico kitten with triangular ears, a stitched smile and a curled tail.
+plush_cat: A cream calico kitten with ginger and charcoal ears, a stitched smile and a curled tail.
 claw_machine/Case: Cabinet with steel feet, window frames, a display shelf, decorated canopy and a padded prize floor with an open chute.
 claw_machine/Bridge: A travelling bridge with end trucks on two parallel rails.
 claw_machine/Trolley: The motorised winch carriage with a cable fairlead.
@@ -81,19 +82,26 @@ claw_machine/Button: Translucent illuminated drop pushbutton with a spring retur
 claw_machine/Flap: A top-hinged smoked acrylic prize return door.
 door_station: A painted car door clamped face up on a padded workshop stand, with an overhead striped inspection lamp.
 dent_ring: An open red inspection ring with a raised grip and a soft non-marking edge.
-steel_work_pad: A satin stainless sheet bonded to a non-slip rubber backing, with rounded corners.
-cap_screw: A short stainless socket cap screw with a hexagonal recess and a fine thread.
-cycle_tube: A small partially inflated black bicycle inner tube, with raised mould lines and a brass car-type valve.
-cycle_tube/Arc: One hollow curved section of the butyl rubber tube.
-cycle_tube/Valve: A thickened rubber section with a nickel-tipped Schrader valve on the inner edge.
-wash_basin: A deep ivory enamel wash basin with a rolled teal rim, a rubber base ring and clean water.
-tyre_chalk: A yellow tyre marking crayon in a ribbed cylindrical jacket, with a short exposed tip.
-chalk_holder: A small weighted rubber-lined bench stand for a wax marking stick.
-inspection_torch: A black LED torch with an orange switch, ribbed grip and flat-sided anti-roll collars.
-parts_cup: A small orange soft-sided dish with a dark rubber liner for holding loose fasteners.
-wired_desktop: A small computer with an optical mouse, a compact keyboard and a folding webcam on matching black USB cables.
+inspection_torch: A black LED torch with an orange power button, ribbed grip and anti-roll collars.
+inspection_torch/Barrel: The body of a pocket torch, including the battery, reflector and LED.
+inspection_torch/Switch: An orange push-button with a white power symbol and short spring return.
+wired_desktop: A desktop workstation with a monitor, a wireless soundbar, an optical mouse, a compact keyboard and a webcam.
+wired_desktop/Fascia: A dark metal front plate with an angled lip, audio jack, power button and two data sockets.
+wired_desktop/PowerElbow: A low-profile right-angle barrel connector for the desktop power supply.
+wired_desktop/VideoElbow: A grey right-angle video connector in a moulded casing.
+wired_desktop/Cord: A length of round grey cable for power or video.
+wired_desktop/Grommet: A graphite desk cable entry with a narrow brushed metal rim.
+wired_desktop/Display: A slim charcoal monitor displaying a mountain lake, on a brushed metal desk stand.
+wired_desktop/Soundbar: A wireless desktop loudspeaker with a fabric grille, a metal volume wheel and twin rubber skids.
 wired_desktop/Mouse: A pearl grey optical mouse with a split shell, dark rubber scroll wheel and low-friction glides.
 wired_desktop/Webcam: A desktop webcam with a dark lens surround, microphone grille and hinged monitor clip folded into a stand.
 wired_desktop/Gland: A small flexible cable boot on the rear edge of the keyboard.
 wired_desktop/Plug: A black moulded USB-A plug with textured grip, strain relief and a nickel-plated shield.
 wired_desktop/Lead: A flexible length of round black USB cable with a soft polymer jacket.
+sewing_machine: A cream domestic sewing machine with a steel needle plate, stitch selector dials and a spool of burgundy thread.
+pivot_nut: A blackened steel hex nut with a threaded through-hole and turned chamfers.
+shear_pivot: The thumb side of a pair of bent-handle dressmaking shears with a threaded pivot bolt.
+shear_blade: The long finger loop and upper blade of a pair of fabric shears with an open pivot bore.
+folded_wool: A broad length of charcoal herringbone wool with a turned selvedge and an unfinished chalk curve.
+tailor_tape: A partly unwound yellow measuring tape with centimetre graduations and a brass tab.
+tailor_chalk: A triangular piece of ivory tailor's chalk with bevelled marking edges.

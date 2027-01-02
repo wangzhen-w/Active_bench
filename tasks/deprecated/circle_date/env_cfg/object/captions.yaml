@@ -1,0 +1,28 @@
+roller_marker:
+  name: [roller marker, refillable pen]
+  color: [ivory and navy, dark blue and cream]
+  material: [a textured rubber grip, a metal point]
+  size: [handheld]
+  shape: [rounded square barrel, tapered nose]
+  function: [writing in broad strokes]
+pen_organizer:
+  name: [pen stand, pen organizer]
+  color: [teal, blue-green]
+  material: [moulded plastic, a metallic trim strip]
+  size: [desktop]
+  shape: [three pen sockets, a rectangular plinth]
+  function: [keeping pens upright]
+month_planner:
+  name: [June planner, desk calendar]
+  color: [cream, ivory]
+  material: [a linen cover, paper sheets]
+  size: [desktop]
+  shape: [rectangular pad, seven columns]
+  function: [scheduling appointments]
+canary_jotter:
+  name: [notepad, memo pad]
+  color: [yellow, pale yellow]
+  material: [a dark cover, paper sheets]
+  size: [small]
+  shape: [rectangular stack of leaves]
+  function: [jotting notes]

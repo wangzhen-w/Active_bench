@@ -1,0 +1,22 @@
+instruction: Put the spare battery in one of the tool caddy's end pockets and hang the caddy level on the peg.
+max_steps: 1700
+objects:
+  Caddy: {asset: swing_tool_caddy, position: [-0.191, 0.000, 0.76504]}
+  Pack:  {asset: cordless_tool_pack, position: [-0.302, -0.069, 0.76504]}
+  Stand: {asset: bench_peg_stand, position: [0.012, 0.005, 0.76504]}
+cue:
+  kind: probe
+  description: Which end of the caddy rises higher when the handle takes its weight?
+success:
+  contact_n: 0.03
+  pack_support_n: 0.4
+  peg_support_n: 2.0
+  lift_mm: 25
+  edge_tolerance_mm: 0.15
+  peg_mm: 9
+  height_mm: 2.5
+  tilt_deg: 4
+  stand_motion_mm: 4
+  linear_mm_s: 3
+  angular_rad_s: 0.12
+  stable_s: 0.5

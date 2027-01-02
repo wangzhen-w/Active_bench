@@ -1,0 +1,21 @@
+instruction: Top up the stopped air compressor's oil to the green band. Leave the dipstick fully seated.
+max_steps: 1750
+room: maker_workshop
+objects:
+  Compressor: {asset: compressor_pump, position: [-0.070, 0.0, 0.76504]}
+  Dipstick: {asset: oil_dipstick, position: [-0.119, -0.076, 0.78720]}
+  Wiper: {asset: dipstick_wiper, position: [-0.125, -0.236, 0.76504]}
+cue:
+  kind: tool
+  description: Splash clings to the dipstick above the oil. A fresh film shows the actual level. The first press can fill part of the supply hose before oil reaches the crankcase.
+success:
+  contact_n: 0.018
+  seat_load_n: 0.31
+  skid_load_n: 26.0
+  offset_mm: 2.9
+  height_mm: 0.85
+  tilt_deg: 3.0
+  half_band_mm: 2.5
+  linear_mm_s: 3.0
+  angular_rad_s: 0.10
+  stable_s: 0.5

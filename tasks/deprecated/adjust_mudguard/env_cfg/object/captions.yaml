@@ -1,0 +1,7 @@
+scooter_wheel:
+  name: [scooter wheel, wheel assembly]
+  color: [black and orange, dark blue]
+  material: [rubber tyre, metal stand, plastic mudguard]
+  size: [small]
+  shape: [round wheel, curved guard]
+  function: [checking the fit of a mudguard]

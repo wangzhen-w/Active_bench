@@ -173,7 +173,8 @@ def suspension(vehicle, head, stage):
 def merchandising(machine, base):
     """Sewn display stock tethered to the canopy, outside the playable bay."""
     for i, (kind, coat, x, y, scale, turn) in enumerate([
-        ("bear", "toffee", 184, 275, 1.46, -74),
+        # Reserve the brown coat for the one bear on the prize bed.
+        ("bear", "blue", 184, 275, 1.46, -74),
         ("bear", "pink", 95, 128, 1.64, -36),
         ("bunny", "cream", 105, -16, 1.25, -11),
         ("bunny", "pink", 108, -135, 1.13, 12),

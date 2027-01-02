@@ -7,7 +7,7 @@ from unittest.mock import patch
 
 import numpy as np
 
-from tasks.definitions.play_claw_machine import CraneController, layout
+from tasks.definitions.play_claw_machine import FRONT, CraneController, layout
 from test.layouts.bank import seeds_for
 from test.physics.fixtures import Episode, pose
 
@@ -72,7 +72,8 @@ class Controls(unittest.TestCase):
         self.assertAlmostEqual(span, winch.take_up_mm)
         self.assertLess(span, winch.cable_mm)
         self.assertLess(opening, 0.)
-        for _ in range(70):
+        # The main lift overlaps the final part of jaw closure.
+        for _ in range(90):
             _, span, opening = winch.advance(dt, np.zeros(2), 0., span)
         self.assertAlmostEqual(opening, 0)
         self.assertLess(span, winch.take_up_mm)
@@ -90,6 +91,55 @@ class Controls(unittest.TestCase):
 
 @unittest.skipUnless(find_spec("pxr"), "Use bash scripts/usd_python.sh")
 class Cabinet(unittest.TestCase):
+    def test_console_faces_player_and_side_view_separates_the_two_rows(self):
+        from env.camera.config import load_config
+        from test.demos.kinematics import TABLE_HEIGHT, offline_chains
+        from test.demos.views import load_views
+
+        camera = load_config().cameras["cam_head"]
+        half = np.asarray(camera.resolution) / 2
+        focal = half / np.tan(np.radians(camera.fov) / 2)
+        head = offline_chains()["C"]
+        views = load_views("play_claw_machine")
+        for seed in seeds_for("play_claw_machine"):
+            with self.subTest(seed=seed):
+                e = Episode("play_claw_machine", seed)
+                case = e.start["Crane/Case"]
+                np.testing.assert_allclose(case[:3, :3], np.eye(3), atol=1e-6)
+                controls = [e.start[name][1, 3] for name in ("Crane/Button", "Crane/Stick")]
+                self.assertLessEqual(abs(np.mean(controls)), .0071)
+                models = e.task.config.objects
+                self.assertEqual([k for k, v in models.items() if v.asset == "plush_bear"], ["Bear"])
+
+                # Compare the same nominal seats at plush mid-height, independent
+                # of which toy occupies them or how it tips while settling.
+                seats = 1000 * np.array([models[k].position for k in FRONT])
+                seats += 1000 * case[:3, 3] + [0., 0., 50. - TABLE_HEIGHT]
+                for name in ("front glass", "side glass"):
+                    eye = head.fk(views[name]["q"][-1])
+                    rays = (seats-eye[:3, 3]) @ eye[:3, :3]
+                    self.assertTrue(np.all(rays[:, 2] < 0))
+                    centres = focal * rays[:, :2] / -rays[:, 2:]
+                    self.assertTrue(np.all(abs(centres) < half))
+                    separation = abs(centres[:2, 0] - centres[2:, 0])
+                    if name == "front glass":
+                        self.assertLess(separation.max(), 16.)
+                    else:
+                        self.assertGreater(separation.min(), 36.)
+
+    def test_canopy_bears_cannot_match_the_prize_description(self):
+        episode = Episode("play_claw_machine")
+        case = episode.stage.GetPrimAtPath("/World/Crane/Case")
+        # Samples on the roof use the same scarf as the prize. They have to
+        # stay visually distinct even from above the glass.
+        bears = [child for child in case.GetChildren()
+                 if any(spec.layer.realPath.endswith("/plush_bear/display.usda") for spec in child.GetPrimStack())]
+        self.assertTrue(bears)
+        for bear in bears:
+            coat = bear.GetVariantSet("coat")
+            self.assertIn(coat.GetVariantSelection(), coat.GetVariantNames())
+            self.assertIn(coat.GetVariantSelection(), {"cream", "blue", "pink", "mint"})
+
     def test_cabinet_is_floor_loaded_and_all_prizes_are_free(self):
         from pxr import UsdPhysics
 

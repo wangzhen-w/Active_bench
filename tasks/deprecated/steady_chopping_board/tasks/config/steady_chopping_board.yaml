@@ -1,0 +1,20 @@
+instruction: The chopping board rocks. Shim it level so all four feet bear weight. Return any utensils to their original places.
+max_steps: 1630
+room: pantry_studio
+objects:
+  Board: {asset: chopping_block, position: [-0.043, 0., 0.76506]}
+  Spatula: {asset: offset_spatula, position: [-0.185, -0.246, 0.76506]}
+  Shim: {asset: board_shim, position: [-0.187, 0.248, 0.76506]}
+cue:
+  kind: tool
+  description: The front feet are recessed. A thin blade slips past one and stops against the other. The difference in travel reveals which corner needs packing.
+success:
+  contact_n: 0.025
+  load_n: 0.20
+  height_mm: 0.9
+  edge_tolerance_mm: 1.5
+  motion_mm: 8
+  tilt_deg: 0.55
+  stable_s: 0.56
+  linear_mm_s: 4
+  angular_rad_s: 0.09

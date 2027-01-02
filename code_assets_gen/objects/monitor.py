@@ -9,12 +9,12 @@ from math import cos, radians, sin
 
 from manifold3d import Manifold
 import numpy as np
-from pxr import Gf, UsdGeom, UsdPhysics
+from pxr import Gf, Sdf, Usd, UsdGeom, UsdPhysics
 from scipy.spatial.transform import Rotation
 
 from .craft import ABS, ALUMINIUM, BEECH, ESTIMATES, disk, smooth_turns, text_solid
 from .instrument_parts import Assembly
-from .model import Model, box, face, plate, shaft, union
+from .model import Model, _physx, box, face, plate, shaft, union
 from .trim import data_plate, place, ring, screws, sticker, surround
 
 SOURCES = [ABS, ALUMINIUM, BEECH]
@@ -315,12 +315,14 @@ def keyboard():
 
 
 CABLE_NOTES = [ESTIMATES, "Short output cord and unpowered adapter for testing mechanical mating.",
-               "Jacket modelled as short massive links and cone-limited spherical joints.",
+               "Wound flexible PVC lead. Each jacket section has mass, torsional drag and bend resistance.",
+               "Residual set from coiling, bending stiffness and damping are estimates for a stranded cord.",
+               "Bending resistance increases near the moulded strain reliefs. The plugs do not swivel freely.",
                "Each pivot ball fits in the next jacket. Capsule contacts cover both ends of every link.",
                "Adjacent ends share a joint. Other cable contacts and gravity remain active.",
                "Tip holes and cable overmould ribbing are represented by their outer contact envelope."]
-PITCH = 24.
-RADIUS = 2.7
+PITCH = 13.
+RADIUS = 2.45
 
 
 def _plug():
@@ -387,12 +389,27 @@ def _accessories():
     smooth_turns(segment, "Insulation")
     segment.capsule_collider("Cable", (-PITCH/2, 0, 0), RADIUS, PITCH, "Jacket")
     segment.export(CABLE_NOTES, [ABS])
+    layer = Usd.Stage.Open(str(segment.path/"object.usda"))
+    root = layer.GetDefaultPrim()
+    root.CreateAttribute("cable:pitch", Sdf.ValueTypeNames.Double).Set(PITCH*.001)
+    root.CreateAttribute("cable:radius", Sdf.ValueTypeNames.Double).Set(RADIUS*.001)
+    layer.GetRootLayer().Save()
 
     m = Model(LEAD+"/Adapter", "Adapter")
     _paint(m)
-    m.part("Housing", plate(45, 0, 15., 78., 49., 26., 6., 2.), "Shell")
+    m.material("Alloy", (.54, .55, .56), .3, .86, 7800.)
+    # A detachable mains lead fits the recessed figure-eight inlet on the
+    # other end. Only the low-voltage output is being fitted here.
+    housing = plate(45, 0, 15., 78., 49., 26., 6., 2.)
+    recess = face(82, 0, 15, 15., 24., 14., 4.)
+    m.part("Housing", housing - recess, "Shell")
+    wells = union(shaft(82, y, 15, 4.2, 13) for y in (-4., 4.))
+    m.part("Inlet", face(79, 0, 15, 9., 23.9, 13.9, 3.95) - wells, "Ink")
+    m.part("AC", union(shaft(78.5, y, 15, 1.14, 6.) for y in (-4., 4.)), "Alloy")
+    m.detail("InletRim", place(surround(21.8, 11.8, 3.7, .38, .35), (83.52, 0, 15), "x"), "Shell")
     m.collider("Housing", (45., 0, 15.), (78., 48., 26.), "Shell")
     m.part("Gland", shaft(3., 0, 11., 4., 6.), "Feet")
+    m.detail("Boot", union(shaft(x, 0, 11., 4.3 + .1*x, .82) for x in (1., 2.8, 4.6)), "Feet")
     m.collider("Gland", (3., 0, 11.), (6., 8., 8.), "Feet")
     m.part("Ribs", union(plate(x, 0, 28.45, 2., 35., .9, .87, .17) for x in range(57, 80, 4)), "Ink")
     m.part("Rating", text_solid("DC", 4.).rotate((0, 0, -90)).translate((35., 0, 28.)), "Pearl")
@@ -406,17 +423,33 @@ def _accessories():
     m.export(CABLE_NOTES, [ABS])
 
 
-def _flex(stage, first, second, local_a, local_b):
-    joint = UsdPhysics.SphericalJoint.Define(stage, second.GetPath().AppendChild("Flex"))
+def _flex(stage, first, second, local_a, local_b, turn, *, relief, at_brick=False):
+    """Lock separation, then resist twist and both bends about the wound rest shape."""
+    joint = UsdPhysics.Joint.Define(stage, second.GetPath().AppendChild("Flex"))
     joint.CreateBody0Rel().SetTargets([first.GetPath()])
     joint.CreateBody1Rel().SetTargets([second.GetPath()])
     joint.CreateLocalPos0Attr(Gf.Vec3f(*(np.array(local_a)*.001)))
     joint.CreateLocalPos1Attr(Gf.Vec3f(*(np.array(local_b)*.001)))
-    joint.CreateAxisAttr("X")
-    joint.CreateConeAngle0LimitAttr(36.)
-    joint.CreateConeAngle1LimitAttr(36.)
+    joint.CreateLocalRot0Attr(Gf.Quatf(Gf.Rotation(Gf.Vec3d.ZAxis(), turn).GetQuat()))
+    if at_brick:
+        joint.CreateLocalRot1Attr(Gf.Quatf(0., 0., 0., 1.))
     joint.CreateCollisionEnabledAttr(False)
-    return joint
+    for axis in "XYZ":
+        lock = UsdPhysics.LimitAPI.Apply(joint.GetPrim(), "trans"+axis)
+        lock.CreateLowAttr(1.)
+        lock.CreateHighAttr(-1.)
+        stop = UsdPhysics.LimitAPI.Apply(joint.GetPrim(), "rot"+axis)
+        max_angle = 32. if axis == "X" else 22.
+        stop.CreateLowAttr(-max_angle)
+        stop.CreateHighAttr(max_angle)
+        # Gains stated per radian, converted to USD angular drive units.
+        spring = UsdPhysics.DriveAPI.Apply(joint.GetPrim(), "rot"+axis)
+        spring.CreateTypeAttr("force")
+        spring.CreateTargetPositionAttr(0.)
+        stiffness = .004 if axis == "X" else .019 * relief
+        damping = .00007 if axis == "X" else .000096 * relief
+        spring.CreateStiffnessAttr(radians(stiffness))
+        spring.CreateDampingAttr(radians(damping))
 
 
 def lead():
@@ -425,22 +458,32 @@ def lead():
     assembly = Assembly(LEAD, "Lead")
     parent = assembly.body("Plug")
     endpoint = local = np.array([-32., 0., 12.5])
-    # A slack U on the bench. The last segment arrives at the brick along +X.
-    turns = [0., 0., 0., 0., -25., -50., -75., -100., -125., -150., -175., -180., -180., -180.]
-    turns = [0., 0., *turns, -180., -180.]
+    # A loose return loop with unequal bows and a gradual entry into the bend.
+    # A stored coil relaxes when unpacked. Leave 85% of the turn as an
+    # estimated rest angle and let contact and elasticity set the final shape.
+    bow = np.sin(np.linspace(0., np.pi, 10))**2
+    curve = np.linspace(0., 1., 17, endpoint=False) + .5/17
+    bend = -180.*(curve - .45*np.sin(2*np.pi*curve)/(2*np.pi))
+    turns = [*(9.*bow), *bend, *(-180.+4.*bow)]
+    # The first few links flex less under load where the moulded sleeve ends.
+    relief = (1.75, 1.4, 1.15, 1.)
+    levels = np.full(len(turns)+1, RADIUS+.04)
+    for end, height in ((levels, 12.5), (levels[::-1], 11.)):
+        end[:4] += (height-RADIUS-.04)*np.array([1., .79, .46, .15])
+    previous = 0.
     for i, yaw in enumerate(turns):
-        pitch = np.degrees(np.arcsin(({0: RADIUS+.1-12.5, len(turns)-1: 11.-RADIUS-.1}.get(i, 0.))/PITCH))
+        pitch = np.degrees(np.arcsin((levels[i+1]-levels[i])/PITCH))
         seg = assembly.body(f"Cord{i:02}", endpoint, source="Segment")
-        UsdGeom.XformCommonAPI(seg).SetRotate(Gf.Vec3f(0., float(pitch), yaw))
-        _flex(assembly.stage, parent, seg, local, (0., 0., 0.))
-        parent = seg
+        UsdGeom.XformCommonAPI(seg).SetRotate(Gf.Vec3f(0., float(pitch), float(yaw)))
+        _physx(seg, "RigidBody", angularDamping=58., linearDamping=10., solverPositionIterationCount=84)
+        support = relief[min(i, len(turns)-i, len(relief)-1)]
+        _flex(assembly.stage, parent, seg, local, (0., 0., 0.), .85*(yaw-previous), relief=support)
+        parent, previous = seg, yaw
         local = np.array([-PITCH, 0., 0.])
         rotation = np.asarray(UsdGeom.Xformable(seg).GetLocalTransformation()).T[:3, :3]
         endpoint = endpoint + rotation @ local
     adapter = assembly.body("Adapter", endpoint-(0., 0., 11.))
-    # Cable links extend along -X. At the return end the adapter points along +X.
-    final = _flex(assembly.stage, parent, adapter, local, (0., 0., 11.))
-    final.CreateLocalRot1Attr(Gf.Quatf(0., 0., 0., 1.))
+    _flex(assembly.stage, parent, adapter, local, (0., 0., 11.), 0., relief=relief[0], at_brick=True)
     assembly.save(CABLE_NOTES, SOURCES)
 
 

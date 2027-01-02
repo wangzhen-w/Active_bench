@@ -32,11 +32,12 @@ wall:
 
 tabletop:
   default: white_oak
-  include: [white_oak, walnut, ash, linen_laminate, basalt_laminate, warm_gray_metal, satin_metal]
+  include: [white_oak, walnut, ash, linen_laminate, basalt_laminate, warm_gray_metal, satin_metal, satin_steel]
+  task_only: [satin_steel]
   by_room:
-    maker_workshop: [white_oak, ash, basalt_laminate]
+    maker_workshop: [white_oak, ash, basalt_laminate, satin_steel]
     pantry_studio: [walnut, white_oak, linen_laminate]
-    inspection_lab: [linen_laminate, basalt_laminate]
+    inspection_lab: [linen_laminate, basalt_laminate, satin_steel]
     arcade_hall: [warm_gray_metal, satin_metal]
 
 sky:

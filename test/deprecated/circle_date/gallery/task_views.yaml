@@ -1,0 +1,14 @@
+circle_date:
+  title: 在月历上圈日期
+  seed: 8
+  goal: 帮我用蓝笔在月历上圈出六月十九日，别涂花别处，用完把笔放回笔座。
+  initial: 三支滚珠笔并排插在笔座里，手边有一叠淡黄色便笺。
+  shots:
+    - anchor: Stand
+      target: [0, 28, 35]
+      offset: [-103, -105, 211]
+      caption: 可换笔芯的笔筒外观一样，划到便笺上才看得出墨色。
+    - anchor: Calendar
+      target: [-20, -42, 14]
+      offset: [-26, 0, 124]
+      caption: 六月十九日是星期五，画圈时要避开数字和相邻日期。

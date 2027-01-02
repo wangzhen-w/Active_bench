@@ -1,0 +1,25 @@
+instruction: Replace the missing peg in the wooden rack. Seat it all the way down so its top is level with the remaining peg. Leave the two spares in the holder.
+max_steps: 1450
+room: maker_workshop
+objects:
+  Rail: {asset: peg_rail, instances: ["25", "45", "65"], position: [-0.151, -0.035, 0.76504]}
+  Caddy: {asset: pin_caddy, position: [-0.117, 0.182, 0.76504]}
+  Short: {asset: beech_pin/65, position: [-0.117, 0.114, 0.77208]}
+  Medium: {asset: beech_pin/85, position: [-0.117, 0.182, 0.77208]}
+  Long: {asset: beech_pin/105, position: [-0.117, 0.250, 0.77208]}
+  Stand: {asset: rule_foot, position: [-0.133, -0.216, 0.76504]}
+  Rule: {asset: depth_rule, position: [-0.133, -0.216, 0.77308]}
+cue:
+  kind: tool
+  description: The blind socket ends at an unknown depth. Read a rule at the rim after it bottoms out and allow for the exposed length of the neighbouring peg.
+success:
+  contact_n: 0.015
+  support_n: 0.065
+  lift_mm: 22
+  seat_gap_mm: 1.25
+  level_mm: 2
+  tilt_deg: 4.5
+  station_motion_mm: 6
+  linear_mm_s: 2
+  angular_rad_s: 0.065
+  stable_s: 0.5

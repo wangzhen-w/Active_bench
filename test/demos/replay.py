@@ -8,7 +8,7 @@ import numpy as np
 
 from env.simulation.runtime import application
 from env.task_env import TaskEnv
-from test.demos.catalog import CATALOG, frames_per_step, select_tasks
+from test.demos.catalog import DEMO_SUITES, CATALOG, frames_per_step, select_tasks
 from test.demos.compat import digest
 
 
@@ -69,7 +69,7 @@ if __name__ == "__main__":
 
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("folder", type=Path, help="Gallery containing the recordings")
-    parser.add_argument("tasks", nargs="*", help="Task names, core or all (default)")
+    parser.add_argument("tasks", nargs="*", help=f"Task names or one suite ({', '.join(DEMO_SUITES)}), default all")
     selection = parser.add_mutually_exclusive_group()
     selection.add_argument("--seed", type=int, help="Replay an explicitly selected recording")
     selection.add_argument("--all-layouts", action="store_true", help="Replay all registered layouts")

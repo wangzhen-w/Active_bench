@@ -1,0 +1,28 @@
+espresso_machine:
+  name: [espresso machine, coffee maker]
+  color: [pine green, dark green]
+  material: [an enamelled case, a steel tray, plastic buttons]
+  size: [countertop]
+  shape: [rectangular body with a recessed cup shelf]
+  function: [making coffee]
+hardness_tester:
+  name: [hardness strip, water tester]
+  color: [white, orange]
+  material: [a plastic grip, reagent paper]
+  size: [finger length]
+  shape: [thin blade with four square patches]
+  function: [testing the hardness of water]
+test_strip_holder:
+  name: [strip stand, tester holder]
+  color: [white, cream]
+  material: [a plastic base, a printed chart]
+  size: [small]
+  shape: [a rectangular tray with an upright slot]
+  function: [holding a water test strip]
+water_tumbler:
+  name: [tumbler, water cup]
+  color: [white, blue]
+  material: [porcelain, clear glaze]
+  size: [single serving]
+  shape: [cylinder with an open top]
+  function: [holding water]

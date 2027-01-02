@@ -1,0 +1,28 @@
+mini_casserole:
+  name: [small casserole, cooking pot]
+  color: [sea green, turquoise]
+  material: [two dark insulated handles, satin steel base, enamel finish]
+  size: [single serving]
+  shape: [round, open top]
+  function: [cooking soup]
+pan_drainer:
+  name: [pot stand, dish drainer]
+  color: [cream and silver, ivory and silver]
+  material: [a moulded drip tray, stainless steel rods, rubber cushions]
+  size: [countertop]
+  shape: [tilted frame, rectangular tray]
+  function: [draining cookware]
+cheese_magnet:
+  name: [fridge magnet, refrigerator magnet]
+  color: [yellow, golden yellow]
+  material: [a dimpled plastic shell, dark magnetic disc]
+  size: [pocket-sized]
+  shape: [cheese wedge]
+  function: [holding notes on the fridge]
+induction_hob:
+  name: [induction hob, induction cooktop]
+  color: [black and cream, black and ivory]
+  material: [a dark glass top, moulded base, metal trim]
+  size: [portable]
+  shape: [rectangular, rounded corners]
+  function: [heating cookware]

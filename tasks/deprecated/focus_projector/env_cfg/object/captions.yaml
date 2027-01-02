@@ -1,0 +1,14 @@
+album_projector:
+  name: [projector, slide projector]
+  color: [teal and ivory, blue-green]
+  material: [a knurled rubber wheel, a metal case, a glass lens]
+  size: [portable]
+  shape: [rounded corners, a cylindrical lens barrel]
+  function: [showing a slide show]
+tabletop_screen:
+  name: [projection screen, portable screen]
+  color: [grey and black, charcoal grey]
+  material: [a matte fabric surface, metal support arms]
+  size: [tabletop]
+  shape: [rectangular, a wide black border]
+  function: [viewing projected pictures]

@@ -1,0 +1,21 @@
+swing_tool_caddy:
+  name: [tool caddy, parts carrier]
+  color: [teal and orange, dark turquoise]
+  material: [moulded plastic, a metal axle]
+  size: [handheld]
+  shape: [a rectangular tray, two pockets and a loop handle]
+  function: [carrying parts, keeping tools together]
+cordless_tool_pack:
+  name: [battery pack, spare tool battery]
+  color: [charcoal and yellow, black]
+  material: [hard plastic, a rubber boot]
+  size: [palm-sized]
+  shape: [a squat rectangle, rounded corners]
+  function: [powering a cordless tool]
+bench_peg_stand:
+  name: [bench stand, storage hook]
+  color: [slate grey and silver, dark grey]
+  material: [powder-coated metal, rubber feet, silicone pad]
+  size: [tabletop]
+  shape: [an upright post, a projecting peg]
+  function: [hanging a tool caddy, storing equipment]

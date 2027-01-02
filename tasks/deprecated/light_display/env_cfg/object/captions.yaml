@@ -1,0 +1,14 @@
+model_showcase:
+  name: [model display, miniature showcase]
+  color: [brown, walnut-coloured]
+  material: [a wood frame, fabric lining, brass trim]
+  size: [desktop]
+  shape: [three open compartments, rectangular case]
+  function: [displaying scale models]
+lighting_remote:
+  name: [lighting remote, wireless lamp controller]
+  color: [dark grey, graphite]
+  material: [three ivory keys, moulded plastic casing, rubber base]
+  size: [handheld]
+  shape: [rounded rectangle, circular buttons]
+  function: [switching display lights]

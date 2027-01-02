@@ -4,7 +4,7 @@ from math import pi
 
 from manifold3d import Manifold, Mesh64
 import numpy as np
-from pxr import Usd
+from pxr import Sdf, Usd
 from scipy.interpolate import PchipInterpolator
 
 from .craft import ABS, ESTIMATES, STEEL, disk, smooth_turns, text_solid
@@ -144,7 +144,7 @@ def mouse():
 
 def webcam():
     m = _device("Webcam")
-    # The monitor clip is folded flat with the rubber lining on the table.
+    # The folded foot rests on the padded saddle at the top of the display.
     for i, x in enumerate((-6., 36.)):
         centre = (x, 0, .9)
         m.part(f"Pad{i}", plate(*centre, 12, 30, 1.8, 2., .4), "Boot")
@@ -215,37 +215,50 @@ def plug():
     m.finish(["Grip"], tile_mm=27., pattern="powder")
     type_a(m)
     # The drawn metal shield continues inside the overmould by 2.2 mm.
-    grip = face(-12, 0, 0, 24, 15.6, 8.4, 2.1, .81) - face(-23, 0, 0, 3, 12.1, 4.62, .47)
+    grip = face(-9, 0, 0, 30, 15.6, 8.4, 2.1, .81) - face(-23, 0, 0, 3, 12.1, 4.62, .47)
     m.part("Grip", grip, "Grip")
-    m.collider("Grip", (-12., 0, 0), (23.8, 15.6, 8.4), "Grip")
-    m.detail("Trident", usb_mark().scale((1.31, 1.31, 3.)).translate((-13, 0, 4.23)), "Ink")
+    m.collider("Grip", (-9., 0, 0), (29.8, 15.6, 8.4), "Grip")
+    m.detail("Trident", usb_mark().scale((1.31, 1.31, 3.)).translate((-12, 0, 4.23)), "Ink")
     m.detail("Joint", face(-21.8, 0, 0, .45, 15.76, 8.56, 2.2), "Charcoal")
     m.detail("Knurl", union(face(x, 0, 0, .71, 15.9, 8.8, 2.2)
-                            for x in (-7.7, -6., -4.3, -2.6)), "Grip")
-    m.part("Boot", _boot(13., 3.71, at_plug=True), "Boot")
-    m.collider("Boot", (6.5, 0, 0), (13., 6.2, 6.2), "Boot")
-    m.frame("GripCentre", (-11.8, 0, 0))
-    m.frame("Outlet", (13., 0, 0))
+                            for x in (-4.4, -2.7, -1., .7, 2.4, 4.1)), "Grip")
+    m.part("Boot", _boot(13., 3.71, at_plug=True).translate((6., 0., 0.)), "Boot")
+    m.collider("Boot", (12.5, 0, 0), (13., 6.2, 6.2), "Boot")
+    m.frame("GripCentre", (-9., 0, 0))
+    m.frame("Outlet", (19., 0, 0))
     smooth_turns(m, "Shield", "Grip", "Boot")
     m.export([*NOTES, "USB-A shell, tongue, contact strips and detent windows match the mini PC."], SOURCES)
+
+
+def cable_link(m, pitch, radius, notes):
+    """One damped link. Its local +X runs between successive cable joints."""
+    ball = Manifold.sphere(radius, 32)
+    tube = shaft(pitch/2, 0, 0, radius, pitch)
+    m.part("Jacket", tube-ball+ball.translate((pitch, 0, 0)), "PVC")
+    # Narrow crossing capsules can overlap by half a wire diameter in PhysX.
+    # Cook a round-ended hull at a larger local scale for finer contact detail.
+    points = []
+    angles = np.arange(14)*2*pi/14
+    for tip, sign in ((0., -1.), (pitch, 1.)):
+        for t in (0., pi/4):
+            x = tip + sign*radius*np.sin(t)
+            r = radius*np.cos(t)
+            points.extend((x, r*np.cos(a), r*np.sin(a)) for a in angles)
+        points.append((tip + sign*radius, 0., 0.))
+    m.convex_collider("Core", Manifold.hull_points(np.array(points)), "PVC", cook_scale=50.)
+    smooth_turns(m, "Jacket")
+    m.export([*NOTES, notes, "Round-ended hulls follow the flexible wire along its entire length."], SOURCES)
+    stage = Usd.Stage.Open(str(m.path/"object.usda"))
+    root = stage.GetDefaultPrim()
+    root.CreateAttribute("cable:pitch", Sdf.ValueTypeNames.Double).Set(pitch*.001)
+    root.CreateAttribute("cable:radius", Sdf.ValueTypeNames.Double).Set(radius*.001)
+    _physx(root, "RigidBody", linearDamping=9., angularDamping=67., sleepThreshold=.00019,
+           solverPositionIterationCount=80, solverVelocityIterationCount=4)
+    stage.GetRootLayer().Save()
 
 
 def lead():
     m = Model(f"{FOLDER}/Lead", "Lead")
     m.material("PVC", (.014, .018, .023), .51, .0, 1460, (.49, .33), .01)
     m.finish(["PVC"], tile_mm=30.)
-    ball = Manifold.sphere(RADIUS, 32)
-    tube = shaft(PITCH/2, 0, 0, RADIUS, PITCH)
-    m.part("Jacket", tube-ball+ball.translate((PITCH, 0, 0)), "PVC")
-    # Several short capsules have the same outer surface as one long
-    # capsule, with more contact points where two flexible leads cross.
-    length = PITCH/5
-    for i in range(5):
-        m.capsule_collider(f"Wire{i}", ((i+.5)*length, 0, 0), RADIUS, length, "PVC")
-    smooth_turns(m, "Jacket")
-    m.export([*NOTES, "14 mm pitch, 3.8 mm outside diameter. Effective density includes stranded copper.",
-              "Capsules follow the full wire. Angular damping represents losses in the flexible jacket."], SOURCES)
-    stage = Usd.Stage.Open(str(m.path/"object.usda"))
-    _physx(stage.GetDefaultPrim(), "RigidBody", angularDamping=5., solverPositionIterationCount=80,
-           solverVelocityIterationCount=4)
-    stage.GetRootLayer().Save()
+    cable_link(m, PITCH, RADIUS, "14 mm pitch, 3.8 mm outside diameter. Effective density includes stranded copper.")

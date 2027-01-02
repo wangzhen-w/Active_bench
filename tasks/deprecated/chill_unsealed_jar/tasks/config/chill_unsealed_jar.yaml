@@ -1,0 +1,22 @@
+instruction: One of these jars of plum jam failed to seal. Put it upright on the ice pack in the blue carrier and let go. Leave the two sealed jars and the carrier in place.
+max_steps: 1100
+room: pantry_studio
+objects:
+  Jar0:  {asset: preserve_jar,   position: [-0.181,  0.018, 0.76504]}
+  Jar1:  {asset: preserve_jar,   position: [-0.181, -0.088, 0.76504]}
+  Jar2:  {asset: preserve_jar,   position: [-0.181, -0.194, 0.76504]}
+  Caddy: {asset: ice_pack_caddy, position: [-0.175, -0.319, 0.76504]}
+cue:
+  kind: probe
+  description: Which lid centre sinks below its rim under pressure and springs back when released?
+success:
+  contact_n: 0.025
+  lift_mm: 18
+  support_n: 0.42
+  height_mm: 0.95
+  tilt_deg: 3.5
+  station_motion_mm: 8
+  other_motion_mm: 6
+  linear_mm_s: 2
+  angular_rad_s: 0.08
+  stable_s: 0.5

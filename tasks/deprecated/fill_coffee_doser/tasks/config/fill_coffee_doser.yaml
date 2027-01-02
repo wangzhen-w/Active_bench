@@ -1,0 +1,15 @@
+instruction: Top up the clear dosing drawer with whole coffee beans to the gold band. Stop the flow, let the beans settle and leave the dispenser in place.
+max_steps: 1000
+room: pantry_studio
+objects:
+  Doser: {asset: coffee_doser, position: [-0.128, -0.047, 0.76504]}
+cue:
+  kind: probe
+  description: How quickly is the coffee rising in the front window, and how much more falls once the lever is released?
+success:
+  contact_n: 0.015
+  station_motion_mm: 7
+  grain_speed_mm_s: 12
+  linear_mm_s: 2.5
+  angular_rad_s: 0.09
+  stable_s: 0.5

@@ -1,0 +1,26 @@
+instruction: Set the pot that works on induction upright in the centre of the hob, ready for soup. Leave the other pot on its stand and put any loose items back in the drip trays.
+max_steps: 1740
+room: pantry_studio
+objects:
+  LeftStand:  {asset: pan_drainer, position: [-0.062,  0.163, 0.76504]}
+  RightStand: {asset: pan_drainer, position: [-0.062, -0.163, 0.76504]}
+  Left:  {asset: mini_casserole, position: [-0.062,  0.163, 0.86120]}
+  Right: {asset: mini_casserole, position: [-0.062, -0.163, 0.86120]}
+  Magnet: {asset: cheese_magnet, position: [-0.119, 0.0, 0.78412]}
+  Hob: {asset: induction_hob, position: [-0.207, 0.0, 0.76504]}
+cue:
+  kind: tool
+  description: Both pots have a satin steel base. A fridge magnet stays on one when released and drops into the drip tray below the other.
+success:
+  contact_n: 0.016
+  pot_load_n: 3.1
+  magnet_load_n: 0.12
+  fixture_load_n: 1.7
+  stand_mm: 9
+  centre_mm: 15
+  height_mm: 1.1
+  tilt_deg: 1.8
+  fixture_mm: 9
+  linear_mm_s: 4
+  angular_rad_s: 0.09
+  stable_s: 0.56

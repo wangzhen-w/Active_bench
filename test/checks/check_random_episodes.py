@@ -3,6 +3,7 @@
 import argparse
 import json
 
+from env.scene.layout import select_layout
 from env.simulation.runtime import application
 from env.task_env import TaskEnv
 from scripts.episode_report import compare, suite_report
@@ -39,12 +40,18 @@ def run(name, fixed):
         report = evaluate(env, ObserveOnce(), seeds=seeds_for(env.task_name)[:1], scene_seeds=pool)
         episodes = report["episodes"]
         assert [e["scene"]["seed"] for e in episodes] == pool
-        assert len({e["scene"]["room"] for e in episodes}) == 3
+        # Dedicated rooms and work surfaces can constrain room diversity.
+        # The three reference seeds still exercise different skies in each room.
+        assert len({e["scene"]["sky"] for e in episodes}) == len(pool)
         for episode in episodes:
             assert episode["steps"] == 1 and episode["policy_calls"] == 2
             assert episode["reason"] == "incomplete" and not episode["success"]
             assert episode["metrics"] and not episode["visibility"]
             scene = episode["scene"]
+            room, choices, _, _ = select_layout(None, "random", scene["seed"], {}, env.config.scene_limits)
+            assert scene["room"] == room, (name, scene["room"], room)
+            for axis, expected in choices.items():
+                assert scene[axis] == expected, (name, axis, scene[axis], expected)
             for axis, allowed in env.config.scene_limits.items():
                 assert scene[axis] in allowed, (name, axis, scene[axis], allowed)
             print(name, report["camera"], scene["seed"], scene["table"], scene["lamps"],

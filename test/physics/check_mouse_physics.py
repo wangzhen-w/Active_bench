@@ -7,6 +7,7 @@ import numpy as np
 
 from env.simulation.runtime import application
 from tasks.core.base_task import body_pose
+from tasks.core.transfer_task import corner_motion_mm
 from tasks.registry import load_task
 from test.layouts.bank import seeds_for
 from test.physics.fixtures import check_mass, physics, ram, scene, slide
@@ -14,7 +15,7 @@ from test.physics.fixtures import check_mass, physics, ram, scene, slide
 
 def jaws(stage, name, centre, yaw, direction, gap, dimensions, force):
     """Two sliding pads on a rail. There are no constraints to any task body."""
-    from pxr import UsdGeom
+    from pxr import PhysxSchema, UsdGeom
 
     rail = ram(stage, name, centre)
     travel = slide(stage, rail, None, "X", centre, 3500., 27., 18., direction)
@@ -23,6 +24,9 @@ def jaws(stage, name, centre, yaw, direction, gap, dimensions, force):
     for side, sign in enumerate((-1, 1)):
         delta = sign * (gap+dimensions[1])/2 * axis
         finger = ram(stage, name+str(side), centre+delta, dimensions)
+        # Keep the motorized pads reporting pressure during the hold. Once
+        # a passive PhysX island sleeps its contact forces are reported as zero.
+        PhysxSchema.PhysxRigidBodyAPI(finger.GetPrim()).CreateSleepThresholdAttr(0.)
         pad = UsdGeom.Xformable(finger.GetPrim().GetChild("Pad"))
         scale, = pad.GetOrderedXformOps()
         turn = pad.AddRotateZOp()
@@ -49,26 +53,25 @@ def trial(ctx, seed, *, wrong):
         matrix = np.asarray(cache.GetLocalToWorldTransform(task.objects["Desk"].GetChild(name))).T
         return (matrix @ np.r_[local, 1.])[:3], np.arctan2(matrix[1, 0], matrix[0, 0])
 
-    pull = np.array([-.023, -.066, 0.])
+    pull = np.array([-.022, -.031, 0.])
     mouse, yaw = fixture("Mouse", (0., 0., .017))
     grip, drag = jaws(stage, "Slide", mouse, yaw, np.arctan2(pull[1], pull[0]),
-                      .069, (.018, .006, .013), 2.5)
+                      .069, (.018, .006, .013), 4.)
     bay = (task.mouse+int(wrong)) % 3
-    plug, angle = fixture(f"Plug{bay}", (-.0118, 0., 0.))
-    pinch, extract = jaws(stage, "Pull", plug, angle, angle, .020, (.014, .004, .009), 9.5)
+    plug, angle = fixture(f"Plug{bay}", (-.008, 0., .0005))
+    pinch, extract = jaws(stage, "Pull", plug, angle, angle, .020, (.013, .004, .012), 9.5)
     # Bench pull test. A low stop, 1 mm clear of the case, takes the reaction
     # if the feet slide. No joint or drive connects the fixture to a product.
-    edge, angle = fixture("PC", (.076, 0., .034))
+    edge, angle = fixture("PC", (.076, .018, .017))
     stop = UsdGeom.Cube.Define(stage, "/World/Stop")
     stop.CreateSizeAttr(1.)
     stop.AddTranslateOp().Set(tuple(edge))
     stop.AddRotateZOp().Set(float(np.degrees(angle)))
-    stop.AddScaleOp().Set((.010, .080, .060))
+    stop.AddScaleOp().Set((.010, .026, .030))
     UsdPhysics.CollisionAPI.Apply(stop.GetPrim())
     PhysxSchema.PhysxCollisionAPI.Apply(stop.GetPrim()).CreateContactOffsetAttr(.0003)
     with physics() as sim:
-        for _ in range(160):
-            sim.step(render=False)
+        task.settle(sim, round(.4/sim.control_dt))
         links = (["/World/Pull0", "/World/Pull1"], [(0, 1)])
         with patch("tasks.core.contact_sensors.robot_links", return_value=links):
             task.reset(sim)
@@ -76,8 +79,10 @@ def trial(ctx, seed, *, wrong):
         check_mass(bodies["/World/Desk/Mouse"], "wired_desktop/Mouse", "default")
         check_mass(bodies["/World/Desk/Webcam"], "wired_desktop/Webcam", "default")
         check_mass(bodies["/World/Desk/Plug0"], "wired_desktop/Plug", "default")
-        # Sub-gram parts retain more precision in USD than in the product sheet.
-        for name in ("Lead0_03", "Gland"):
+        for name in ("Fascia", "Display", "Soundbar", "VideoElbow"):
+            check_mass(bodies["/World/Desk/"+name], "wired_desktop/"+name, "default")
+        # Small parts retain more precision in USD than in the product sheet.
+        for name in ("Lead0_03", "Video_03", "Gland", "PowerElbow"):
             mass = UsdPhysics.MassAPI(task.objects["Desk"].GetChild(name)).GetMassAttr().Get()
             np.testing.assert_allclose(bodies["/World/Desk/"+name].data.default_mass.item(), mass)
 
@@ -85,19 +90,35 @@ def trial(ctx, seed, *, wrong):
             return body_pose(bodies["/World/Desk/"+name])[:3, 3]*1000.
 
         def wires():
-            return np.array([[position(f"Lead{i}_{j:02}") for j in range(15, 20)]
+            return np.array([[position(f"Lead{i}_{j:02}") for j in range(10, 20)]
                              for i in range(3)])
+
+        # A taut cord can snag a speaker foot during the probe and drop it
+        # again before the plug comes out. Check the whole pull on both trials.
+        speaker = bodies["/World/Desk/Soundbar"]
+        rest = body_pose(speaker)
 
         def tick():
             sim.step(render=False)
+            excursion = corner_motion_mm(body_pose(speaker), rest, (62., 259., 69.1))
+            assert excursion < 1., ("Soundbar", seed, excursion)
             return task.evaluate()
 
         initial, leads = position("Mouse"), wires()
+        # Expose a whole second of the passive opening. All cables should
+        # already be at rest before the test fixture touches the mouse.
+        names = [path.removeprefix("/World/Desk/") for path in bodies if path.startswith("/World/Desk/")]
+        first = np.array([position(name) for name in names])
+        for frame in range(25):
+            for _ in range(round(.04/sim.control_dt)):
+                assert not tick().success
+            travel = np.linalg.norm(np.array([position(name) for name in names])-first, axis=1)
+            assert travel.max() < .5, (names[travel.argmax()], travel.max(), frame)
         for width in np.linspace(.069, .057, 80):
             grip(width)
             assert not tick().success
-        for start in (0., .5):
-            for fraction in np.linspace(start, start+.5, 180):
+        for start in range(4):
+            for fraction in np.linspace(start, start+1., 180):
                 drag.Set(float(fraction*np.linalg.norm(pull)))
                 state = tick()
                 assert state.failure is None and not state.success

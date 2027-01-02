@@ -1,0 +1,16 @@
+instruction: The lid of the jewellery box won't close properly. Adjust the brass keeper so the lid stays shut, and leave the box in place.
+max_steps: 1350
+objects:
+  Case: {asset: jewel_case, position: [-0.076, -0.057, 0.76504]}
+  Pad: {asset: inking_pad, position: [-0.076, -0.245, 0.76504]}
+cue:
+  kind: tool
+  description: A dab of transfer ink on the stud can show where it hits the keeper as the lid closes.
+success:
+  contact_n: 0.02
+  transfer_n: 0.065
+  support_n: 0.35
+  box_mm: 7
+  stable_s: 0.65
+  linear_mm_s: 3.5
+  angular_rad_s: 0.11

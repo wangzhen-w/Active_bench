@@ -57,6 +57,17 @@ def on_plane(local, frame):
     return local @ frame[:3, :2].T + frame[:3, 3]
 
 
+def shutter_yaw(handle_offset_mm):
+    """Smallest wrist turn that clears the lamp handle while pressing straight down."""
+    # At button height the low part of the wrist camera sweeps a 68 mm
+    # radius about the fingertips. The handle is on the -Y side of the remote.
+    dx, dy = handle_offset_mm
+    reach, clearance = 68., 41.  # 25 mm camera radius + 14 mm grip radius + 2 mm
+    distance = np.hypot(dx, dy)
+    cosine = (distance**2 + reach**2 - clearance**2) / (2 * distance * reach)
+    return np.degrees(max(0., np.arctan2(dy, dx) + np.arccos(min(1., cosine))))
+
+
 class PhotographHomework(BaseTask):
     Config = PhotoConfig
 
@@ -91,6 +102,7 @@ class PhotographHomework(BaseTask):
         self._lens = local_frame(phone, "Lens")
         self.viewfinder = Viewfinder("/World/Phone/Lens", "/World/Phone/Looks/Viewfinder")
         self._light = local_frame(lamp, "Diffuser")
+        self._handle = local_frame(lamp, "Handle")
         self._sheet = local_frame(board, "Sheet")
         self._grip = local_frame(board, "Grip")
         camera = UsdGeom.Camera(phone.GetChild("Lens"))
@@ -158,10 +170,12 @@ class PhotographHomework(BaseTask):
         # Clear the phone, then close the fingers together to press the button.
         p.move("R", approach, rot=hand[:3, :3], linear=True, t=1.24, tag="clear phone")
         button = p.pose("Remote/Button")[:3, 3]
-        p.move("R", button+[0, 0, 64], gap=0., t=2.32, tag="over shutter")
-        p.move("R", button+[0, 0, 17], t=.88, linear=True, tag="ready")
-        p.move("R", button+[0, 0, 12.7], t=.36, wait=.28, linear=True, tag="take photo")
-        p.move("R", button+[0, 0, 54], t=.76, linear=True, tag="release shutter")
+        handle = p.fixture("Lamp/Boom", self._handle)[:3, 3]
+        yaw = shutter_yaw(handle[:2] - button[:2])
+        p.move("R", button+[0, 0, 64], yaw=yaw, gap=0., t=2.32, tag="over shutter")
+        p.move("R", button+[0, 0, 17], yaw=yaw, t=.88, linear=True, tag="ready")
+        p.move("R", button+[0, 0, 12.7], yaw=yaw, t=.36, wait=.28, linear=True, tag="take photo")
+        p.move("R", button+[0, 0, 54], yaw=yaw, t=.76, linear=True, tag="release shutter")
         p.look("review")
         p.home("R", t=2.12)
         p.hold(.92, "review photo")

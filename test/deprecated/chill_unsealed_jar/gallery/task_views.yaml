@@ -1,0 +1,14 @@
+chill_unsealed_jar:
+  title: 给没封好的果酱保冷
+  seed: 1
+  goal: 把没封好的那罐果酱直立放入蓝色保冷盒，封好的两罐和保冷盒留在原位。
+  initial: 同一批果酱刚装好，三只盖子外观相同，保冷盒里已经放了冰袋。
+  shots:
+    - anchor: Jar1/Glass
+      target: [0, 0, 61]
+      offset: [-150, -20, 89]
+      caption: 靠近看盖沿和盖心的高低，留意轻按时盖心会不会陷下去。
+    - anchor: Caddy
+      target: [0, 0, 16]
+      offset: [111, -72, 135]
+      caption: 蓝色保冷盒的底部有一块冰袋，可以把没封好的果酱放在上面。

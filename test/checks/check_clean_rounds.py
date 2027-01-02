@@ -5,7 +5,7 @@ from pathlib import Path
 
 from env.simulation.runtime import application
 from env.task_env import TaskEnv
-from tasks.registry import list_tasks, load_task
+from tasks.registry import SUITES, list_tasks, load_task
 from tasks.rounds import DEFAULT_ROUNDS, round_layouts
 from test.layouts.bank import DEVELOPMENT_ROUNDS, development_layouts
 from test.layouts.poses import same_placement, settled_poses
@@ -60,14 +60,14 @@ def check(name, seed, rounds, output=None, *, experiment=False):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("task", help="Task ID, core or all")
+    parser.add_argument("task", help=f"Task ID or suite ({', '.join(SUITES)})")
     parser.add_argument("--seed", type=int, default=0)
     parser.add_argument("--rounds", type=int)
     parser.add_argument("--experiment", action="store_true", help="Use the public round plan instead of the development bank")
     parser.add_argument("--output", type=Path, help="Save original head frames, poses and a local comparison page")
     parser.add_argument("--renderer-gpu", type=int, default=0)
     args = parser.parse_args()
-    names = list_tasks(args.task) if args.task in ("core", "all") else [args.task]
+    names = list_tasks(args.task) if args.task in SUITES else [args.task]
     default = DEFAULT_ROUNDS if args.experiment else DEVELOPMENT_ROUNDS
     rounds = default if args.rounds is None else args.rounds
     with application(args.renderer_gpu):

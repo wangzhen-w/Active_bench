@@ -1,0 +1,14 @@
+toast_bread:
+  title: 把吐司烤到金黄
+  seed: 2
+  goal: 把吐司烤到金黄，平放在早餐盘里。
+  initial: 面包机正在烤一片吐司，槽口只看得到面包皮。
+  shots:
+    - anchor: Toaster/Housing
+      target: [0, 14, 130]
+      offset: [-68, 21, 125]
+      caption: 槽里的面包皮已有颜色，看不清中间烤得怎样。
+    - anchor: Toaster/Housing
+      target: [0, 83, 94]
+      offset: [-142, 136, 63]
+      caption: 侧面的拨杆连着托架，提起来就能看见吐司的切面。

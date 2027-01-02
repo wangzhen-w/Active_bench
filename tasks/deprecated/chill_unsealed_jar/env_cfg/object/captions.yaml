@@ -1,0 +1,14 @@
+preserve_jar:
+  name: [jam jar, preserve jar]
+  color: [burgundy, dark red]
+  material: [glass, printed paper label, metal cap]
+  size: [small]
+  shape: [faceted, cylindrical]
+  function: [storing plum jam]
+ice_pack_caddy:
+  name: [ice-pack caddy, chilled carrier]
+  color: [blue, two-tone blue]
+  material: [moulded plastic, frozen gel insert]
+  size: [single-serving]
+  shape: [square, low walls]
+  function: [keeping food cool]

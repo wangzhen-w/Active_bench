@@ -1,6 +1,6 @@
 # Project guidelines
 
-This benchmark evaluates how well vision-language-action (VLA) models choose camera viewpoints during robotic tasks. Keep the design lightweight and modular. Researchers should be able to understand what the model observes and controls, extend the benchmark, and reproduce a run.
+This benchmark evaluates how vision-language-action (VLA) models seek and use information to complete robotic tasks. Keep the design lightweight and modular. Researchers should be able to understand what the model observes and controls, extend the benchmark, and reproduce a run.
 
 ## Architecture and readability
 
@@ -18,21 +18,29 @@ Use Isaac Lab on Isaac Sim for simulation. When a feature needs kinematics or mo
 
 Pin third-party source revisions and record exact Python package versions in `requirements.lock`.
 
-## Task design and evaluation
+## Task design
 
-Read the [task catalogue](docs/task_ideas.md) and [authoring workflow](docs/task_workflow.md) when adding a task. Start with a common real-world job and its useful end state. Describe the decision that changes when the robot moves a camera, the two views that reveal the difference, and what a plausible wrong action would do. Keep hand-only probes outside the scored suite. Reject contrived malfunctions, rare arrangements introduced to hide a cue and tasks that stop at selecting an object without using it. Build difficulty from natural occlusion, reflection, alignment, or decisions that depend on earlier views. In each expert demonstration use the smallest practical change of viewpoint, follow the reference during precise manipulation, and verify the released result, visual geometry and load-bearing contacts. Vary the hidden answer independently of unrelated appearance, placement and background. Human judgement of the cue and manipulation is sufficient for inclusion. Reserve recognition pipelines and planner rollouts for explicitly requested experiments.
+Start with something people actually do, even one step in a larger activity. Would they have the same goal, use these objects this way and encounter the same difficulty without the benchmark?
 
-Keep the [public policy interface](docs/evaluation.md) limited to instructions, sensor observations, joint state and actions. Keep variants, scene metadata, contacts, diagnostics and scoring inside the evaluator. A policy submits with `None`. Score on submission, irreversible failure or the final frame. Pair active and fixed runs by task, layout and scene seed. Keep wrist observations available in both.
+Keep the setup simple. State the goal and leave the method open. What does the robot need to learn? What action reveals it? How would different evidence change the next move?
+
+Base expert trajectories on observed human behavior. When unsure, watch someone do the task. Match where and when they look, what they try and how they adjust. Check that the robot can observe the cue before the expert acts on it.
+
+## Evaluation
+
+Vary the hidden answer independently of unrelated appearance, placement and background.
+
+Keep the [public policy interface](scripts/evaluate.py) limited to instructions, sensor observations, joint state and actions. Keep variants, scene metadata, contacts, diagnostics and scoring inside the evaluator. A policy submits with `None`. Score on submission, irreversible failure or the final frame. Pair active and fixed runs by task, layout and scene seed. Keep wrist observations available in both.
 
 ## Runtime and experiments
 
-Keep temporary task policies, experiments, and machine-specific tuning separate from reusable code and benchmark defaults. Callers must opt in to temporary settings.
+Keep temporary task policies, experiments, and machine-specific tuning separate from reusable code and benchmark defaults. Callers must opt in to temporary settings. Reserve recognition pipelines and planner rollouts for explicitly requested experiments.
 
-Define each task's `play_once(self, p)` and scoring logic together in its named class under `tasks/definitions/`. Keep the privileged [demonstration runner](docs/demonstrations.md), pilot, camera paths and recording tools in `test/demos/` separate from evaluated policies. The runner supplies the pilot. Keep test code and test configuration under [test/](test/guide.md), including the [development layouts and sampling order](test/layouts/). Runtime code must never depend on tests. Do not add task-specific behavior to the runtime just to make a test pass.
+Define each task's `play_once(self, p)` and scoring logic together in its named class under `tasks/definitions/`. Keep the privileged [demonstration runner](test/demos/runner.py), pilot, camera paths and recording tools in `test/demos/` separate from evaluated policies. The runner supplies the pilot. Keep test code and test configuration under [test/](test/), including the [development layouts and sampling order](test/layouts/). Runtime code must never depend on tests. Do not add task-specific behavior to the runtime just to make a test pass.
 
 ## Validation
 
-Run the applicable offline tests with `bash scripts/usd_python.sh -m unittest discover -s test`. Check complete scene assembly with `bash scripts/usd_python.sh -m test.checks.check_scene_catalog` when layouts, rigs or light constraints change. Exercise affected robot or contact behavior in the simulator. Use the [scene guide](docs/scenes.md) for native RGB captures and identify any illustrative states or free camera viewpoints.
+Run the applicable offline tests with `bash scripts/usd_python.sh -m unittest discover -s test`. Check complete scene assembly with `bash scripts/usd_python.sh -m test.checks.check_scene_catalog` when layouts, rigs or light constraints change. Exercise affected robot or contact behavior in the simulator. Use native RGB captures and identify any illustrative states or free camera viewpoints.
 
 Choose tolerances that reflect the physical scale of the task and allow for numerical noise. Check the actual outcome even when individual measurements pass. For example, a grasp test should verify that the gripper holds the object under load.
 

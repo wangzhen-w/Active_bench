@@ -5,9 +5,11 @@ from pathlib import Path
 
 import yaml
 
+from .categories import CATEGORY_BY_CUE, CATEGORY_LABELS
 from .core.base_task import BaseTask, asset_entry
 
 _ROOT = Path(__file__).parent
+SUITES = ("all", "core", *CATEGORY_LABELS)
 
 # Sample different ways of obtaining evidence by looking, manipulating and probing. New definitions always join "all" automatically.
 CORE_TASKS = (
@@ -18,12 +20,11 @@ CORE_TASKS = (
     "recover_remote",
     "balance_scale",
     "build_card_house",
-    "level_pool_table",
+    "steady_monitor_riser",
     "fit_clevis_pin",
     "mark_surface_defect",
     "play_claw_machine",
     "recover_screw",
-    "mark_tube_leak",
 )
 
 
@@ -39,8 +40,11 @@ def list_tasks(suite: str = "all") -> list[str]:
     available = installed_tasks()
     if suite == "all":
         return available
+    if suite in CATEGORY_LABELS:
+        return [name for name in available
+                if CATEGORY_BY_CUE[load_task(name, check_assets=False).config.cue.kind] == suite]
     if suite != "core":
-        raise ValueError(f"Unknown suite {suite!r}. Choose 'core' or 'all'.")
+        raise ValueError(f"Unknown suite {suite!r}. Choose from {', '.join(SUITES)}.")
     missing = set(CORE_TASKS).difference(available)
     if missing:
         raise FileNotFoundError(f"Incomplete core tasks: {', '.join(sorted(missing))}")

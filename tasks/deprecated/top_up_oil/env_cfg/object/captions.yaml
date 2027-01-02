@@ -1,0 +1,21 @@
+compressor_pump:
+  name: [air compressor pump, single-cylinder compressor]
+  color: [teal and silver, blue-green]
+  material: [a finned aluminium head, a painted crankcase, a rubber oil hose]
+  size: [benchtop]
+  shape: [a rectangular skid, a round red oil bottle]
+  function: [compressing air]
+oil_dipstick:
+  name: [oil dipstick, dipstick]
+  color: [yellow and silver, golden yellow]
+  material: [a metal blade, a plastic handle]
+  size: [handheld]
+  shape: [a narrow strip, a round collar]
+  function: [checking oil level]
+dipstick_wiper:
+  name: [dipstick wiper, oil wiper]
+  color: [light blue, pale blue and grey]
+  material: [a pair of felt pads, a steel base]
+  size: [palm-sized]
+  shape: [a rectangular stand, an open slit]
+  function: [absorbing oil]
